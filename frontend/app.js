@@ -2187,6 +2187,8 @@ let txAddCategoryValidationShown = false;
 let txAddValidationBound = false;
 let txAddSaveInFlight = false;
 const TX_ADD_SAVE_LABEL = "Add transaction";
+let txEditSaveInFlight = false;
+const TX_EDIT_SAVE_LABEL = "Save";
 
 function defaultCheckingAccountId() {
   const accounts = Array.isArray(state.accounts) ? state.accounts : [];
@@ -2302,6 +2304,30 @@ function setTxAddSaveBusy(busy, label) {
     btn.removeAttribute("aria-busy");
   }
   if (txAddCancel) txAddCancel.disabled = !!busy;
+}
+
+/** Mirror Add: busy + wake hint so Edit Save is never a silent no-op on cold API. */
+function setTxEditSaveBusy(busy, label) {
+  txEditSaveInFlight = !!busy;
+  const btn = txEditSave || document.getElementById("txEditSave");
+  if (!btn) return;
+  if (busy) {
+    if (!btn.dataset.origLabel) {
+      btn.dataset.origLabel =
+        btn.textContent.trim() || (txEditConfirmOccurrence ? "Confirm this amount" : TX_EDIT_SAVE_LABEL);
+    }
+    btn.textContent = label || (txEditConfirmOccurrence ? "Confirming…" : "Saving…");
+    btn.disabled = true;
+    btn.setAttribute("aria-busy", "true");
+  } else {
+    const fallback = txEditConfirmOccurrence ? "Confirm this amount" : TX_EDIT_SAVE_LABEL;
+    btn.textContent = btn.dataset.origLabel || fallback;
+    delete btn.dataset.origLabel;
+    btn.disabled = false;
+    btn.removeAttribute("aria-busy");
+  }
+  if (txEditCancel) txEditCancel.disabled = !!busy;
+  if (txEditDelete) txEditDelete.disabled = !!busy;
 }
 
 /** Keep the Render free-tier API from sleeping while a session is open. */
@@ -8723,6 +8749,7 @@ async function refreshForecastConfidence() {
 
 if (txEditSave) {
   txEditSave.addEventListener("click", async () => {
+    if (txEditSaveInFlight) return;
     if (txEditConfirmOccurrence) {
       show(txEditErr, "");
       const pre = validateTxEditBeforeRecurringApply();
@@ -8730,10 +8757,18 @@ if (txEditSave) {
         show(txEditErr, pre);
         return;
       }
+      let wakeHintTimer = 0;
       try {
+        setTxEditSaveBusy(true);
+        wakeHintTimer = window.setTimeout(() => {
+          if (txEditSaveInFlight) setTxEditSaveBusy(true, "Waking server…");
+        }, 3500);
         await saveExpectedInstanceOverride({ confirmOccurrence: true });
       } catch (e) {
         show(txEditErr, e.message || "Could not confirm this amount.");
+      } finally {
+        if (wakeHintTimer) window.clearTimeout(wakeHintTimer);
+        setTxEditSaveBusy(false);
       }
       return;
     }
@@ -8749,6 +8784,7 @@ if (txEditSave) {
     }
     let savedOk = false;
     let convertedToRecurring = false;
+    let wakeHintTimer = 0;
     try {
       show(txEditErr, "");
       if (!state.activeFamilyId) throw new Error("Your account isn't ready yet");
@@ -8757,10 +8793,15 @@ if (txEditSave) {
       const amountVal = txEditAmount.value;
       if (!amountVal || Number(amountVal) <= 0) throw new Error("Amount must be > 0");
       const rawDate = txEditDate.value;
+      if (!rawDate) throw new Error("Date is required");
       const editDateIso = normalizeIsoDate(rawDate) || rawDate;
       if (isDateBeforeEarliestStartingBalance(editDateIso)) {
         throw new Error("That date is before your starting balance.");
       }
+      setTxEditSaveBusy(true);
+      wakeHintTimer = window.setTimeout(() => {
+        if (txEditSaveInFlight) setTxEditSaveBusy(true, "Waking server…");
+      }, 3500);
       if (txEditScheduleRecurrenceActive()) {
         await convertActualTransactionToRecurring(id);
         convertedToRecurring = true;
@@ -8780,15 +8821,17 @@ if (txEditSave) {
       }
     } catch (e) {
       show(txEditErr, e.message || "Failed to save");
-      return;
+    } finally {
+      if (wakeHintTimer) window.clearTimeout(wakeHintTimer);
+      setTxEditSaveBusy(false);
     }
+    if (!savedOk) return;
     // Close the modal first so the user gets immediate feedback. All
     // post-save refreshes are isolated in a separate try/catch so a refresh
     // failure can never leave the modal stuck open.
     try {
       closeTxEditModal();
     } catch (_) {}
-    if (!savedOk) return;
     try {
       invalidateLowBalanceAlertCache();
       if (convertedToRecurring) {
@@ -14987,15 +15030,37 @@ bindTxEditApplyScopeOption(document.getElementById("txEditApplyScopeSeriesBtn"))
 bindTxEditApplyScopeOption(document.getElementById("txEditApplyScopeInstanceBtn"));
 
 const txEditApplyScopeSaveBtn = document.getElementById("txEditApplyScopeSaveBtn");
+let txEditApplyScopeSaveInFlight = false;
 if (txEditApplyScopeSaveBtn) {
   txEditApplyScopeSaveBtn.addEventListener("click", async () => {
-    if (!txEditApplyScopeChoice) return;
+    if (!txEditApplyScopeChoice || txEditApplyScopeSaveInFlight) return;
+    let wakeHintTimer = 0;
+    const saveBtn = txEditApplyScopeSaveBtn;
+    const setBusy = (busy, label) => {
+      txEditApplyScopeSaveInFlight = !!busy;
+      if (!saveBtn) return;
+      if (busy) {
+        if (!saveBtn.dataset.origLabel) saveBtn.dataset.origLabel = saveBtn.textContent.trim() || "Save Changes";
+        saveBtn.textContent = label || "Saving…";
+        saveBtn.disabled = true;
+        saveBtn.setAttribute("aria-busy", "true");
+      } else {
+        saveBtn.textContent = saveBtn.dataset.origLabel || "Save Changes";
+        delete saveBtn.dataset.origLabel;
+        saveBtn.disabled = false;
+        saveBtn.removeAttribute("aria-busy");
+      }
+    };
     try {
       show(document.getElementById("txEditApplyScopeErr"), "");
       const seriesNames = currentTxEditSeriesOnlyChanges();
       if (txEditApplyScopeChoice === "instance" && seriesNames.length) {
         throw new Error(formatTxEditSeriesOnlyError(seriesNames));
       }
+      setBusy(true);
+      wakeHintTimer = window.setTimeout(() => {
+        if (txEditApplyScopeSaveInFlight) setBusy(true, "Waking server…");
+      }, 3500);
       if (txEditApplyScopeChoice === "instance") await saveExpectedInstanceOverride();
       else await saveExpectedSeriesFromInstance();
       closeTxEditApplyScopeModal();
@@ -15005,6 +15070,9 @@ if (txEditApplyScopeSaveBtn) {
           ? e.message || "Failed to save override"
           : e.message || "Failed to save";
       show(document.getElementById("txEditApplyScopeErr"), msg);
+    } finally {
+      if (wakeHintTimer) window.clearTimeout(wakeHintTimer);
+      setBusy(false);
     }
   });
 }

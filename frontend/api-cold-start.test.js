@@ -27,6 +27,12 @@ assert.ok(
 );
 assert.ok(appJs.includes("startApiKeepAlive"), "app starts in-session API keep-alive");
 assert.ok(appJs.includes("Waking server"), "Add transaction shows wake hint while retrying");
+assert.ok(appJs.includes("setTxEditSaveBusy"), "Edit Save uses the same busy/wake pattern as Add");
+assert.ok(
+  /txEditSaveInFlight[\s\S]*Waking server…/.test(appJs) ||
+    /setTxEditSaveBusy\(true,\s*"Waking server…"\)/.test(appJs),
+  "Edit Save shows wake hint while cold-start retries run"
+);
 assert.ok(
   !appJs.includes("Please refresh and try again."),
   "cold-start copy should not push hard refresh as the primary recovery"
