@@ -44,6 +44,23 @@ function cffNormalizeRangeKey(key) {
   return CFF_RANGE_PRESETS[k] ? k : CFF_DEFAULT_RANGE;
 }
 
+/** Contextual loading copy for period switches (ellipsis character). */
+function cffLoadingMessage(rangeKey) {
+  const key = cffNormalizeRangeKey(rangeKey);
+  switch (key) {
+    case "30d":
+      return "Loading 30-day forecast…";
+    case "90d":
+      return "Loading 90-day forecast…";
+    case "6m":
+      return "Loading 6-month forecast…";
+    case "1y":
+      return "Loading 1-year forecast…";
+    default:
+      return "Loading forecast…";
+  }
+}
+
 /**
  * Inclusive window starting at todayIso for a preset.
  * Day presets: N calendar days inclusive (today … today+N-1).
@@ -376,6 +393,7 @@ if (typeof module !== "undefined" && module.exports) {
     cffAddDays,
     cffAddMonths,
     cffNormalizeRangeKey,
+    cffLoadingMessage,
     cffRangeForPreset,
     cffPointsFromRows,
     cffSummarizePoints,
@@ -398,6 +416,7 @@ if (typeof window !== "undefined") {
     cffAddDays,
     cffAddMonths,
     cffNormalizeRangeKey,
+    cffLoadingMessage,
     cffRangeForPreset,
     cffPointsFromRows,
     cffSummarizePoints,

@@ -1860,6 +1860,10 @@ let cffRangeKey = cffApi && cffApi.CFF_DEFAULT_RANGE ? cffApi.CFF_DEFAULT_RANGE 
 let cffNeedsRefresh = true;
 let cffRefreshGen = 0;
 let cffRefreshInflight = null;
+let cffInflightRangeKey = null;
+let cffHasPainted = false;
+/** Period results keyed by family|mode|range|today — cleared on financial data change. */
+const cffPeriodResultCache = new Map();
 
 function cffPanelEl() {
   return document.getElementById("cffChartPanel");
@@ -1868,6 +1872,58 @@ function cffPanelEl() {
 function cffIsCollapsed() {
   const panel = cffPanelEl();
   return !!(panel && panel.classList.contains("cff-chart--collapsed"));
+}
+
+function cffPeriodCacheKey(fid, mode, rangeKey, todayIso) {
+  return `${Number(fid)}|${mode}|${rangeKey}|${todayIso}`;
+}
+
+function clearCffPeriodResultCache() {
+  cffPeriodResultCache.clear();
+}
+
+function cffLoadingLabel(rangeKey) {
+  if (cffApi && typeof cffApi.cffLoadingMessage === "function") {
+    return cffApi.cffLoadingMessage(rangeKey);
+  }
+  return "Loading forecast…";
+}
+
+function setCffLoading(isLoading, rangeKey) {
+  const panel = cffPanelEl();
+  const loading = document.getElementById("cffChartLoading");
+  const text = document.getElementById("cffChartLoadingText");
+  if (panel) {
+    panel.classList.toggle("cff-chart--loading", !!isLoading);
+    if (isLoading) panel.setAttribute("aria-busy", "true");
+    else panel.removeAttribute("aria-busy");
+  }
+  if (loading) loading.hidden = !isLoading;
+  if (text && isLoading) text.textContent = cffLoadingLabel(rangeKey || cffRangeKey);
+  if (isLoading) {
+    const err = document.getElementById("cffChartErr");
+    if (err) {
+      err.hidden = true;
+      err.textContent = "";
+    }
+    const empty = document.getElementById("cffChartEmpty");
+    if (empty && cffHasPainted) {
+      empty.hidden = true;
+    }
+  }
+}
+
+function paintCffChartPayload(points, summary) {
+  paintCffMetrics(summary);
+  const canvas = document.getElementById("cffChartCanvas");
+  const ChartCtor = typeof Chart !== "undefined" ? Chart : null;
+  if (!ChartCtor) {
+    setCffChartStatus("Chart library failed to load. Check your network connection.", true);
+    return false;
+  }
+  cffApi.cffDrawChart(ChartCtor, canvas, points, summary, cffChartInstanceRef);
+  cffHasPainted = !!(points && points.length >= 2);
+  return true;
 }
 
 function applyCffCollapsed(collapsed) {
@@ -1936,6 +1992,7 @@ function setCffChartStatus(msg, isError) {
 
 function requestCashFlowForecastChartRefresh() {
   cffNeedsRefresh = true;
+  clearCffPeriodResultCache();
   if (cffIsCollapsed()) return;
   void refreshCashFlowForecastChart();
 }
@@ -1948,14 +2005,35 @@ async function refreshCashFlowForecastChart() {
     return;
   }
   if (!state.activeFamilyId) {
+    setCffLoading(false);
     paintCffMetrics(null);
     setCffChartStatus("Sign in to see your forecast.", false);
     return;
   }
-  const gen = ++cffRefreshGen;
   const mode = calendarMode?.value || "both";
   const todayIso = typeof toISODate === "function" ? toISODate(new Date()) : new Date().toISOString().slice(0, 10);
-  const range = cffApi.cffRangeForPreset(todayIso, cffRangeKey);
+  const rangeKeyAtStart = cffRangeKey;
+  const cacheKey = cffPeriodCacheKey(state.activeFamilyId, mode, rangeKeyAtStart, todayIso);
+  const cached = cffPeriodResultCache.get(cacheKey);
+  if (cached && !cffNeedsRefresh) {
+    setCffChartStatus("", false);
+    paintCffChartPayload(cached.points, cached.summary);
+    setCffLoading(false);
+    return;
+  }
+  // Deduplicate identical in-flight period requests (rapid re-clicks / expand).
+  if (
+    cffRefreshInflight &&
+    cffInflightRangeKey === rangeKeyAtStart &&
+    cffNeedsRefresh === false
+  ) {
+    await cffRefreshInflight;
+    return;
+  }
+  const gen = ++cffRefreshGen;
+  cffInflightRangeKey = rangeKeyAtStart;
+  const range = cffApi.cffRangeForPreset(todayIso, rangeKeyAtStart);
+  setCffLoading(true, rangeKeyAtStart);
   const run = (async () => {
     try {
       setCffChartStatus("", false);
@@ -1963,30 +2041,28 @@ async function refreshCashFlowForecastChart() {
       if (gen !== cffRefreshGen) return;
       const points = cffApi.cffPointsFromRows(rows, range.startIso, range.endIso);
       const summary = cffApi.cffSummarizePoints(points);
-      paintCffMetrics(summary);
-      const canvas = document.getElementById("cffChartCanvas");
-      const ChartCtor = typeof Chart !== "undefined" ? Chart : null;
-      if (!ChartCtor) {
-        setCffChartStatus("Chart library failed to load. Check your network connection.", true);
-        return;
-      }
-      cffApi.cffDrawChart(ChartCtor, canvas, points, summary, cffChartInstanceRef);
+      // Paint metrics + chart together once data is ready.
+      paintCffChartPayload(points, summary);
+      cffPeriodResultCache.set(cacheKey, { points, summary });
       cffNeedsRefresh = false;
+      setCffLoading(false);
     } catch (e) {
       if (gen !== cffRefreshGen) return;
-      paintCffMetrics(null);
-      setCffChartStatus((e && e.message) || "Failed to load forecast chart.", true);
-      if (cffChartInstanceRef.current) {
-        try {
-          cffChartInstanceRef.current.destroy();
-        } catch (_) {}
-        cffChartInstanceRef.current = null;
+      setCffLoading(false);
+      const msg = (e && e.message) || "Failed to load forecast chart.";
+      setCffChartStatus(msg, true);
+      // Keep the previous period's chart + metrics when we already painted something.
+      if (!cffHasPainted) {
+        paintCffMetrics(null);
       }
     }
   })();
   cffRefreshInflight = run;
   await run;
-  if (cffRefreshInflight === run) cffRefreshInflight = null;
+  if (cffRefreshInflight === run) {
+    cffRefreshInflight = null;
+    cffInflightRangeKey = null;
+  }
 }
 
 (function bindCashFlowForecastChart() {
@@ -2022,6 +2098,26 @@ async function refreshCashFlowForecastChart() {
       if (next === cffRangeKey) return;
       cffRangeKey = next;
       syncCffRangeButtons();
+      // Immediate feedback; keep prior chart/metrics until the new payload paints.
+      const mode = calendarMode?.value || "both";
+      const todayIso = typeof toISODate === "function" ? toISODate(new Date()) : new Date().toISOString().slice(0, 10);
+      const cacheKey =
+        state.activeFamilyId != null
+          ? cffPeriodCacheKey(state.activeFamilyId, mode, next, todayIso)
+          : null;
+      const cached = cacheKey ? cffPeriodResultCache.get(cacheKey) : null;
+      if (cached) {
+        // Invalidate any in-flight fetch for another period so it cannot overwrite this paint.
+        cffRefreshGen += 1;
+        cffRefreshInflight = null;
+        cffInflightRangeKey = null;
+        setCffChartStatus("", false);
+        paintCffChartPayload(cached.points, cached.summary);
+        setCffLoading(false);
+        cffNeedsRefresh = false;
+        return;
+      }
+      setCffLoading(true, next);
       cffNeedsRefresh = true;
       void refreshCashFlowForecastChart();
     });
@@ -2905,6 +3001,7 @@ function clearCashHealthData() {
   calendarMonthItemsInflight.clear();
   cashHealthItemsCache = new Map();
   cashHealthGen += 1;
+  clearCffPeriodResultCache();
 }
 
 function rememberCalendarMonthDaily(fid, mode, ym, days) {

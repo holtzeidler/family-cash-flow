@@ -36870,6 +36870,7 @@ body[data-bw-view="calendar"] .cff-chart{
   align-items: flex-start;
   justify-content: flex-start;
   gap: 6px 22px;
+  transition: opacity 0.15s ease;
 }
 .cff-chart__metric{
   display: flex;
@@ -36911,12 +36912,47 @@ body[data-bw-view="calendar"] .cff-chart{
 }
 .cff-chart__canvas-wrap{
   position: relative;
-  height: 144px;
+  height: 144px; /* stable height — no layout shift while loading */
   width: 100%;
 }
 .cff-chart__canvas-wrap canvas{
   width: 100% !important;
   height: 100% !important;
+  transition: opacity 0.15s ease;
+}
+.cff-chart--loading .cff-chart__canvas-wrap canvas{
+  opacity: 0.42; /* previous period remains visible but clearly stale */
+}
+.cff-chart--loading .cff-chart__metrics{
+  opacity: 0.55;
+}
+.cff-chart__loading{
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  pointer-events: none; /* keep period + collapse + calendar interactive */
+  background: rgba(255, 255, 255, 0.22);
+}
+.cff-chart__loading[hidden]{
+  display: none !important;
+}
+.cff-chart__loading-inner{
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 10px;
+  border-radius: 8px;
+  border: 1px solid rgba(11, 61, 46, 0.1);
+  background: rgba(249, 250, 251, 0.94);
+  box-shadow: 0 2px 8px rgba(11, 61, 46, 0.06);
+  font-size: 12px;
+  font-weight: 650;
+  color: var(--muted);
+  line-height: 1.2;
+  max-width: calc(100% - 16px);
 }
 .cff-chart__empty{
   position: absolute;
