@@ -41,6 +41,12 @@ jobs:
           node --check frontend/cash-health-summary.js
           node frontend/cash-health-summary.test.js
 
+      - name: Cash flow forecast chart
+        run: |
+          node --check frontend/cash-flow-forecast-chart.js
+          node frontend/cash-flow-forecast-chart.test.js
+          node frontend/cash-flow-forecast-chart-wiring.test.js
+
       - name: Needs Review
         run: |
           node --check frontend/needs-review.js
