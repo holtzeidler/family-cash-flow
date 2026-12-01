@@ -1311,6 +1311,7 @@ function requestCashHealthRecompute() {
 function invalidateLowBalanceAlertCache() {
   requestCashHealthRecompute();
   clearCashHealthData();
+  requestCashFlowForecastChartRefresh();
 }
 
 function cashOutlookShortfallHtml(text) {
@@ -1850,6 +1851,182 @@ if (projectionCollapseBtn) {
   const stored = localStorage.getItem(PROJECTION_COLLAPSED_KEY);
   applyProjectionCollapsed(stored !== "0");
 }
+
+/* Collapsible Cash Flow Forecast chart above the calendar (BTL-27).
+ * Reuses calendar-month-daily via loadCashHealthWindowRows — same EOD as calendar cells. */
+const cffApi = typeof window !== "undefined" ? window.BalanceWhizCashFlowForecastChart : null;
+let cffChartInstanceRef = { current: null };
+let cffRangeKey = cffApi && cffApi.CFF_DEFAULT_RANGE ? cffApi.CFF_DEFAULT_RANGE : "30d";
+let cffNeedsRefresh = true;
+let cffRefreshGen = 0;
+let cffRefreshInflight = null;
+
+function cffPanelEl() {
+  return document.getElementById("cffChartPanel");
+}
+
+function cffIsCollapsed() {
+  const panel = cffPanelEl();
+  return !!(panel && panel.classList.contains("cff-chart--collapsed"));
+}
+
+function applyCffCollapsed(collapsed) {
+  const panel = cffPanelEl();
+  const btn = document.getElementById("cffChartCollapseBtn");
+  if (!panel) return;
+  panel.classList.toggle("cff-chart--collapsed", !!collapsed);
+  if (btn) {
+    btn.setAttribute("aria-expanded", collapsed ? "false" : "true");
+    btn.title = collapsed ? "Expand chart" : "Collapse chart";
+  }
+  if (cffApi && typeof cffApi.cffWriteCollapsedPreference === "function") {
+    cffApi.cffWriteCollapsedPreference(!!collapsed);
+  } else {
+    try {
+      localStorage.setItem("familyCashFlow_cffChartCollapsed", collapsed ? "1" : "0");
+    } catch (_) {}
+  }
+}
+
+function syncCffRangeButtons() {
+  const buttons = document.querySelectorAll("[data-cff-range]");
+  for (const btn of buttons) {
+    const key = btn.getAttribute("data-cff-range");
+    const on = key === cffRangeKey;
+    btn.classList.toggle("is-active", on);
+    btn.setAttribute("aria-selected", on ? "true" : "false");
+  }
+}
+
+function paintCffMetrics(summary) {
+  const endingEl = document.getElementById("cffMetricEnding");
+  const lowestEl = document.getElementById("cffMetricLowest");
+  const lowestDateEl = document.getElementById("cffMetricLowestDate");
+  const lowestWrap = document.getElementById("cffMetricLowestWrap");
+  const endingWrap = endingEl && endingEl.closest ? endingEl.closest(".cff-chart__metric") : null;
+  const fmt = cffApi && cffApi.cffFormatMoney ? cffApi.cffFormatMoney : (n) => String(n);
+  const fmtDate = cffApi && cffApi.cffFormatMetricDate ? cffApi.cffFormatMetricDate : (d) => String(d || "");
+  if (endingEl) endingEl.textContent = summary && summary.ending != null ? fmt(summary.ending) : "—";
+  if (endingWrap) endingWrap.classList.toggle("is-negative", !!(summary && summary.ending != null && summary.ending < 0));
+  if (lowestEl) lowestEl.textContent = summary && summary.lowest != null ? fmt(summary.lowest) : "—";
+  if (lowestDateEl) {
+    lowestDateEl.textContent =
+      summary && summary.lowestDate ? `on ${fmtDate(summary.lowestDate)}` : "";
+  }
+  if (lowestWrap) lowestWrap.classList.toggle("is-negative", !!(summary && summary.lowest != null && summary.lowest < 0));
+}
+
+function setCffChartStatus(msg, isError) {
+  const err = document.getElementById("cffChartErr");
+  const empty = document.getElementById("cffChartEmpty");
+  if (err) {
+    if (isError && msg) {
+      err.hidden = false;
+      err.textContent = msg;
+    } else {
+      err.hidden = true;
+      err.textContent = "";
+    }
+  }
+  if (empty && !isError && msg) {
+    empty.hidden = false;
+    empty.textContent = msg;
+  }
+}
+
+function requestCashFlowForecastChartRefresh() {
+  cffNeedsRefresh = true;
+  if (cffIsCollapsed()) return;
+  void refreshCashFlowForecastChart();
+}
+
+async function refreshCashFlowForecastChart() {
+  const panel = cffPanelEl();
+  if (!panel || !cffApi) return;
+  if (cffIsCollapsed()) {
+    cffNeedsRefresh = true;
+    return;
+  }
+  if (!state.activeFamilyId) {
+    paintCffMetrics(null);
+    setCffChartStatus("Sign in to see your forecast.", false);
+    return;
+  }
+  const gen = ++cffRefreshGen;
+  const mode = calendarMode?.value || "both";
+  const todayIso = typeof toISODate === "function" ? toISODate(new Date()) : new Date().toISOString().slice(0, 10);
+  const range = cffApi.cffRangeForPreset(todayIso, cffRangeKey);
+  const run = (async () => {
+    try {
+      setCffChartStatus("", false);
+      const rows = await loadCashHealthWindowRows(state.activeFamilyId, mode, range.startIso, range.endIso);
+      if (gen !== cffRefreshGen) return;
+      const points = cffApi.cffPointsFromRows(rows, range.startIso, range.endIso);
+      const summary = cffApi.cffSummarizePoints(points);
+      paintCffMetrics(summary);
+      const canvas = document.getElementById("cffChartCanvas");
+      const ChartCtor = typeof Chart !== "undefined" ? Chart : null;
+      if (!ChartCtor) {
+        setCffChartStatus("Chart library failed to load. Check your network connection.", true);
+        return;
+      }
+      cffApi.cffDrawChart(ChartCtor, canvas, points, summary, cffChartInstanceRef);
+      cffNeedsRefresh = false;
+    } catch (e) {
+      if (gen !== cffRefreshGen) return;
+      paintCffMetrics(null);
+      setCffChartStatus((e && e.message) || "Failed to load forecast chart.", true);
+      if (cffChartInstanceRef.current) {
+        try {
+          cffChartInstanceRef.current.destroy();
+        } catch (_) {}
+        cffChartInstanceRef.current = null;
+      }
+    }
+  })();
+  cffRefreshInflight = run;
+  await run;
+  if (cffRefreshInflight === run) cffRefreshInflight = null;
+}
+
+(function bindCashFlowForecastChart() {
+  const panel = cffPanelEl();
+  if (!panel || !cffApi) return;
+  const collapsed =
+    typeof cffApi.cffReadCollapsedPreference === "function"
+      ? cffApi.cffReadCollapsedPreference()
+      : false;
+  applyCffCollapsed(collapsed);
+  syncCffRangeButtons();
+
+  const collapseBtn = document.getElementById("cffChartCollapseBtn");
+  if (collapseBtn) {
+    collapseBtn.addEventListener("click", () => {
+      const next = !cffIsCollapsed();
+      applyCffCollapsed(next);
+      if (!next && cffNeedsRefresh) void refreshCashFlowForecastChart();
+      else if (!next && cffChartInstanceRef.current) {
+        requestAnimationFrame(() => {
+          try {
+            cffChartInstanceRef.current.resize();
+          } catch (_) {}
+        });
+      }
+    });
+  }
+
+  for (const btn of document.querySelectorAll("[data-cff-range]")) {
+    btn.addEventListener("click", () => {
+      const key = btn.getAttribute("data-cff-range");
+      const next = cffApi.cffNormalizeRangeKey(key);
+      if (next === cffRangeKey) return;
+      cffRangeKey = next;
+      syncCffRangeButtons();
+      cffNeedsRefresh = true;
+      void refreshCashFlowForecastChart();
+    });
+  }
+})();
 
 // Chart
 const chartStart = document.getElementById("chartStart");
@@ -4356,6 +4533,7 @@ function setActiveTopView(view) {
   if (v === "calendar") {
     lowBalanceLastQuery = { familyId: null, min: null, max: null, mode: null };
     void refreshLowBalanceAlert();
+    requestCashFlowForecastChartRefresh();
     // Keep the month already on screen. Refetch only when it was never loaded
     // or a later edit invalidated it.
     if (forecastCalendarNeedsLoad()) void loadMonthAndCalendar();
@@ -7975,6 +8153,7 @@ function invalidateCalendarMonthDaily() {
   calendarMonthWarmInflight.clear();
   calendarMonthItemsCache.clear();
   calendarMonthItemsInflight.clear();
+  requestCashFlowForecastChartRefresh();
 }
 
 function dailyBalanceMapFromDays(days) {
@@ -21634,6 +21813,7 @@ async function loadMonthAndCalendar(options) {
       try {
         maybeShowForecastReadyPopup();
       } catch (_) {}
+      requestCashFlowForecastChartRefresh();
     }
   }
 }
