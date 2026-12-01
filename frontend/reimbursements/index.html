@@ -38,7 +38,7 @@
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
-    <link rel="stylesheet" href="../styles.css?v=954" />
+    <link rel="stylesheet" href="../styles.css?v=955" />
   </head>
   <body>
     <h1 class="sr-only">Reimbursements</h1>
@@ -346,6 +346,12 @@
             <section class="card cff-chart" id="cffChartPanel" aria-label="Cash flow forecast">
               <div class="cff-chart__head">
                 <h2 class="cff-chart__title">Cash flow forecast</h2>
+                <div class="cff-chart__ranges" role="tablist" aria-label="Forecast range">
+                  <button type="button" class="cff-chart__range is-active" data-cff-range="30d" role="tab" aria-selected="true">30 days</button>
+                  <button type="button" class="cff-chart__range" data-cff-range="90d" role="tab" aria-selected="false">90 days</button>
+                  <button type="button" class="cff-chart__range" data-cff-range="6m" role="tab" aria-selected="false">6 months</button>
+                  <button type="button" class="cff-chart__range" data-cff-range="1y" role="tab" aria-selected="false">1 year</button>
+                </div>
                 <button
                   type="button"
                   class="calendar-collapse-btn"
@@ -360,12 +366,6 @@
                 </button>
               </div>
               <div id="cffChartBody" class="cff-chart__body">
-                <div class="cff-chart__ranges" role="tablist" aria-label="Forecast range">
-                  <button type="button" class="cff-chart__range is-active" data-cff-range="30d" role="tab" aria-selected="true">30 days</button>
-                  <button type="button" class="cff-chart__range" data-cff-range="90d" role="tab" aria-selected="false">90 days</button>
-                  <button type="button" class="cff-chart__range" data-cff-range="6m" role="tab" aria-selected="false">6 months</button>
-                  <button type="button" class="cff-chart__range" data-cff-range="1y" role="tab" aria-selected="false">1 year</button>
-                </div>
                 <div class="cff-chart__metrics" id="cffChartMetrics" aria-live="polite">
                   <div class="cff-chart__metric">
                     <span class="cff-chart__metric-label">Ending balance</span>
@@ -373,14 +373,16 @@
                   </div>
                   <div class="cff-chart__metric" id="cffMetricLowestWrap">
                     <span class="cff-chart__metric-label">Lowest balance</span>
-                    <span class="cff-chart__metric-value" id="cffMetricLowest">—</span>
-                    <span class="cff-chart__metric-sub" id="cffMetricLowestDate"></span>
+                    <span class="cff-chart__metric-value-row">
+                      <span class="cff-chart__metric-value" id="cffMetricLowest">—</span>
+                      <span class="cff-chart__metric-sub" id="cffMetricLowestDate"></span>
+                    </span>
                   </div>
                 </div>
                 <div id="cffChartErr" class="error" hidden></div>
                 <div class="cff-chart__canvas-wrap">
                   <div id="cffChartEmpty" class="cff-chart__empty" hidden aria-live="polite"></div>
-                  <canvas id="cffChartCanvas" height="200" aria-label="Projected daily ending balances"></canvas>
+                  <canvas id="cffChartCanvas" height="144" aria-label="Projected daily ending balances"></canvas>
                 </div>
               </div>
             </section>
@@ -2236,7 +2238,7 @@ Date,Vendor,Amount
     <script src="../trial-status-notice.js?v=3"></script>
     <script src="../category-list-state.js?v=2"></script>
     <script src="../favorite-transactions.js?v=2"></script>
-    <script src="../cash-flow-forecast-chart.js?v=1"></script>
+    <script src="../cash-flow-forecast-chart.js?v=2"></script>
     <script src="../cash-health-summary.js?v=6"></script>
     <script src="../needs-review.js?v=7"></script>
     <script src="../sidebar-reconcile.js?v=4"></script>

@@ -170,6 +170,13 @@ function cffWriteCollapsedPreference(collapsed, storage) {
   } catch (_) {}
 }
 
+/** Lowest-point marker: amber caution when >= 0; danger red only below zero. */
+function cffLowestMarkerColor(value) {
+  const n = Number(value);
+  if (!Number.isFinite(n) || n < 0) return "rgba(167, 55, 68, 0.95)";
+  return "rgba(180, 120, 20, 0.95)";
+}
+
 /**
  * Draw / update the Chart.js instance. Caller owns lifecycle of `instanceRef.current`.
  * @returns chart instance or null
@@ -209,12 +216,15 @@ function cffDrawChart(ChartCtor, canvas, points, summary, instanceRef) {
   for (let i = 1; i < values.length; i++) {
     if (values[i] < values[lowIdx]) lowIdx = i;
   }
+  const lowColor = cffLowestMarkerColor(values[lowIdx]);
+  const brandLine = "rgba(11, 61, 46, 0.96)";
+  const brandNeg = "rgba(167, 55, 68, 0.9)";
 
   const datasets = [
     {
       label: "Projected balance",
       data: values,
-      borderColor: "rgba(11, 61, 46, 0.9)",
+      borderColor: brandLine,
       backgroundColor: (context) => {
         const chart = context.chart;
         const { ctx, chartArea, scales } = chart;
@@ -227,24 +237,30 @@ function cffDrawChart(ChartCtor, canvas, points, summary, instanceRef) {
         let t = (y0 - top) / span;
         if (!Number.isFinite(t)) t = 0.5;
         t = Math.max(0, Math.min(1, t));
-        g.addColorStop(0, "rgba(11, 61, 46, 0.12)");
-        g.addColorStop(t, "rgba(11, 61, 46, 0.06)");
-        g.addColorStop(t, "rgba(185, 28, 28, 0.08)");
-        g.addColorStop(1, "rgba(185, 28, 28, 0.14)");
+        // Subtle brand green fill above zero; soft danger tint only below zero.
+        g.addColorStop(0, "rgba(11, 61, 46, 0.16)");
+        g.addColorStop(Math.max(0, t - 0.02), "rgba(11, 61, 46, 0.06)");
+        g.addColorStop(t, "rgba(11, 61, 46, 0.04)");
+        if (showZero && t < 1) {
+          g.addColorStop(t, "rgba(167, 55, 68, 0.05)");
+          g.addColorStop(1, "rgba(167, 55, 68, 0.1)");
+        } else {
+          g.addColorStop(1, "rgba(11, 61, 46, 0.03)");
+        }
         return g;
       },
-      borderWidth: 2,
+      borderWidth: 2.5,
       fill: true,
       tension: 0,
-      pointRadius: values.map((_, i) => (i === lowIdx ? 3.5 : 0)),
-      pointHoverRadius: 4,
-      pointBackgroundColor: values.map((_, i) =>
-        i === lowIdx ? "rgba(167, 55, 68, 0.95)" : "rgba(11, 61, 46, 0)"
-      ),
+      pointRadius: values.map((_, i) => (i === lowIdx ? 3.75 : 0)),
+      pointHoverRadius: 4.5,
+      pointBackgroundColor: values.map((_, i) => (i === lowIdx ? lowColor : "rgba(11, 61, 46, 0)")),
+      pointBorderColor: values.map((_, i) => (i === lowIdx ? "#fff" : "rgba(11, 61, 46, 0)")),
+      pointBorderWidth: values.map((_, i) => (i === lowIdx ? 1.5 : 0)),
       segment: {
         borderColor: (ctx) => {
           const mid = (Number(ctx.p0.parsed.y) + Number(ctx.p1.parsed.y)) / 2;
-          return mid >= 0 ? "rgba(11, 61, 46, 0.92)" : "rgba(185, 28, 28, 0.9)";
+          return mid >= 0 ? brandLine : brandNeg;
         },
       },
     },
@@ -253,7 +269,7 @@ function cffDrawChart(ChartCtor, canvas, points, summary, instanceRef) {
     datasets.push({
       label: "Zero",
       data: labels.map(() => 0),
-      borderColor: "rgba(100, 116, 139, 0.55)",
+      borderColor: "rgba(100, 116, 139, 0.5)",
       borderWidth: 1,
       borderDash: [4, 4],
       pointRadius: 0,
@@ -271,6 +287,7 @@ function cffDrawChart(ChartCtor, canvas, points, summary, instanceRef) {
       responsive: true,
       maintainAspectRatio: false,
       animation: false,
+      layout: { padding: { top: 4, right: 2, bottom: 0, left: 0 } },
       interaction: { mode: "index", intersect: false },
       plugins: {
         legend: { display: false },
@@ -294,6 +311,7 @@ function cffDrawChart(ChartCtor, canvas, points, summary, instanceRef) {
             autoSkip: true,
             maxTicksLimit: 6,
             maxRotation: 0,
+            font: { size: 11 },
             callback(tickValue) {
               const lbl = typeof tickValue === "number" ? labels[tickValue] : tickValue;
               return lbl ? cffFormatAxisDate(String(lbl)) : "";
@@ -301,9 +319,10 @@ function cffDrawChart(ChartCtor, canvas, points, summary, instanceRef) {
           },
         },
         y: {
-          grid: { color: "rgba(0,0,0,0.045)", drawBorder: false },
+          grid: { color: "rgba(0,0,0,0.04)", drawBorder: false },
           ticks: {
-            maxTicksLimit: 5,
+            maxTicksLimit: 4,
+            font: { size: 11 },
             callback: (value) => cffFormatMoney(value),
           },
         },
@@ -330,6 +349,7 @@ if (typeof module !== "undefined" && module.exports) {
     cffFormatMetricDate,
     cffReadCollapsedPreference,
     cffWriteCollapsedPreference,
+    cffLowestMarkerColor,
     cffDrawChart,
   };
 }
@@ -350,6 +370,7 @@ if (typeof window !== "undefined") {
     cffFormatMetricDate,
     cffReadCollapsedPreference,
     cffWriteCollapsedPreference,
+    cffLowestMarkerColor,
     cffDrawChart,
   };
 }

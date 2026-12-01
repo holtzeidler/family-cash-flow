@@ -36775,54 +36775,70 @@ body[data-bw-view] #sidebarBodyMonth .totals-compact__row--net .totals-compact__
 }
 
 
-/* Cash flow forecast chart (above calendar) */
+/* Cash flow forecast chart (above calendar) — match calendar card chrome */
 .cff-chart{
-  margin: 0 0 12px;
-  padding: 12px 14px 14px;
+  margin: 0 0 10px;
+  padding: 8px 12px 8px;
   flex: 0 0 auto;
+  background: var(--cal-surface);
+  border: 1px solid rgba(11, 61, 46, 0.09);
+  box-shadow: 0 1px 3px rgba(11, 61, 46, 0.045);
 }
 .cff-chart__head{
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  gap: 10px;
+  gap: 8px 10px;
+  flex-wrap: wrap;
+  min-width: 0;
+}
+.cff-chart--collapsed{
+  padding-top: 6px;
+  padding-bottom: 6px;
 }
 .cff-chart--collapsed .cff-chart__head{
   margin-bottom: 0;
 }
+.cff-chart--collapsed .cff-chart__ranges{
+  display: none;
+}
 .cff-chart__title{
   margin: 0;
-  flex: 1;
+  flex: 0 1 auto;
   min-width: 0;
-  font-size: 1.05rem;
+  font-size: 1rem;
   font-weight: 700;
   color: var(--text);
+  line-height: 1.2;
+}
+.cff-chart__ranges{
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  flex: 1 1 auto;
+  min-width: 0;
+  align-items: center;
+}
+.cff-chart__head > .calendar-collapse-btn{
+  flex: 0 0 auto;
+  margin-left: auto;
 }
 .cff-chart__body{
   display: flex;
   flex-direction: column;
-  gap: 10px;
-  margin-top: 10px;
+  gap: 6px;
+  margin-top: 6px;
   min-width: 0;
 }
 .cff-chart--collapsed .cff-chart__body{
   display: none;
 }
-.cff-chart--collapsed{
-  padding-bottom: 10px;
-}
-.cff-chart__ranges{
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-}
 .cff-chart__range{
   appearance: none;
   border: 1px solid var(--border);
-  background: rgba(255,255,255,0.55);
+  background: rgba(255,255,255,0.7);
   color: var(--muted);
   border-radius: 8px;
-  padding: 5px 10px;
+  padding: 4px 9px;
   font: inherit;
   font-size: 12px;
   font-weight: 650;
@@ -36839,14 +36855,17 @@ body[data-bw-view] #sidebarBodyMonth .totals-compact__row--net .totals-compact__
   border-color: rgba(11, 61, 46, 0.28);
 }
 .cff-chart__metrics{
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 8px 14px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: flex-start;
+  gap: 4px 18px;
 }
 .cff-chart__metric{
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 8px;
   min-width: 0;
 }
 .cff-chart__metric-label{
@@ -36855,16 +36874,25 @@ body[data-bw-view] #sidebarBodyMonth .totals-compact__row--net .totals-compact__
   color: var(--muted);
   letter-spacing: 0.02em;
 }
+.cff-chart__metric-value-row{
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 6px;
+  min-width: 0;
+}
 .cff-chart__metric-value{
-  font-size: 1.15rem;
+  font-size: 1.02rem;
   font-weight: 700;
   color: var(--text);
   font-variant-numeric: tabular-nums;
+  line-height: 1.2;
 }
 .cff-chart__metric-sub{
   font-size: 12px;
   font-weight: 600;
   color: var(--muted);
+  white-space: nowrap;
 }
 .cff-chart__metric.is-negative .cff-chart__metric-value,
 .cff-chart__metric.is-negative .cff-chart__metric-sub{
@@ -36872,7 +36900,7 @@ body[data-bw-view] #sidebarBodyMonth .totals-compact__row--net .totals-compact__
 }
 .cff-chart__canvas-wrap{
   position: relative;
-  height: 200px;
+  height: 144px; /* ~28% shorter than prior 200px */
   width: 100%;
 }
 .cff-chart__canvas-wrap canvas{
@@ -36886,7 +36914,7 @@ body[data-bw-view] #sidebarBodyMonth .totals-compact__row--net .totals-compact__
   align-items: center;
   justify-content: center;
   text-align: center;
-  padding: 12px;
+  padding: 10px;
   color: var(--muted);
   font-size: 13px;
   font-weight: 600;
@@ -36898,16 +36926,26 @@ body[data-bw-view] #sidebarBodyMonth .totals-compact__row--net .totals-compact__
 }
 @media (max-width: 720px){
   .cff-chart{
-    padding: 10px 12px 12px;
-    margin-bottom: 10px;
+    padding: 7px 10px 8px;
+    margin-bottom: 8px;
+  }
+  .cff-chart__title{
+    flex: 1 1 auto;
+  }
+  .cff-chart__ranges{
+    flex: 1 1 100%;
+    order: 3;
+  }
+  .cff-chart__head > .calendar-collapse-btn{
+    order: 2;
   }
   .cff-chart__canvas-wrap{
-    height: 180px;
+    height: 132px;
   }
   .cff-chart__metric-value{
-    font-size: 1.05rem;
+    font-size: 0.98rem;
   }
   .cff-chart__range{
-    padding: 6px 9px;
+    padding: 5px 8px;
   }
 }
