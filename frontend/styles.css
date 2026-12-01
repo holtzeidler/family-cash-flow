@@ -22610,19 +22610,54 @@ body.plans-page--polished .plans-quote{
 .modal.modal--balance-check-in{
   max-width: 420px;
   width: min(92vw, 420px);
-  padding: 18px 20px 16px;
+  padding: 24px;
   box-shadow: 0 12px 32px rgba(15, 23, 42, 0.12);
 }
 .balance-check-in__header{
-  margin-bottom: 14px;
+  margin-bottom: 12px;
+}
+.balance-check-in__title-row{
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  margin: 0 0 14px;
 }
 .balance-check-in__title{
   margin: 0;
+  flex: 1 1 auto;
+  min-width: 0;
   font-size: 1.15rem;
-  font-weight: 800;
+  font-weight: 700;
   letter-spacing: -0.022em;
-  line-height: 1.2;
-  color: rgba(15, 23, 42, 0.96);
+  line-height: 1.25;
+  color: var(--accent);
+}
+.balance-check-in__close{
+  appearance: none;
+  flex: 0 0 auto;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 40px;
+  height: 40px;
+  margin: -8px -10px -8px 0;
+  padding: 0;
+  border: 0;
+  border-radius: 10px;
+  background: transparent;
+  color: rgba(100, 116, 139, 0.92);
+  font-size: 24px;
+  line-height: 1;
+  cursor: pointer;
+}
+.balance-check-in__close:hover{
+  background: rgba(15, 23, 42, 0.06);
+  color: rgba(15, 23, 42, 0.9);
+}
+.balance-check-in__close:focus-visible{
+  outline: 2px solid color-mix(in srgb, var(--accent) 40%, transparent);
+  outline-offset: 2px;
 }
 .balance-check-in__date{
   margin: 4px 0 0;
@@ -22632,8 +22667,16 @@ body.plans-page--polished .plans-quote{
   font-weight: 500;
 }
 .balance-check-in__date-field{
-  display: block;
-  margin: 6px 0 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin: 0;
+}
+.balance-check-in__date-label{
+  font-size: 0.8125rem;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  color: rgba(71, 85, 105, 0.9);
 }
 .modal--balance-check-in[data-balance-check-in-mode="record"] .balance-check-in__date-field{
   display: none;
@@ -22641,17 +22684,19 @@ body.plans-page--polished .plans-quote{
 .balance-check-in__date-input{
   display: block;
   width: 100%;
-  max-width: 11.5rem;
+  max-width: none;
+  box-sizing: border-box;
   margin: 0;
-  padding: 4px 8px;
-  border: 1px solid rgba(17, 24, 39, 0.1);
-  border-radius: 8px;
-  background: #fff;
-  color: rgba(51, 65, 85, 0.92);
+  padding: 10px 12px;
+  border: 1px solid var(--input-border);
+  border-radius: 10px;
+  background: rgba(0, 0, 0, 0.02);
+  color: var(--text);
   font: inherit;
   font-size: 0.875rem;
   font-weight: 500;
   line-height: 1.35;
+  min-height: 42px;
 }
 .balance-check-in__date-input:focus{
   outline: 2px solid color-mix(in srgb, var(--accent) 35%, transparent);
@@ -22659,54 +22704,54 @@ body.plans-page--polished .plans-quote{
   border-color: color-mix(in srgb, var(--accent) 28%, rgba(17, 24, 39, 0.12));
 }
 .balance-check-in__forecast-card{
-  margin: 0 0 16px;
-  padding: 12px 14px;
-  border-radius: 12px;
-  background: rgba(249, 250, 251, 0.95);
-  border: 1px solid rgba(17, 24, 39, 0.06);
+  margin: 0 0 12px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--accent) 4.5%, #fff);
+  border: none;
   display: flex;
   flex-direction: column;
-  gap: 4px;
+  gap: 2px;
 }
 .balance-check-in__forecast-k{
   font-size: 10.5px;
-  font-weight: 600;
+  font-weight: 500;
   letter-spacing: 0.04em;
   text-transform: uppercase;
-  color: rgba(71, 85, 105, 0.92);
+  color: rgba(100, 116, 139, 0.88);
 }
 #reconcileBalanceBlock .balance-check-in__forecast-k{
   text-transform: none;
   letter-spacing: -0.01em;
   font-size: 0.75rem;
-  font-weight: 650;
+  font-weight: 500;
 }
 .balance-check-in__forecast-v{
-  font-size: 1.25rem;
+  font-size: 1.35rem;
   font-weight: 750;
   line-height: 1.15;
   letter-spacing: -0.02em;
   font-variant-numeric: tabular-nums;
-  color: rgba(11, 61, 46, 0.88);
+  color: rgba(11, 61, 46, 0.94);
 }
 .balance-check-in__confirm{
   display: flex;
   flex-direction: column;
-  gap: 14px;
+  gap: 10px;
 }
 .balance-check-in__prep-note{
   margin: 0;
   font-size: 0.8125rem;
-  font-weight: 450;
+  font-weight: 400;
   line-height: 1.4;
-  color: rgba(100, 116, 139, 0.92);
+  color: rgba(100, 116, 139, 0.78);
 }
 .balance-check-in__match-prompt{
   margin: 0;
   font-size: 0.9375rem;
-  font-weight: 600;
+  font-weight: 550;
   line-height: 1.4;
-  color: rgba(15, 23, 42, 0.92);
+  color: rgba(15, 23, 42, 0.88);
 }
 .balance-check-in__confirm-actions{
   display: flex;
@@ -22730,14 +22775,15 @@ body.plans-page--polished .plans-quote{
   justify-content: center;
   padding: 13px 16px;
   font-size: 15px;
-  font-weight: 700;
+  font-weight: 650;
 }
 .balance-check-in__text-btn{
+  width: 100%;
   border: none;
   background: transparent;
-  color: rgba(55, 65, 81, 0.88);
+  color: rgba(55, 65, 81, 0.84);
   font-size: 14px;
-  font-weight: 600;
+  font-weight: 550;
   padding: 11px 12px;
   border-radius: 10px;
   cursor: pointer;
@@ -22830,7 +22876,12 @@ body.plans-page--polished .plans-quote{
 @media (max-width: 640px){
   .modal.modal--balance-check-in{
     width: min(96vw, 420px);
-    padding: 16px 16px 14px;
+    padding: 20px 18px 18px;
+  }
+  .balance-check-in__close{
+    width: 44px;
+    height: 44px;
+    margin: -10px -12px -10px 0;
   }
   .balance-check-in__primary--full{
     min-height: 48px;
@@ -28907,6 +28958,7 @@ body.account-setup-page
 }
 .balance-check-in__header input,
 .balance-check-in__header label,
+.balance-check-in__header button,
 .tx-history-head button{
   cursor: auto;
   user-select: auto;
@@ -28924,6 +28976,24 @@ body.account-setup-page
 .tx-history-panel.is-dragging .tx-history-head,
 .tx-fav-dialog__card.is-dragging .tx-fav-dialog__title{
   cursor: grabbing;
+}
+
+/* Balance check-in: white-card heading (no global green bar / double border). */
+.modal.modal--balance-check-in h3.balance-check-in__title:not(.sr-only){
+  width: auto;
+  max-width: none;
+  margin: 0;
+  padding: 0;
+  font-size: 1.15rem;
+  font-weight: 700;
+  letter-spacing: -0.022em;
+  line-height: 1.25;
+  color: var(--accent);
+  background: transparent;
+  border: none;
+  border-radius: 0;
+  border-bottom: none;
+  text-transform: none;
 }
 
 /* Billing interval confirm: white card heading, not the global green bar. */

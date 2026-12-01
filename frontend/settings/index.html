@@ -1755,9 +1755,14 @@
     <div id="reconcileModal" class="modal-overlay" aria-hidden="true">
       <div class="modal modal--reconcile modal--balance-check-in" role="dialog" aria-labelledby="reconcileTitle" aria-modal="true" data-balance-check-in-mode="confirm">
         <div class="balance-check-in__header">
-          <h3 id="reconcileTitle" class="balance-check-in__title">Check your balance</h3>
+          <div class="balance-check-in__title-row">
+            <h3 id="reconcileTitle" class="balance-check-in__title">Check your balance</h3>
+            <button type="button" id="reconcileCloseBtn" class="balance-check-in__close" aria-label="Close">
+              <span aria-hidden="true">×</span>
+            </button>
+          </div>
           <label class="balance-check-in__date-field">
-            <span class="sr-only">Reconciliation date</span>
+            <span class="balance-check-in__date-label">Balance date</span>
             <input type="date" id="reconcileDateInput" class="balance-check-in__date-input" />
           </label>
           <p id="reconcileDateDisplay" class="balance-check-in__date" hidden></p>
