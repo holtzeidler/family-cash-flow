@@ -7358,6 +7358,7 @@ body[data-bw-view="settings"] .settings-pane[data-settings-pane="preferences"] .
 }
 .calendar-panel--collapsed .calendar-collapse-chevron,
 .chart-panel--collapsed .calendar-collapse-chevron,
+.cff-chart--collapsed .calendar-collapse-chevron,
 .sidebar-section--collapsed .sidebar-collapse-chevron{
   transform: rotate(0deg);
 }
@@ -36773,3 +36774,140 @@ body[data-bw-view] #sidebarBodyMonth .totals-compact__row--net .totals-compact__
   width: 3.4rem;
 }
 
+
+/* Cash flow forecast chart (above calendar) */
+.cff-chart{
+  margin: 0 0 12px;
+  padding: 12px 14px 14px;
+  flex: 0 0 auto;
+}
+.cff-chart__head{
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+.cff-chart--collapsed .cff-chart__head{
+  margin-bottom: 0;
+}
+.cff-chart__title{
+  margin: 0;
+  flex: 1;
+  min-width: 0;
+  font-size: 1.05rem;
+  font-weight: 700;
+  color: var(--text);
+}
+.cff-chart__body{
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin-top: 10px;
+  min-width: 0;
+}
+.cff-chart--collapsed .cff-chart__body{
+  display: none;
+}
+.cff-chart--collapsed{
+  padding-bottom: 10px;
+}
+.cff-chart__ranges{
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.cff-chart__range{
+  appearance: none;
+  border: 1px solid var(--border);
+  background: rgba(255,255,255,0.55);
+  color: var(--muted);
+  border-radius: 8px;
+  padding: 5px 10px;
+  font: inherit;
+  font-size: 12px;
+  font-weight: 650;
+  cursor: pointer;
+  line-height: 1.2;
+}
+.cff-chart__range:hover{
+  color: var(--text);
+  border-color: rgba(11, 61, 46, 0.28);
+}
+.cff-chart__range.is-active{
+  color: var(--text);
+  background: rgba(11, 61, 46, 0.08);
+  border-color: rgba(11, 61, 46, 0.28);
+}
+.cff-chart__metrics{
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px 14px;
+}
+.cff-chart__metric{
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+.cff-chart__metric-label{
+  font-size: 11px;
+  font-weight: 650;
+  color: var(--muted);
+  letter-spacing: 0.02em;
+}
+.cff-chart__metric-value{
+  font-size: 1.15rem;
+  font-weight: 700;
+  color: var(--text);
+  font-variant-numeric: tabular-nums;
+}
+.cff-chart__metric-sub{
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--muted);
+}
+.cff-chart__metric.is-negative .cff-chart__metric-value,
+.cff-chart__metric.is-negative .cff-chart__metric-sub{
+  color: var(--danger, #b91c1c);
+}
+.cff-chart__canvas-wrap{
+  position: relative;
+  height: 200px;
+  width: 100%;
+}
+.cff-chart__canvas-wrap canvas{
+  width: 100% !important;
+  height: 100% !important;
+}
+.cff-chart__empty{
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  padding: 12px;
+  color: var(--muted);
+  font-size: 13px;
+  font-weight: 600;
+  background: rgba(255,255,255,0.72);
+  border-radius: 10px;
+}
+#cffChartErr:not([hidden]){
+  margin: 0;
+}
+@media (max-width: 720px){
+  .cff-chart{
+    padding: 10px 12px 12px;
+    margin-bottom: 10px;
+  }
+  .cff-chart__canvas-wrap{
+    height: 180px;
+  }
+  .cff-chart__metric-value{
+    font-size: 1.05rem;
+  }
+  .cff-chart__range{
+    padding: 6px 9px;
+  }
+}

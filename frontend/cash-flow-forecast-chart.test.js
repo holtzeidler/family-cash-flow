@@ -1,0 +1,85 @@
+const assert = require("assert");
+const {
+  CFF_DEFAULT_RANGE,
+  CFF_COLLAPSED_KEY,
+  cffAddDays,
+  cffAddMonths,
+  cffNormalizeRangeKey,
+  cffRangeForPreset,
+  cffPointsFromRows,
+  cffSummarizePoints,
+  cffFormatMoney,
+  cffReadCollapsedPreference,
+  cffWriteCollapsedPreference,
+} = require("./cash-flow-forecast-chart.js");
+
+assert.strictEqual(cffAddDays("2026-12-31", 1), "2027-01-01");
+assert.strictEqual(cffAddDays("2028-02-28", 1), "2028-02-29");
+assert.strictEqual(cffAddMonths("2026-12-01", 6), "2027-06-01");
+assert.strictEqual(cffAddMonths("2026-01-31", 1), "2026-02-28");
+assert.strictEqual(cffAddMonths("2024-01-31", 1), "2024-02-29");
+assert.strictEqual(cffNormalizeRangeKey("nope"), CFF_DEFAULT_RANGE);
+assert.strictEqual(cffNormalizeRangeKey("1y"), "1y");
+
+const today = "2026-12-01";
+const r30 = cffRangeForPreset(today, "30d");
+assert.deepStrictEqual(r30, {
+  key: "30d",
+  label: "30 days",
+  startIso: "2026-12-01",
+  endIso: "2026-12-30",
+});
+const r90 = cffRangeForPreset(today, "90d");
+assert.strictEqual(r90.startIso, "2026-12-01");
+assert.strictEqual(r90.endIso, "2027-02-28");
+const r6 = cffRangeForPreset(today, "6m");
+assert.strictEqual(r6.startIso, "2026-12-01");
+assert.strictEqual(r6.endIso, "2027-05-31");
+const r1 = cffRangeForPreset(today, "1y");
+assert.strictEqual(r1.startIso, "2026-12-01");
+assert.strictEqual(r1.endIso, "2027-11-30");
+
+// Leap-year / month-end boundaries for 6m and 1y
+assert.strictEqual(cffRangeForPreset("2024-02-29", "6m").endIso, "2024-08-28");
+assert.strictEqual(cffRangeForPreset("2024-02-29", "1y").endIso, "2025-02-27");
+
+const rows = new Map([
+  ["2026-12-01", { end: 1000 }],
+  ["2026-12-02", { end: 800 }],
+  ["2026-12-03", { end: -50 }],
+  ["2026-12-04", { end: 200 }],
+  ["2026-12-05", { end: null }],
+]);
+const points = cffPointsFromRows(rows, "2026-12-01", "2026-12-05");
+assert.deepStrictEqual(
+  points.map((p) => p.date),
+  ["2026-12-01", "2026-12-02", "2026-12-03", "2026-12-04"]
+);
+const summary = cffSummarizePoints(points);
+assert.strictEqual(summary.ending, 200);
+assert.strictEqual(summary.endingDate, "2026-12-04");
+assert.strictEqual(summary.lowest, -50);
+assert.strictEqual(summary.lowestDate, "2026-12-03");
+assert.strictEqual(summary.hasNegative, true);
+assert.strictEqual(summary.crossesOrTouchesZero, true);
+
+assert.strictEqual(cffFormatMoney(-1250.4), "−$1,250");
+assert.strictEqual(cffFormatMoney(99.6), "$100");
+
+const mem = {
+  _d: {},
+  getItem(k) {
+    return Object.prototype.hasOwnProperty.call(this._d, k) ? this._d[k] : null;
+  },
+  setItem(k, v) {
+    this._d[k] = String(v);
+  },
+};
+assert.strictEqual(cffReadCollapsedPreference(mem), false);
+cffWriteCollapsedPreference(true, mem);
+assert.strictEqual(mem.getItem(CFF_COLLAPSED_KEY), "1");
+assert.strictEqual(cffReadCollapsedPreference(mem), true);
+cffWriteCollapsedPreference(false, mem);
+assert.strictEqual(cffReadCollapsedPreference(mem), false);
+
+console.log("cash-flow-forecast-chart.test.js: ok");
