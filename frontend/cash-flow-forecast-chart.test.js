@@ -9,6 +9,7 @@ const {
   cffPointsFromRows,
   cffSummarizePoints,
   cffFormatMoney,
+  cffLowestMarkerColor,
   cffReadCollapsedPreference,
   cffWriteCollapsedPreference,
 } = require("./cash-flow-forecast-chart.js");
@@ -65,6 +66,10 @@ assert.strictEqual(summary.crossesOrTouchesZero, true);
 
 assert.strictEqual(cffFormatMoney(-1250.4), "−$1,250");
 assert.strictEqual(cffFormatMoney(99.6), "$100");
+
+assert.ok(cffLowestMarkerColor(540).includes("180, 120, 20"), "non-negative low uses caution amber");
+assert.ok(cffLowestMarkerColor(0).includes("180, 120, 20"), "zero low uses caution amber");
+assert.ok(cffLowestMarkerColor(-1).includes("167, 55, 68"), "negative low uses danger red");
 
 const mem = {
   _d: {},
