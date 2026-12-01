@@ -224,6 +224,20 @@ assert.ok(renderFn.indexOf("renderCalendar-skipped-empty") >= 0, "mobile loading
 
 var loadingFn = functionBody(app, "setCalendarLoadingUi");
 assert.ok(loadingFn.indexOf("calendarLoadingIndicator") >= 0, "the overlay indicator tracks the panel loading class");
+assert.ok(loadingFn.indexOf("60000") >= 0, "loading overlay has a 60s escape hatch");
+assert.ok(
+  loadingFn.indexOf("Forecast is taking too long to load") >= 0,
+  "the escape hatch tells the user how to recover"
+);
+assert.ok(
+  /setCalendarLoadingUi\(true\)/.test(functionBody(app, "main")) ||
+    /try \{\s*setCalendarLoadingUi\(true\);/.test(app.slice(app.indexOf("async function main()"), app.indexOf("main().catch"))),
+  "main arms the loading watchdog before await loadMe so HTML boot loading cannot stick forever"
+);
+assert.ok(
+  /main\(\)\.catch\([\s\S]*setCalendarLoadingUi\(false\)/.test(app),
+  "bootstrap failure clears the calendar loading overlay"
+);
 
 var visFn = functionBody(app, "syncSidebarCashHealthCardVisibility");
 assert.ok(visFn.indexOf("activeFamilyId") < 0, "Cash Health stays in layout before the family id arrives");

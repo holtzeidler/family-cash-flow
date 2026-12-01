@@ -21397,6 +21397,14 @@ function setCalendarLoadingUi(on) {
     calendarLoadingGuardTimer = setTimeout(() => {
       calendarLoadingGuardTimer = null;
       setCalendarLoadingUi(false);
+      try {
+        if (calendarErr && document.body?.dataset?.bwView === "calendar") {
+          show(
+            calendarErr,
+            "Forecast is taking too long to load. Try Today, open Transactions, or refresh."
+          );
+        }
+      } catch (_) {}
     }, 60000);
   }
 }
@@ -21605,6 +21613,9 @@ async function loadMonthAndCalendar(options) {
     } catch (_) {}
   } finally {
     if (gen === calendarLoadGen) calendarLoadInFlight = false;
+    // Always drop the loading overlay when this generation is still current.
+    // Superseded loads leave the overlay for the newer generation (which arms
+    // its own watchdog via setCalendarLoadingUi(true)).
     if (stillCurrent()) {
       setCalendarLoadingUi(false);
       calendarInitialMonthReady = true;
@@ -27822,6 +27833,11 @@ async function main() {
     if (userPill) userPill.textContent = "API not configured";
     return;
   }
+  // HTML boots with calendar-panel--loading. Arm the 60s watchdog here so a hang
+  // in loadMe/loadFamilies cannot leave Forecast stuck on Loading forever.
+  try {
+    setCalendarLoadingUi(true);
+  } catch (_) {}
   setDefaultProjectionStart();
   setDefaultChartStart();
   syncChartRangeDisplay();
@@ -28119,6 +28135,9 @@ main().catch((e) => {
   show(txErr, m);
   // Even if bootstrap failed (e.g. transient /api/auth/me hiccup), make sure the
   // calendar grid still draws so the user isn't staring at an empty page.
+  try {
+    setCalendarLoadingUi(false);
+  } catch (_) {}
   try {
     renderCalendar();
   } catch (_) {}
