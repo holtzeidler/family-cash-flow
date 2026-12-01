@@ -178,6 +178,33 @@ function cffLowestMarkerColor(value) {
 }
 
 /**
+ * Ensure the period's final index appears on a category axis when space allows.
+ * @param {number[]} tickValues existing tick indices (ascending)
+ * @param {number} lastIdx final series index
+ * @returns {number[]}
+ */
+function cffEnsureFinalAxisTick(tickValues, lastIdx) {
+  const last = Number(lastIdx);
+  if (!Number.isFinite(last) || last < 0) return Array.isArray(tickValues) ? tickValues.slice() : [];
+  const ticks = Array.isArray(tickValues)
+    ? tickValues.map((v) => Number(v)).filter((v) => Number.isFinite(v) && v >= 0)
+    : [];
+  if (!ticks.length) return [last];
+  if (ticks[ticks.length - 1] === last) return ticks;
+  const prev = ticks[ticks.length - 1];
+  const gap = last - prev;
+  const minGap = Math.max(2, Math.floor((last + 1) / 10));
+  if (gap >= minGap) {
+    ticks.push(last);
+    return ticks;
+  }
+  if (gap > 0) {
+    ticks[ticks.length - 1] = last;
+  }
+  return ticks;
+}
+
+/**
  * Draw / update the Chart.js instance. Caller owns lifecycle of `instanceRef.current`.
  * @returns chart instance or null
  */
@@ -307,9 +334,17 @@ function cffDrawChart(ChartCtor, canvas, points, summary, instanceRef) {
       scales: {
         x: {
           grid: { display: false, drawTicks: false },
+          afterBuildTicks(axis) {
+            try {
+              const lastIdx = labels.length - 1;
+              const current = (axis.ticks || []).map((t) => Number(t.value));
+              const next = cffEnsureFinalAxisTick(current, lastIdx);
+              axis.ticks = next.map((value) => ({ value }));
+            } catch (_) {}
+          },
           ticks: {
             autoSkip: true,
-            maxTicksLimit: 6,
+            maxTicksLimit: 7,
             maxRotation: 0,
             font: { size: 11 },
             callback(tickValue) {
@@ -350,6 +385,7 @@ if (typeof module !== "undefined" && module.exports) {
     cffReadCollapsedPreference,
     cffWriteCollapsedPreference,
     cffLowestMarkerColor,
+    cffEnsureFinalAxisTick,
     cffDrawChart,
   };
 }
@@ -371,6 +407,7 @@ if (typeof window !== "undefined") {
     cffReadCollapsedPreference,
     cffWriteCollapsedPreference,
     cffLowestMarkerColor,
+    cffEnsureFinalAxisTick,
     cffDrawChart,
   };
 }
