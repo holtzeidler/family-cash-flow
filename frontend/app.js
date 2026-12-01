@@ -2123,6 +2123,7 @@ const reconcileMatchNoBtn = document.getElementById("reconcileMatchNoBtn");
 const reconcileActualAmount = document.getElementById("reconcileActualAmount");
 const reconcileSaveBtn = document.getElementById("reconcileSaveBtn");
 const reconcileCancelBtn = document.getElementById("reconcileCancelBtn");
+const reconcileCloseBtn = document.getElementById("reconcileCloseBtn");
 let reconcileActiveDate = "";
 let reconcileCheckInMode = "confirm"; // "confirm" | "edit" | "record"
 let reconcileCheckInBusy = false;
@@ -9158,6 +9159,9 @@ function resetTxAddModalPosition() {
 
 if (reconcileCancelBtn) {
   reconcileCancelBtn.addEventListener("click", () => closeReconcileModal());
+}
+if (reconcileCloseBtn) {
+  reconcileCloseBtn.addEventListener("click", () => closeReconcileModal());
 }
 if (reconcileMatchYesBtn) {
   reconcileMatchYesBtn.addEventListener("click", async () => {
