@@ -36778,18 +36778,26 @@ body[data-bw-view] #sidebarBodyMonth .totals-compact__row--net .totals-compact__
 /* Cash flow forecast chart (above calendar) — match calendar card chrome */
 .cff-chart{
   margin: 0 0 10px;
-  padding: 8px 12px 8px;
+  /* Match .card.calendar-panel horizontal inset so right edges align */
+  padding: 8px 8px 8px;
+  width: 100%;
+  box-sizing: border-box;
   flex: 0 0 auto;
   background: var(--cal-surface);
   border: 1px solid rgba(11, 61, 46, 0.09);
   box-shadow: 0 1px 3px rgba(11, 61, 46, 0.045);
 }
+body[data-bw-view="calendar"] .cff-chart{
+  padding-left: 10px;
+  padding-right: 10px;
+}
 .cff-chart__head{
   display: flex;
   align-items: center;
   gap: 8px 10px;
-  flex-wrap: wrap;
+  flex-wrap: nowrap;
   min-width: 0;
+  width: 100%;
 }
 .cff-chart--collapsed{
   padding-top: 6px;
@@ -36812,15 +36820,16 @@ body[data-bw-view] #sidebarBodyMonth .totals-compact__row--net .totals-compact__
 }
 .cff-chart__ranges{
   display: flex;
-  flex-wrap: wrap;
+  flex-wrap: nowrap;
   gap: 5px;
   flex: 1 1 auto;
   min-width: 0;
   align-items: center;
+  justify-content: flex-end; /* sit immediately before collapse */
 }
 .cff-chart__head > .calendar-collapse-btn{
   flex: 0 0 auto;
-  margin-left: auto;
+  margin-left: 0;
 }
 .cff-chart__body{
   display: flex;
@@ -36844,6 +36853,7 @@ body[data-bw-view] #sidebarBodyMonth .totals-compact__row--net .totals-compact__
   font-weight: 650;
   cursor: pointer;
   line-height: 1.2;
+  white-space: nowrap;
 }
 .cff-chart__range:hover{
   color: var(--text);
@@ -36857,22 +36867,23 @@ body[data-bw-view] #sidebarBodyMonth .totals-compact__row--net .totals-compact__
 .cff-chart__metrics{
   display: flex;
   flex-wrap: wrap;
-  align-items: baseline;
+  align-items: flex-start;
   justify-content: flex-start;
-  gap: 4px 18px;
+  gap: 6px 22px;
 }
 .cff-chart__metric{
-  display: inline-flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  gap: 4px 8px;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
   min-width: 0;
 }
 .cff-chart__metric-label{
-  font-size: 11px;
+  font-size: 10px;
   font-weight: 650;
   color: var(--muted);
   letter-spacing: 0.02em;
+  line-height: 1.2;
 }
 .cff-chart__metric-value-row{
   display: inline-flex;
@@ -36882,11 +36893,11 @@ body[data-bw-view] #sidebarBodyMonth .totals-compact__row--net .totals-compact__
   min-width: 0;
 }
 .cff-chart__metric-value{
-  font-size: 1.02rem;
+  font-size: 1.12rem;
   font-weight: 700;
   color: var(--text);
   font-variant-numeric: tabular-nums;
-  line-height: 1.2;
+  line-height: 1.15;
 }
 .cff-chart__metric-sub{
   font-size: 12px;
@@ -36900,7 +36911,7 @@ body[data-bw-view] #sidebarBodyMonth .totals-compact__row--net .totals-compact__
 }
 .cff-chart__canvas-wrap{
   position: relative;
-  height: 144px; /* ~28% shorter than prior 200px */
+  height: 144px;
   width: 100%;
 }
 .cff-chart__canvas-wrap canvas{
@@ -36926,8 +36937,15 @@ body[data-bw-view] #sidebarBodyMonth .totals-compact__row--net .totals-compact__
 }
 @media (max-width: 720px){
   .cff-chart{
-    padding: 7px 10px 8px;
+    padding: 7px 8px 8px;
     margin-bottom: 8px;
+  }
+  body[data-bw-view="calendar"] .cff-chart{
+    padding-left: 10px;
+    padding-right: 10px;
+  }
+  .cff-chart__head{
+    flex-wrap: wrap;
   }
   .cff-chart__title{
     flex: 1 1 auto;
@@ -36935,15 +36953,18 @@ body[data-bw-view] #sidebarBodyMonth .totals-compact__row--net .totals-compact__
   .cff-chart__ranges{
     flex: 1 1 100%;
     order: 3;
+    justify-content: flex-start;
+    flex-wrap: wrap;
   }
   .cff-chart__head > .calendar-collapse-btn{
     order: 2;
+    margin-left: auto;
   }
   .cff-chart__canvas-wrap{
     height: 132px;
   }
   .cff-chart__metric-value{
-    font-size: 0.98rem;
+    font-size: 1.06rem;
   }
   .cff-chart__range{
     padding: 5px 8px;
