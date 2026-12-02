@@ -14,13 +14,19 @@ assert.ok(app.includes("cffRefreshGen"), "generation token guards stale response
 assert.ok(!/api\/families\/\$\{state\.activeFamilyId\}\/projection/.test(
   app.slice(app.indexOf("async function refreshCashFlowForecastChart"), app.indexOf("async function refreshCashFlowForecastChart") + 2200)
 ), "forecast chart refresh must not call /projection");
-// Graceful failure must retain a prior chart when one was painted.
+// A failed refresh must not leave an older chart or its numbers on screen as if they were current.
 const refreshFn = app.slice(
   app.indexOf("async function refreshCashFlowForecastChart"),
   app.indexOf("(function bindCashFlowForecastChart")
 );
-assert.ok(refreshFn.includes("if (!cffHasPainted)"), "errors keep prior chart when painted");
-assert.ok(!/cffChartInstanceRef\.current\.destroy/.test(refreshFn), "errors must not destroy prior chart");
+assert.ok(refreshFn.includes("showCffChartUnavailable()"), "errors show the forecast as unavailable");
+const unavailableFn = app.slice(
+  app.indexOf("function showCffChartUnavailable"),
+  app.indexOf("function requestCashFlowForecastChartRefresh")
+);
+assert.ok(/cffChartInstanceRef\.current\.destroy/.test(unavailableFn), "errors clear the prior chart");
+assert.ok(unavailableFn.includes("paintCffMetrics(null)"), "errors clear the prior metrics");
+assert.ok(unavailableFn.includes("cffChartRetry"), "errors offer a retry");
 
 for (const shell of ["calendar", "transactions", "settings", "reports", "reimbursements"]) {
   const html = fs.readFileSync(path.join(root, shell, "index.html"), "utf8");
