@@ -23,151 +23,62 @@ function addTroubleshootLi(list, text) {
   list.appendChild(li);
 }
 
-function addTroubleshootAdminLinkLi(list) {
-  var li = document.createElement("li");
-  li.appendChild(document.createTextNode("Open "));
-  var a = document.createElement("a");
-  a.href = "../admin/";
-  a.textContent = "Admin diagnostics";
-  li.appendChild(a);
-  li.appendChild(
-    document.createTextNode(
-      " (Run API check) to see whether the server uses Resend or SMTP, CORS, and hints. On production: https://balancewhiz.com/admin/"
-    )
-  );
-  list.appendChild(li);
+function showContactTips(tips) {
+  var list = document.getElementById("contactTroubleshootList");
+  var box = document.getElementById("contactTroubleshoot");
+  if (!list || !box) return;
+  list.innerHTML = "";
+  tips.forEach(function (tip) {
+    addTroubleshootLi(list, tip);
+  });
+  box.hidden = tips.length === 0;
+}
+
+function logContactFailureForDevs(kind, status, detail) {
+  try {
+    console.warn("[BalanceWhiz contact] " + kind, status || "", String(detail || "").slice(0, 300));
+  } catch (_) {}
 }
 
 function showContactTroubleshootFromApi(status, detail) {
-  var list = document.getElementById("contactTroubleshootList");
-  var box = document.getElementById("contactTroubleshoot");
-  if (!list || !box) return;
-  list.innerHTML = "";
-  var d = String(detail || "").toLowerCase();
-
+  logContactFailureForDevs("Send failed", status, detail);
   if (status === 429) {
-    addTroubleshootLi(
-      list,
-      "Too many contact attempts from this network (rate limit). Wait about 15 minutes, then try again."
-    );
-    addTroubleshootAdminLinkLi(list);
-    box.hidden = false;
+    showContactTips([
+      "You've sent several messages in a short time. Please wait about 15 minutes, then try again.",
+    ]);
     return;
   }
-
-  if (status === 502) {
-    if (d.indexOf("1010") !== -1) {
-      addTroubleshootLi(
-        list,
-        "Resend error 1010 means their edge blocked the request — usually because the HTTP client did not send a User-Agent header (Python’s urllib did not send one by default)."
-      );
-      addTroubleshootLi(
-        list,
-        "Deploy the latest BalanceWhiz API from GitHub (includes a fix). Then redeploy on Render and try Send again. Doc: https://resend.com/docs/knowledge-base/403-error-1010"
-      );
-    } else if (d.indexOf("could not send via resend") !== -1) {
-      addTroubleshootLi(
-        list,
-        "Resend accepted the request from the API but returned an error (check the red line above for Resend’s message)."
-      );
-      addTroubleshootLi(
-        list,
-        "In the Resend dashboard: verify the sending domain, API key, and that RESEND_FROM matches an allowed sender."
-      );
-      addTroubleshootLi(list, "On Render: Environment → confirm RESEND_API_KEY, RESEND_FROM, CONTACT_EMAIL_TO; then Logs → search for \"Resend\".");
-    } else if (d.indexOf("mail provider did not answer") !== -1) {
-      addTroubleshootLi(list, "Resend’s HTTPS API did not answer in time. Try again; if it repeats, check Render outbound HTTPS and Resend status.");
-      addTroubleshootLi(list, "Confirm RESEND_API_KEY is correct and the Render service was redeployed after you set env vars.");
-    } else if (
-      d.indexOf("email server did not finish") !== -1 ||
-      d.indexOf("outbound smtp") !== -1 ||
-      d.indexOf("microsoft 365 is slow") !== -1
-    ) {
-      addTroubleshootLi(
-        list,
-        "The API is using SMTP to Microsoft 365 from Render and that path did not finish in time (very common)."
-      );
-      addTroubleshootLi(
-        list,
-        "Best fix: in Render add RESEND_API_KEY + RESEND_FROM (see backend/.env.example), keep CONTACT_EMAIL_TO=support@balancewhiz.com, redeploy. The app sends via Resend first when those are set, which avoids SMTP from the datacenter."
-      );
-      addTroubleshootLi(
-        list,
-        "Optional: remove or ignore CONTACT_SMTP_* once Resend works so you are not tempted to debug Microsoft SMTP from GoDaddy/Render."
-      );
-    } else {
-      addTroubleshootLi(list, "The API returned HTTP 502 (bad gateway) while sending mail. Open Render → this web service → Logs and look for SMTP or Resend lines.");
-      addTroubleshootLi(
-        list,
-        "If you have not configured Resend yet, do that on Render first — it is the supported path when Microsoft SMTP times out."
-      );
-    }
-    addTroubleshootAdminLinkLi(list);
-    box.hidden = false;
-    return;
-  }
-
-  if (status === 503) {
-    addTroubleshootLi(
-      list,
-      "The API is not configured to send mail from the server (missing or empty env vars), so your browser will open your email app as a backup."
-    );
-    addTroubleshootLi(
-      list,
-      "To fix server send: on Render set CONTACT_EMAIL_TO and either RESEND_API_KEY + RESEND_FROM, or all CONTACT_SMTP_* fields; redeploy; then use Admin → Run API check — “Contact form” should show Ready."
-    );
-    addTroubleshootAdminLinkLi(list);
-    box.hidden = false;
-    return;
-  }
-
   if (status === 400 || status === 422) {
-    addTroubleshootLi(
-      list,
-      "The server rejected the form (validation). Check name, a valid email address, and a non-empty message."
-    );
-    box.hidden = false;
+    showContactTips(["Please check your name, a valid email address, and that your message isn't empty."]);
     return;
   }
-
-  addTroubleshootLi(list, "Unexpected HTTP " + status + ". Read the message above; then check Render logs for this API service.");
-  addTroubleshootAdminLinkLi(list);
-  box.hidden = false;
+  if (status === 503) {
+    showContactTips([
+      "We opened your email app with your message so you can send it directly to " + getSupportEmail() + ".",
+    ]);
+    return;
+  }
+  showContactTips([
+    "If this keeps happening, email us directly at " + getSupportEmail() + " and we'll get back to you.",
+  ]);
 }
 
 function showContactTroubleshootTimeout() {
-  var list = document.getElementById("contactTroubleshootList");
-  var box = document.getElementById("contactTroubleshoot");
-  if (!list || !box) return;
-  list.innerHTML = "";
-  addTroubleshootLi(
-    list,
-    "The browser waited a long time and stopped waiting. That usually means the API on Render was cold, overloaded, or stuck inside mail sending."
-  );
-  addTroubleshootLi(
-    list,
-    "Try again in one minute. If it keeps happening: configure Resend on the API (faster than SMTP), redeploy, and confirm https://family-cash-flow-api.onrender.com responds in a new tab."
-  );
-  addTroubleshootAdminLinkLi(list);
-  box.hidden = false;
+  logContactFailureForDevs("Send timed out");
+  showContactTips([
+    "That took longer than expected. We opened your email app with your message so you can send it directly to " +
+      getSupportEmail() +
+      ".",
+  ]);
 }
 
 function showContactTroubleshootNetwork() {
-  var list = document.getElementById("contactTroubleshootList");
-  var box = document.getElementById("contactTroubleshoot");
-  if (!list || !box) return;
-  list.innerHTML = "";
-  addTroubleshootLi(
-    list,
-    "The browser could not talk to the API (network/CORS/offline). Confirm the site was built with the correct API_BASE (GitHub Actions secret) pointing at https://family-cash-flow-api.onrender.com."
-  );
-  addTroubleshootLi(
-    list,
-    "On Render: CORS_ORIGINS must include https://balancewhiz.com (origin only, no path). Redeploy the API after changing env vars."
-  );
-  addTroubleshootLi(list, "Open the API URL in a new tab; if it does not load, the service may be asleep (free tier) — wait and retry.");
-  addTroubleshootAdminLinkLi(list);
-  box.hidden = false;
+  logContactFailureForDevs("Network error");
+  showContactTips([
+    "We couldn't reach our servers. Please check your connection. We opened your email app with your message so you can send it directly to " +
+      getSupportEmail() +
+      ".",
+  ]);
 }
 
 function buildMailtoUrl({ to, subject, body }) {

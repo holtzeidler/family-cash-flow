@@ -81,6 +81,9 @@ jobs:
           node --check frontend/tour.js
           node frontend/tour-guidance.test.js
 
+      - name: Frontend syntax check and unit tests (all)
+        run: ./scripts/run-frontend-checks.sh
+
       - name: Build staging frontend
         env:
           API_BASE: ${{ secrets.API_BASE_STAGING }}

@@ -239,17 +239,17 @@ function setCallout(el, msg, mode = "pending") {
   el.style.display = msg ? "block" : "none";
 }
 
-async function fetchServerPublicConfig() {
-  return request("/api/debug/public-config", "GET");
-}
+const SERVER_ERROR_MESSAGE =
+  "Something went wrong on our end. Please try again in a minute. If it keeps happening, contact support@balancewhiz.com.";
+const SESSION_NOT_READY_MESSAGE =
+  "We couldn't finish signing you in on this device. Please try again, and make sure your browser allows cookies for this site.";
+const SITE_UNAVAILABLE_MESSAGE =
+  "BalanceWhiz is temporarily unavailable. Please try again in a few minutes.";
 
-function formatServerDiag(resp) {
-  if (!resp || !resp.ok || !resp.data) return "";
+function logSessionNotReadyForDevs() {
   try {
-    return ` ${JSON.stringify(resp.data).slice(0, 400)}`;
-  } catch (_) {
-    return "";
-  }
+    console.warn("[BalanceWhiz login] Login succeeded but the session was not visible to /api/auth/me.");
+  } catch (_) {}
 }
 
 function readRequestedNextPath() {
@@ -457,10 +457,8 @@ async function doLogin() {
 
     const check = await verifySessionWithProgress(loginCalloutEl);
     if (!check.ok) {
-      const srv = await fetchServerPublicConfig();
-      const base =
-        "Login succeeded, but /api/auth/me did not see your session cookie. For GitHub Pages + Render, ENV must be production (SameSite=None; Secure).";
-      setCallout(loginCalloutEl, base + formatServerDiag(srv), "error");
+      logSessionNotReadyForDevs();
+      setCallout(loginCalloutEl, SESSION_NOT_READY_MESSAGE, "error");
       return;
     }
     setCallout(loginCalloutEl, "Session ready. Opening app...", "ok");
@@ -544,10 +542,10 @@ function messageFromFailure(resp, fallback) {
   if (resp.status === 401) return "Invalid email or password.";
   if (resp.status === 409 && resp.data && resp.data.detail) return resp.data.detail;
   if (resp.status >= 500) {
-    return (
-      `Server error (${resp.status}). This may happen while Render/Neon are waking up. ` +
-      "Try again in 30-60s. If it persists, check Render logs."
-    );
+    try {
+      console.warn("[BalanceWhiz login] Server error:", resp.status);
+    } catch (_) {}
+    return SERVER_ERROR_MESSAGE;
   }
   if (resp.data && resp.data.detail) return resp.data.detail;
   return fallback;
@@ -776,9 +774,10 @@ function wirePasswordResetUi() {
 }
 
 if (location.hostname.endsWith("github.io") && !getApiBase()) {
-  const msg =
-    "This site was built without API_BASE. Repo > Settings > Secrets > Actions > set API_BASE to your Render API URL, then re-run Deploy frontend to GitHub Pages.";
-  setCallout(loginCalloutEl, msg, "error");
+  try {
+    console.warn("[BalanceWhiz login] Site build is missing API_BASE.");
+  } catch (_) {}
+  setCallout(loginCalloutEl, SITE_UNAVAILABLE_MESSAGE, "error");
 }
 
 window.__bwLogin = () => void doLogin();

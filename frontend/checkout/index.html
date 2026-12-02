@@ -264,6 +264,28 @@
           }
         }
 
+        var CHECKOUT_GENERIC_MESSAGE =
+          "We couldn’t start checkout right now. Please try again in a moment. If it keeps happening, contact support@balancewhiz.com.";
+        var CHECKOUT_CONNECTION_MESSAGE =
+          "We’re having trouble connecting. Please check your connection and try again.";
+        var TECHNICAL_ERROR_RE =
+          /stripe\.error|apiconnectionerror|invalidrequesterror|authenticationerror|ratelimiterror|traceback|sqlalchemy|psycopg|internal server error|internal upstream|upstream|api_base|\bcors\b|\brender\b|\bneon\b|staging api|\/api\/|\(\s*5\d\d\s*\)|\bhttp\s*5\d\d|no such (price|customer|subscription)|stripe keys|public url/i;
+        var NETWORK_ERROR_RE =
+          /failed to fetch|networkerror|network error|load failed|network request failed|internet connection appears to be offline/i;
+
+        function checkoutUserMessage(raw) {
+          var text = String(raw == null ? "" : raw).trim();
+          if (!text) return CHECKOUT_GENERIC_MESSAGE;
+          if (NETWORK_ERROR_RE.test(text)) return CHECKOUT_CONNECTION_MESSAGE;
+          if (TECHNICAL_ERROR_RE.test(text)) {
+            try {
+              console.warn("[BalanceWhiz checkout] Hidden technical error:", text);
+            } catch (_) {}
+            return CHECKOUT_GENERIC_MESSAGE;
+          }
+          return text;
+        }
+
         function setStatus(msg, isError) {
           if (statusEl) {
             if (isError || !msg) {
@@ -399,10 +421,10 @@
               var aborted = err && (err.name === "AbortError" || /abort/i.test(String(err)));
               throw new Error(
                 aborted
-                  ? "Checkout timed out talking to the API. Wait a few seconds and refresh — the staging API may be waking up."
+                  ? "Checkout is taking longer than expected. Please wait a few seconds and try again."
                   : err && err.message
                     ? err.message
-                    : "Network error talking to the API."
+                    : CHECKOUT_CONNECTION_MESSAGE
               );
             });
         }
@@ -426,7 +448,10 @@
           api = String(window.location.origin || "").replace(/\/$/, "");
         }
         if (!api || api.indexOf("://") === -1) {
-          setBlocked("Checkout is not configured (missing API_BASE on this site build).", {
+          try {
+            console.warn("[BalanceWhiz checkout] Site build is missing API_BASE.");
+          } catch (_) {}
+          setBlocked("Checkout is temporarily unavailable. Please try again later.", {
             asError: true,
             buttonLabel: "Checkout unavailable",
           });
@@ -651,18 +676,21 @@
                 submitting = false;
                 return;
               }
-              if (result.status === 503) {
-                var detail503 = formatDetail(result.data && result.data.detail);
+              if (result.status >= 500) {
+                try {
+                  console.warn("[BalanceWhiz checkout] Server error:", result.status);
+                } catch (_) {}
                 throw new Error(
-                  detail503 ||
-                    "Billing isn’t fully configured on the server yet (Stripe keys or public URL)."
+                  result.status === 503
+                    ? "Checkout is temporarily unavailable. Please try again in a few minutes."
+                    : CHECKOUT_GENERIC_MESSAGE
                 );
               }
               var msg =
                 (result.data && result.data.error && result.data.error.message) ||
                 formatDetail(result.data && result.data.detail) ||
-                "Checkout failed (" + result.status + ").";
-              throw new Error(typeof msg === "string" ? msg : JSON.stringify(msg));
+                "";
+              throw new Error(typeof msg === "string" ? msg : "");
             })
             .catch(function (err) {
               if (attempt !== checkoutAttempt) return;
@@ -674,7 +702,7 @@
                 btn.classList.remove("checkout-form__submit--blocked");
                 setButtonContent(checkoutCtaLabel());
               }
-              setStatus(err && err.message ? err.message : String(err), true);
+              setStatus(checkoutUserMessage(err && err.message), true);
             });
         }
 
@@ -720,9 +748,14 @@
               return;
             }
             if (!result.ok) {
+              if (result.status >= 500) {
+                try {
+                  console.warn("[BalanceWhiz checkout] Server error:", result.status);
+                } catch (_) {}
+                throw new Error("We couldn’t load your checkout details. Please refresh the page in a moment.");
+              }
               throw new Error(
-                formatDetail(result.data && result.data.detail) ||
-                  "Could not prepare checkout (" + result.status + ")."
+                formatDetail(result.data && result.data.detail) || "We couldn’t load your checkout details. Please refresh the page."
               );
             }
             var fam = pickOwnedFamily(result.data);
@@ -749,9 +782,15 @@
               headers: authHeaders(),
             }).then(function (statusResult) {
               if (!statusResult.ok) {
+                if (statusResult.status >= 500) {
+                  try {
+                    console.warn("[BalanceWhiz checkout] Server error:", statusResult.status);
+                  } catch (_) {}
+                  throw new Error("We couldn’t confirm your billing status. Please refresh the page in a moment.");
+                }
                 throw new Error(
                   formatDetail(statusResult.data && statusResult.data.detail) ||
-                    "Could not confirm billing status (" + statusResult.status + ")."
+                    "We couldn’t confirm your billing status. Please refresh the page."
                 );
               }
               applyBillingAccess(statusResult.data || {});
@@ -759,7 +798,7 @@
           })
           .catch(function (err) {
             btn.removeAttribute("data-checkout-action");
-            setBlocked(err && err.message ? err.message : String(err), {
+            setBlocked(checkoutUserMessage(err && err.message), {
               asError: true,
               buttonLabel: checkoutCtaLabel(),
             });

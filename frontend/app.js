@@ -53,6 +53,17 @@ function friendlyNetworkErrorMessage() {
   return "We're having trouble connecting. This often clears up in a moment—please try again.";
 }
 
+function friendlyServerErrorMessage() {
+  return "Something went wrong on our end. Please try again in a moment.";
+}
+
+const TECHNICAL_ERROR_PATTERN =
+  /stripe\.error|apiconnectionerror|invalidrequesterror|authenticationerror|ratelimiterror|traceback|sqlalchemy|psycopg|internal server error|internal upstream|upstream|api_base|\bcors\b|\brender\b|\bneon\b|staging api|\/api\/|\(\s*5\d\d\s*\)|\bhttp\s*5\d\d|no such (price|customer|subscription)/i;
+
+function looksLikeTechnicalErrorText(text) {
+  return TECHNICAL_ERROR_PATTERN.test(String(text == null ? "" : text));
+}
+
 function logApiNetworkHintForDevs(err, { apiBase, origin, isStaticWebHost }) {
   if (typeof console === "undefined" || !console.warn) return;
   const msg = err && err.message ? err.message : String(err);
@@ -92,6 +103,12 @@ function friendlyUserFacingError(msg) {
     isTransientNetworkError({ message: s })
   ) {
     return friendlyNetworkErrorMessage();
+  }
+  if (looksLikeTechnicalErrorText(s)) {
+    try {
+      console.warn("[BalanceWhiz] Hidden technical error text:", s);
+    } catch (_) {}
+    return friendlyServerErrorMessage();
   }
   return s;
 }
@@ -407,7 +424,11 @@ async function apiForm(path, formData, method = "POST") {
       const d = formatApiDetail(data.detail);
       if (d) msg = d;
     }
-    throw new Error(msg);
+    if (res.status >= 500) {
+      console.warn("[BalanceWhiz API] Server error:", res.status, path, msg);
+      throw new Error(friendlyServerErrorMessage());
+    }
+    throw new Error(friendlyUserFacingError(msg) || friendlyServerErrorMessage());
   }
   try {
     return await res.json();
@@ -445,7 +466,7 @@ function positionBwToastNearCalendar(el) {
 
 /** Lightweight toast for settings and other saves (non-blocking). */
 function showBwToast(message, { durationMs = 2800, placement = "bottom" } = {}) {
-  const text = String(message || "").trim();
+  const text = friendlyUserFacingError(String(message || "").trim());
   if (!text) return;
   let el = document.getElementById("bwToast");
   if (!el) {
@@ -12261,7 +12282,7 @@ async function fetchBillingStatus({ force = false } = {}) {
         const msg =
           (data && data.detail) ||
           (data && data.error && data.error.message) ||
-          `Billing sync failed (${res.status}).`;
+          "Could not refresh billing status.";
         throw new Error(typeof msg === "string" ? msg : JSON.stringify(msg));
       }
       billingStatusCache = { familyId: fid, data, fetchedAt: Date.now(), inFlight: null };
@@ -13944,8 +13965,12 @@ function openBillingPortalForActiveFamily(flow = "", onFail = null) {
         return;
       }
       const msg =
-        (data && data.error && data.error.message) || data.detail || `Portal failed (${res.status}).`;
-      throw new Error(typeof msg === "string" ? msg : JSON.stringify(msg));
+        (data && data.error && data.error.message) || data.detail || "";
+      if (res.status >= 500) {
+        console.warn("[BalanceWhiz API] Portal server error:", res.status);
+        throw new Error(friendlyServerErrorMessage());
+      }
+      throw new Error(typeof msg === "string" && msg ? msg : "Could not open billing portal. Please try again.");
     })
     .catch((err) => {
       showBwToast(err && err.message ? err.message : "Could not open billing portal.");
@@ -13975,7 +14000,8 @@ function clearBillingCheckoutError() {
 }
 
 function showBillingCheckoutError(message) {
-  const text = String(message || "Could not start checkout.").trim() || "Could not start checkout.";
+  const text =
+    friendlyUserFacingError(String(message || "Could not start checkout.").trim()) || "Could not start checkout.";
   const el = document.getElementById("billingCheckoutError");
   if (!el) {
     try {
@@ -14044,12 +14070,15 @@ function resetBillingCheckoutBusyState() {
 }
 
 function checkoutSessionErrorMessage(data, status) {
+  if (Number(status) >= 500) {
+    console.warn("[BalanceWhiz API] Checkout server error:", status);
+    return friendlyServerErrorMessage();
+  }
   const stripeMessage = data && data.error && data.error.message;
   if (stripeMessage && String(stripeMessage).trim()) return String(stripeMessage).trim();
   const detail = formatApiDetail(data && data.detail);
   if (detail) return detail;
-  if (status) return `Checkout failed (${status}).`;
-  return "Could not start checkout.";
+  return "Could not start checkout. Please try again.";
 }
 
 async function startBillingSecureCheckout() {
@@ -28350,11 +28379,9 @@ async function tryRecoverAccountSetupDraft() {
 async function main() {
   const apiBase = apiBaseUrl();
   if (location.hostname.endsWith("github.io") && !apiBase) {
-    show(
-      familiesErr,
-      "GitHub Pages build is missing API_BASE. In the repo: Settings → Secrets → Actions → set API_BASE to your Render URL (e.g. https://your-app.onrender.com, no trailing slash), then re-run the workflow “Deploy frontend to GitHub Pages”."
-    );
-    if (userPill) userPill.textContent = "API not configured";
+    console.error("[BalanceWhiz] Site build is missing API_BASE; the deploy secret must be set and the site rebuilt.");
+    show(familiesErr, "BalanceWhiz is temporarily unavailable. Please try again in a few minutes.");
+    if (userPill) userPill.textContent = "Unavailable";
     return;
   }
   // HTML boots with calendar-panel--loading. Arm the 60s watchdog here so a hang
