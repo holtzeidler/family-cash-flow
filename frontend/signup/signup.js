@@ -139,7 +139,10 @@ function newClientRequestId() {
 
 // POST that creates a record. requestWithRetry resends the same body, so the id is the same on every retry.
 // A failed attempt keeps its id only for an identical resubmission; success or any edit starts a new one.
-async function requestCreateWithRetry(path, body, options) {
+async function requestCreateWithRetry(path, body, options, draftRequestId) {
+  if (typeof draftRequestId === "string" && /^[A-Za-z0-9_-]{16,64}$/.test(draftRequestId)) {
+    return requestWithRetry(path, "POST", { ...body, client_request_id: draftRequestId }, options);
+  }
   const fingerprint = JSON.stringify(body);
   const previous = createRequestIds.get(path);
   const id = previous && previous.fingerprint === fingerprint ? previous.id : newClientRequestId();
@@ -1441,7 +1444,8 @@ function getAccountSetupStepCopy(step, ctx) {
     case 1:
       return {
         title: "Start with your current checking balance",
-        subtitle: "This gives us the starting point for your forecast.",
+        subtitle:
+          "This gives us the starting point for your forecast. Your setup is saved on this device until you finish. Started on another device? Enter it again here.",
       };
     case 2: {
       if (phase3 === "form") {
@@ -1452,7 +1456,7 @@ function getAccountSetupStepCopy(step, ctx) {
       }
       return {
         title: "Add your first income & expenses",
-        subtitle: "Start building your checking forecast.",
+        subtitle: "Start building your checking forecast. Your progress is saved on this device until you finish.",
       };
     }
     case 3:
@@ -3680,6 +3684,43 @@ function setBusy(isBusy) {
   signupBtn.textContent = isBusy ? "Creating..." : "Create Account";
 }
 
+const ACCOUNT_SETUP_REQUEST_ID_PATTERN = /^[A-Za-z0-9_-]{16,64}$/;
+
+function accountSetupDraftRequestId(item) {
+  const id = item && typeof item.client_request_id === "string" ? item.client_request_id.trim() : "";
+  return ACCOUNT_SETUP_REQUEST_ID_PATTERN.test(id) ? id : null;
+}
+
+/**
+ * Give the draft account and every draft item a stable create key before anything is sent.
+ * The keys live in the stored draft, so a closed tab or a later recovery resends the same key
+ * and the server returns the record it already created instead of adding a second one.
+ */
+function ensureAccountSetupDraftRequestIds() {
+  const raw = readAccountSetupDraftRaw();
+  if (!raw || typeof raw !== "object") return false;
+  let changed = false;
+  if (raw.account && typeof raw.account === "object" && !accountSetupDraftRequestId(raw.account)) {
+    raw.account = { ...raw.account, client_request_id: newClientRequestId() };
+    changed = true;
+  }
+  const list = Array.isArray(raw.transactions) ? raw.transactions : [];
+  if (list.some((t) => t && typeof t === "object" && !accountSetupDraftRequestId(t))) {
+    raw.transactions = list.map((t) =>
+      t && typeof t === "object" && !accountSetupDraftRequestId(t) ? { ...t, client_request_id: newClientRequestId() } : t
+    );
+    changed = true;
+  }
+  if (changed) persistAccountSetupDraftObject(raw);
+  return changed;
+}
+
+/** The server already holds this key with different details (for example the customer edited the record). */
+function isReplayAlreadySavedResponse(result) {
+  if (!result || result.ok || result.status !== 409) return false;
+  return /changed after it was first submitted/i.test(formatApiDetail(result.data && result.data.detail));
+}
+
 function readAccountSetupDraft() {
   const raw = readAccountSetupDraftJsonFromStorage();
   if (!raw) return null;
@@ -3693,6 +3734,7 @@ function readAccountSetupDraft() {
           type: String(rawAcc.type || "checking"),
           starting_balance: Number(rawAcc.starting_balance ?? 0),
           starting_balance_date: String(rawAcc.starting_balance_date),
+          client_request_id: accountSetupDraftRequestId(rawAcc),
           ...(Object.prototype.hasOwnProperty.call(rawAcc, "balance_threshold_min")
             ? {
                 balance_threshold_min:
@@ -3726,6 +3768,7 @@ function readAccountSetupDraft() {
         end_count:
           t?.end_count != null && Number.isFinite(Number(t.end_count)) ? Number(t.end_count) : null,
         bg_color: t?.bg_color != null ? String(t.bg_color) : null,
+        client_request_id: accountSetupDraftRequestId(t),
       }))
       .filter((t) => t.kind && t.date && Number.isFinite(t.amount) && t.amount > 0);
     return { timeZone: "", account, transactions };
@@ -3779,10 +3822,22 @@ async function maybeCreateFirstAccountFromDraft(draft, knownFamilyId) {
         starting_balance: a.starting_balance,
         starting_balance_date: a.starting_balance_date,
       },
-      { maxMs: 12000 }
+      { maxMs: 12000 },
+      a.client_request_id
     );
     if (created && created.ok && created.data && created.data.id) {
       return { ok: true, accountId: Number(created.data.id), familyId };
+    }
+    if (isReplayAlreadySavedResponse(created)) {
+      const existing = await requestWithRetry(
+        `/api/families/${encodeURIComponent(String(familyId))}/accounts`,
+        "GET",
+        null,
+        { maxMs: 12000 }
+      );
+      const rows = existing && existing.ok && Array.isArray(existing.data) ? existing.data : [];
+      const match = rows.find((row) => String(row && row.name) === String(a.name)) || rows[0];
+      if (match && match.id) return { ok: true, accountId: Number(match.id), familyId };
     }
     return { ok: false, accountId: null, error: `account_create_failed_${created?.status || "network"}` };
   } catch (e) {
@@ -3917,9 +3972,10 @@ async function maybeCreateFirstTransactionFromDraft(draft, createdAccountId, kno
             bg_color: t.bg_color ? t.bg_color : null,
             fg_color: null,
           },
-          { maxMs: 12000 }
+          { maxMs: 12000 },
+          t.client_request_id
         );
-        if (r && r.ok) created = true;
+        if (r && (r.ok || isReplayAlreadySavedResponse(r))) created = true;
         else lastError = `expected_create_failed_${r?.status || "network"}`;
       } else {
         const r = await requestCreateWithRetry(
@@ -3935,9 +3991,10 @@ async function maybeCreateFirstTransactionFromDraft(draft, createdAccountId, kno
             bg_color: t.bg_color ? t.bg_color : null,
             reimbursable: false,
           },
-          { maxMs: 12000 }
+          { maxMs: 12000 },
+          t.client_request_id
         );
-        if (r && r.ok) created = true;
+        if (r && (r.ok || isReplayAlreadySavedResponse(r))) created = true;
         else lastError = `transaction_create_failed_${r?.status || "network"}`;
       }
     } catch (e) {
@@ -4128,6 +4185,7 @@ async function finishResumeAccountSetup() {
     setForecastBuildOverlayMessage(overlay, "Putting everything together…");
     bumpForecastBuildOverlayProgress(overlay, 28);
     prefetchCalendarPage();
+    ensureAccountSetupDraftRequestIds();
     const draft = readAccountSetupDraft();
     if (!draft || !draft.account || !draft.account.name) {
       hideForecastBuildOverlay(overlay);
@@ -4197,6 +4255,7 @@ async function doSignup() {
     setCallout(signupCalloutEl, "Creating your account...", "pending");
   }
   try {
+    ensureAccountSetupDraftRequestIds();
     const draft = readAccountSetupDraft();
     if (!draft) {
       if (isAccountSetup && overlay) hideForecastBuildOverlay(overlay);

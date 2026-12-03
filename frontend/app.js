@@ -10896,6 +10896,12 @@ function paintSidebarMonthLow() {
   const valueEl = document.getElementById("sidebarMonthLowValue");
   if (!el || !valueEl) return;
   const ym = monthInput?.value || "";
+  if (familyHasNoAccounts()) {
+    el.hidden = true;
+    valueEl.textContent = "";
+    el.classList.remove("is-negative");
+    return;
+  }
   if (monthSummaryStatus === "loading") {
     el.hidden = false;
     el.classList.remove("is-negative");
@@ -18531,6 +18537,7 @@ async function loadAccounts() {
   if (!state.activeFamilyId) return;
   const accounts = await api(`/api/families/${state.activeFamilyId}/accounts`, "GET");
   state.accounts = accounts || [];
+  state.accountsLoadedFid = Number(state.activeFamilyId || 0);
   renderAccountsList(state.accounts);
   const expectedAccountIdEl = document.getElementById("expectedAccountId");
   if (expectedAccountIdEl) renderAccountSelect(expectedAccountIdEl, state.accounts);
@@ -19861,6 +19868,23 @@ function showForecastStatus(msg, isError) {
   ensureForecastStatusRibbon(msg, { isError: !!isError });
 }
 
+function showAddCheckingAccountPrompt() {
+  show(calendarErr, "");
+  ensureForecastStatusRibbon("Add your checking account to see your forecast.", { isError: false });
+  const ribbon = document.getElementById("bwForecastStatusRibbon");
+  if (!ribbon) return;
+  const btn = document.createElement("button");
+  btn.type = "button";
+  btn.id = "bwAddCheckingAccountPrompt";
+  btn.className = "secondary";
+  btn.style.cssText = "margin-left:12px;padding:6px 12px";
+  btn.textContent = "Add checking account";
+  btn.addEventListener("click", () => {
+    window.location.assign("/settings/?section=accounts");
+  });
+  ribbon.appendChild(btn);
+}
+
 function updateCalendarEmptyStateBanner() {
   if (!calendarErr) return;
   if (calendarDataIssueActive()) {
@@ -19891,10 +19915,11 @@ function updateCalendarEmptyStateBanner() {
     return;
   }
   if (!hasAccounts) {
-    showForecastStatus(
-      "No checking account yet, so there is nothing to forecast. Add one in Settings → Accounts.",
-      true
-    );
+    if (familyHasNoAccounts()) {
+      showAddCheckingAccountPrompt();
+      return;
+    }
+    ensureForecastStatusRibbon("");
     return;
   }
   if (!hasBalances) {
@@ -23353,7 +23378,7 @@ function renderCalendar() {
   }
   const MIN_CELL_H = isMobileCalendarLayout ? 0 : 162;
   const MAX_VISIBLE_TXNS = 3;
-  const minBalFloor = readUserConfiguredMinBalanceThreshold();
+  const minBalFloor = familyHasNoAccounts() ? null : readUserConfiguredMinBalanceThreshold();
   const cashHealthFocus = state.cashHealthFocus || null;
   const cashHealthRowRef = (row, dayIso) =>
     row._type === "expected"
@@ -23809,7 +23834,14 @@ function renderCalendar() {
   });
 }
 
+/** True once this family's accounts have loaded and there are none (a partly finished setup). */
+function familyHasNoAccounts() {
+  const fid = Number(state.activeFamilyId || 0);
+  return fid > 0 && Number(state.accountsLoadedFid) === fid && Array.isArray(state.accounts) && state.accounts.length === 0;
+}
+
 function readStoredMinBalanceThresholdForReports() {
+  if (familyHasNoAccounts()) return null;
   const userFloor = readUserConfiguredMinBalanceThreshold();
   if (userFloor != null) return userFloor;
   const suggested = computeSuggestedMinBalanceThreshold();
@@ -28268,23 +28300,123 @@ function clearAccountSetupDraftJsonStorage() {
   } catch (_) {}
 }
 
-function onboardingRecoveryIsAllowedForDraft(draft) {
-  let recoveryPending = false;
+const BW_DRAFT_REQUEST_ID_PATTERN = /^[A-Za-z0-9_-]{16,64}$/;
+/** An unmarked draft is only replayed while its starting-balance date is this recent. */
+const BW_UNMARKED_DRAFT_MAX_AGE_DAYS = 7;
+
+function onboardingDraftRequestId(item) {
+  const id = item && typeof item.client_request_id === "string" ? item.client_request_id.trim() : "";
+  return BW_DRAFT_REQUEST_ID_PATTERN.test(id) ? id : null;
+}
+
+function onboardingRecoveryPendingMarkerSet() {
   try {
-    recoveryPending = sessionStorage.getItem(BW_ONBOARDING_RECOVERY_PENDING_KEY) === "1";
+    if (sessionStorage.getItem(BW_ONBOARDING_RECOVERY_PENDING_KEY) === "1") return true;
   } catch (_) {}
-  if (!recoveryPending) {
-    try {
-      recoveryPending = localStorage.getItem(BW_ONBOARDING_RECOVERY_PENDING_KEY) === "1";
-    } catch (_) {}
-  }
+  try {
+    return localStorage.getItem(BW_ONBOARDING_RECOVERY_PENDING_KEY) === "1";
+  } catch (_) {}
+  return false;
+}
+
+/** The server already holds this create key with different details, so the saved record stands. */
+function isDraftReplayAlreadySavedError(e) {
+  return /changed after it was first submitted/i.test(String((e && e.message) || ""));
+}
+
+function onboardingDraftIsRecent(draft, now) {
+  const iso = String((draft && draft.account && draft.account.starting_balance_date) || "").trim();
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(iso)) return false;
+  const day = Date.parse(`${iso}T12:00:00Z`);
+  if (!Number.isFinite(day)) return false;
+  const ageDays = ((now || new Date()).getTime() - day) / 86400000;
+  return ageDays <= BW_UNMARKED_DRAFT_MAX_AGE_DAYS && ageDays >= -2;
+}
+
+function onboardingRecoveryIsAllowedForDraft(draft) {
   const meEmail = state.user?.email ? String(state.user.email).trim().toLowerCase() : "";
   const draftEmail = draft?.signupEmail ? String(draft.signupEmail).trim().toLowerCase() : "";
   if (draftEmail && meEmail && draftEmail !== meEmail) return false;
   const hasAccount = !!(draft.account && draft.account.name);
   const hasTxs = Array.isArray(draft.transactions) && draft.transactions.length > 0;
-  if (!(hasAccount || hasTxs || recoveryPending)) return false;
-  return !draftEmail || !meEmail || draftEmail === meEmail;
+  return hasAccount || hasTxs;
+}
+
+/**
+ * What to do with a leftover setup draft once onboarding is complete on the server.
+ *   "recover": replay it (idempotent create keys make a repeat safe)
+ *   "discard": it is stale, so drop it and never write it into the account
+ *   "keep":    server state could not be read, so leave it for the next visit
+ * A draft this browser started finishing carries the pending marker and is always replayed.
+ * An unmarked draft (another device, an older visit, or a release before the marker) is replayed
+ * only when the server has no accounts or transactions yet and the draft is recent.
+ */
+function onboardingRecoveryDecision({ pending, serverStateKnown, serverHasData, serverDataIsForeign, draftIsRecent }) {
+  if (!serverStateKnown) return "keep";
+  if (pending) return serverHasData && serverDataIsForeign ? "discard" : "recover";
+  if (serverHasData) return "discard";
+  return draftIsRecent ? "recover" : "discard";
+}
+
+/** The server holds accounts, and none is the one this draft would have created: set up elsewhere. */
+function onboardingServerDataIsForeign(draft, accounts) {
+  const rows = Array.isArray(accounts) ? accounts : [];
+  const acc = draft && draft.account;
+  const name = acc && acc.name ? String(acc.name).trim().toLowerCase() : "";
+  if (!rows.length || !name) return false;
+  const bal = Number(acc.starting_balance);
+  return !rows.some(
+    (r) =>
+      String((r && r.name) || "").trim().toLowerCase() === name &&
+      (!Number.isFinite(bal) || Math.abs(Number(r.starting_balance) - bal) < 0.005)
+  );
+}
+
+function onboardingDraftTxFingerprint(kind, amount, date, description) {
+  const amt = Number(amount);
+  return [
+    String(kind || "").trim().toLowerCase(),
+    Number.isFinite(amt) ? amt.toFixed(2) : "",
+    String(date || "").trim(),
+    String(description || "").trim().toLowerCase(),
+  ].join("|");
+}
+
+async function loadOnboardingRecoveryServerState() {
+  const fid = state.activeFamilyId;
+  const out = { known: false, hasData: false, oneTime: new Set(), recurring: new Set() };
+  if (!fid) return { ...out, known: true };
+  try {
+    await loadAccounts();
+    const [expected, txs] = await Promise.all([
+      api(`/api/families/${fid}/expected-transactions`, "GET"),
+      api(`/api/families/${fid}/transactions?start_date=2000-01-01&end_date=2100-12-31`, "GET"),
+    ]);
+    const expectedRows = Array.isArray(expected) ? expected : [];
+    const txRows = txs && Array.isArray(txs.items) ? txs.items : [];
+    for (const r of expectedRows) {
+      out.recurring.add(onboardingDraftTxFingerprint(r.kind, r.amount, r.start_date, r.description));
+    }
+    for (const r of txRows) {
+      out.oneTime.add(onboardingDraftTxFingerprint(r.kind, r.amount, r.date, r.description));
+    }
+    out.hasData = (Array.isArray(state.accounts) && state.accounts.length > 0) || expectedRows.length > 0 || txRows.length > 0;
+    out.known = true;
+  } catch (_) {
+    out.known = false;
+  }
+  return out;
+}
+
+/** POST a draft item with its stored key. A 409 means the saved record differs, so it is left as saved. */
+async function createDraftItemWithRequestId(path, body, item) {
+  const id = onboardingDraftRequestId(item) || newClientRequestId();
+  try {
+    return await api(path, "POST", { ...body, client_request_id: id });
+  } catch (e) {
+    if (isDraftReplayAlreadySavedError(e)) return null;
+    throw e;
+  }
 }
 
 function resolveRecoveryAccountIdFromDraft(draft) {
@@ -28313,11 +28445,11 @@ async function tryRecoverAccountSetupDraft() {
     return false;
   }
 
+  if (state.needsOnboarding) return false;
   if (!onboardingRecoveryIsAllowedForDraft(draft)) {
     clearAccountSetupDraftJsonStorage();
     return false;
   }
-  if (state.needsOnboarding) return false;
 
   if (!state.activeFamilyId) {
     try {
@@ -28332,6 +28464,34 @@ async function tryRecoverAccountSetupDraft() {
     }
     if (!state.activeFamilyId) return false;
   }
+
+  const serverState = await loadOnboardingRecoveryServerState();
+  const decision = onboardingRecoveryDecision({
+    pending: onboardingRecoveryPendingMarkerSet(),
+    serverStateKnown: serverState.known,
+    serverHasData: serverState.hasData,
+    serverDataIsForeign: onboardingServerDataIsForeign(draft, state.accounts),
+    draftIsRecent: onboardingDraftIsRecent(draft),
+  });
+  if (decision === "keep") return false;
+  if (decision === "discard") {
+    clearAccountSetupDraftJsonStorage();
+    return false;
+  }
+
+  // Items saved before create keys were stored have none. Match them against what the server holds
+  // so they are not added twice, then store keys so a second interruption cannot duplicate either.
+  const legacyItems = new Set();
+  if (draft.account && typeof draft.account === "object" && !onboardingDraftRequestId(draft.account)) {
+    draft.account = { ...draft.account, client_request_id: newClientRequestId() };
+  }
+  draft.transactions = (Array.isArray(draft.transactions) ? draft.transactions : []).map((t) => {
+    if (!t || typeof t !== "object" || onboardingDraftRequestId(t)) return t;
+    const keyed = { ...t, client_request_id: newClientRequestId() };
+    legacyItems.add(keyed);
+    return keyed;
+  });
+  writeAccountSetupDraftJson(draft);
 
   const txs = Array.isArray(draft.transactions) ? draft.transactions : [];
   const pendingTxCount = txs.filter((t) => Number(t?.amount) > 0).length;
@@ -28373,13 +28533,21 @@ async function tryRecoverAccountSetupDraft() {
   if (!hasAccounts && draftNeedsAccount) {
     anyAccountWork = true;
     try {
-      const created = await apiCreate(`/api/families/${state.activeFamilyId}/accounts`, {
-        name: draft.account.name,
-        type: draft.account.type || "checking",
-        starting_balance: Number(draft.account.starting_balance),
-        starting_balance_date: draft.account.starting_balance_date,
-      });
+      const created = await createDraftItemWithRequestId(
+        `/api/families/${state.activeFamilyId}/accounts`,
+        {
+          name: draft.account.name,
+          type: draft.account.type || "checking",
+          starting_balance: Number(draft.account.starting_balance),
+          starting_balance_date: draft.account.starting_balance_date,
+        },
+        draft.account
+      );
       if (created && created.id) createdAccountId = Number(created.id);
+      else {
+        await loadAccounts();
+        createdAccountId = resolveRecoveryAccountIdFromDraft(draft);
+      }
     } catch (e) {
       try {
         if (window.console && console.warn) {
@@ -28428,9 +28596,16 @@ async function tryRecoverAccountSetupDraft() {
       unsaved.push(t);
       continue;
     }
+    if (legacyItems.has(t)) {
+      const known = t.recurring ? serverState.recurring : serverState.oneTime;
+      if (known.has(onboardingDraftTxFingerprint(t.kind, amt, txDate, description))) {
+        txCreated += 1;
+        continue;
+      }
+    }
     try {
       if (t.recurring) {
-        await apiCreate(`/api/families/${state.activeFamilyId}/expected-transactions`, {
+        await createDraftItemWithRequestId(`/api/families/${state.activeFamilyId}/expected-transactions`, {
           account_id: createdAccountId,
           start_date: txDate,
           end_date: t.end_date || null,
@@ -28447,10 +28622,10 @@ async function tryRecoverAccountSetupDraft() {
           category_id: categoryId,
           bg_color: t.bg_color ? t.bg_color : null,
           fg_color: null,
-        });
+        }, t);
         txCreated += 1;
       } else {
-        await apiCreate(`/api/families/${state.activeFamilyId}/transactions`, {
+        await createDraftItemWithRequestId(`/api/families/${state.activeFamilyId}/transactions`, {
           date: txDate,
           description,
           notes: t.notes ? t.notes : null,
@@ -28460,7 +28635,7 @@ async function tryRecoverAccountSetupDraft() {
           fg_color: null,
           bg_color: t.bg_color ? t.bg_color : null,
           reimbursable: false,
-        });
+        }, t);
         txCreated += 1;
       }
     } catch (e) {

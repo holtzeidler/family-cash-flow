@@ -108,7 +108,12 @@ function makeSignupCreate(requestImpl) {
       const direct = new RegExp("api\\(`/api/families/\\$\\{state\\.activeFamilyId\\}/" + endpoint + "`, \"POST\"", "g");
       assert.strictEqual((app.match(direct) || []).length, 0, `app.js ${endpoint}: no un-keyed POST`);
     }
-    assert.strictEqual((app.match(/apiCreate\(`\/api\/families/g) || []).length, 7, "app.js: seven keyed create calls");
+    assert.strictEqual((app.match(/apiCreate\(`\/api\/families/g) || []).length, 4, "app.js: four keyed create calls");
+    assert.strictEqual(
+      (app.match(/createDraftItemWithRequestId\(\s*`\/api\/families/g) || []).length,
+      3,
+      "app.js: three recovery creates use the draft's stored key"
+    );
     assert.ok(!/requestWithRetry\(\s*`[^`]*\/(accounts|transactions|expected-transactions)`,\s*"POST"/.test(signup), "signup.js: no un-keyed POST");
     assert.strictEqual((signup.match(/requestCreateWithRetry\(\s*`/g) || []).length, 3, "signup.js: three keyed create calls");
     assert.ok(app.includes("if (addAccountInFlight) return;"), "Add Account in-flight guard still present");
