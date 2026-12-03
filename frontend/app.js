@@ -19591,13 +19591,14 @@ async function loadExpectedTransactions() {
   }
   const run = loadExpectedTransactionsUncached();
   expectedTxInflightFid = fid;
-  expectedTxInflight = run.finally(() => {
-    if (expectedTxInflight === run) {
+  const tracked = run.finally(() => {
+    if (expectedTxInflight === tracked) {
       expectedTxInflight = null;
       expectedTxInflightFid = 0;
     }
   });
-  return expectedTxInflight;
+  expectedTxInflight = tracked;
+  return tracked;
 }
 
 async function loadExpectedTransactionsUncached() {
@@ -20214,13 +20215,14 @@ async function loadTransactionLedger({ reset = true } = {}) {
   if (ledgerInflight && ledgerInflightKey === key) return ledgerInflight;
   const run = loadTransactionLedgerUncached({ reset });
   ledgerInflightKey = key;
-  ledgerInflight = run.finally(() => {
-    if (ledgerInflight === run) {
+  const tracked = run.finally(() => {
+    if (ledgerInflight === tracked) {
       ledgerInflight = null;
       ledgerInflightKey = "";
     }
   });
-  return ledgerInflight;
+  ledgerInflight = tracked;
+  return tracked;
 }
 
 async function loadTransactionLedgerUncached({ reset = true } = {}) {
@@ -20301,13 +20303,14 @@ async function loadUpcomingTransactionsPanel() {
   if (upcomingInflight && upcomingInflightKey === key) return upcomingInflight;
   const run = loadUpcomingTransactionsPanelUncached();
   upcomingInflightKey = key;
-  upcomingInflight = run.finally(() => {
-    if (upcomingInflight === run) {
+  const tracked = run.finally(() => {
+    if (upcomingInflight === tracked) {
       upcomingInflight = null;
       upcomingInflightKey = "";
     }
   });
-  return upcomingInflight;
+  upcomingInflight = tracked;
+  return tracked;
 }
 
 async function loadUpcomingTransactionsPanelUncached() {
