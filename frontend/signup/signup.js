@@ -4824,6 +4824,9 @@ function stripAccountSetupVerifyQuery() {
 }
 
 function verificationDetail(res, fallback) {
+  if (res && res.status >= 500) {
+    return "Something went wrong on our end. Please try again in a minute. If it keeps happening, contact support@balancewhiz.com.";
+  }
   const detail = formatApiDetail(res && res.data ? res.data.detail : "");
   return detail || fallback;
 }
