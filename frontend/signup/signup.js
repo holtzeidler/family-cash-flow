@@ -234,7 +234,9 @@ function messageFromFailure(resp, fallback) {
     const msg = formatApiDetail(resp.data.detail);
     if (msg) return msg;
   }
-  if (resp.status >= 500) return `Server error (${resp.status}). Try again in 30–60s.`;
+  if (resp.status >= 500) {
+    return "Something went wrong on our end. Please try again in a minute. If it keeps happening, contact support@balancewhiz.com.";
+  }
   if (resp.data && resp.data.detail) {
     const msg = formatApiDetail(resp.data.detail);
     if (msg) return msg;
@@ -4822,6 +4824,9 @@ function stripAccountSetupVerifyQuery() {
 }
 
 function verificationDetail(res, fallback) {
+  if (res && res.status >= 500) {
+    return "Something went wrong on our end. Please try again in a minute. If it keeps happening, contact support@balancewhiz.com.";
+  }
   const detail = formatApiDetail(res && res.data ? res.data.detail : "");
   return detail || fallback;
 }

@@ -18,6 +18,14 @@ jobs:
   financial-integrity:
     uses: ./.github/workflows/financial-integrity.yml
 
+  frontend-checks:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Frontend syntax check and unit tests
+        run: ./scripts/run-frontend-checks.sh
+
   build:
     runs-on: ubuntu-latest
     steps:
@@ -86,8 +94,8 @@ jobs:
           path: public
 
   deploy:
-    needs: [financial-integrity, build]
-    if: ${{ !cancelled() && needs.financial-integrity.result == 'success' && needs.build.result == 'success' }}
+    needs: [financial-integrity, frontend-checks, build]
+    if: ${{ !cancelled() && needs.financial-integrity.result == 'success' && needs.frontend-checks.result == 'success' && needs.build.result == 'success' }}
     runs-on: ubuntu-latest
     environment:
       name: github-pages
