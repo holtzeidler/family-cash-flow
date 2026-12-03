@@ -3091,6 +3091,7 @@ function rememberCalendarMonthDaily(fid, mode, ym, days) {
     calendarMonthWarmInflight.clear();
     calendarMonthItemsCache.clear();
     cashHealthItemsCache = new Map();
+    clearCffPeriodResultCache();
     requestCashHealthRecompute();
   }
   calendarMonthDailyCache.set(key, { days, sig });
@@ -14999,9 +15000,12 @@ function drawIncomeExpenseChart(agg) {
   });
 }
 
+let incomeExpenseReportGen = 0;
+
 async function refreshIncomeExpenseReport() {
   if (!incomeExpenseChartCanvas) return;
   if (!state.activeFamilyId) return;
+  const gen = ++incomeExpenseReportGen;
   show(incomeExpenseErr, "");
   setIncomeExpenseEmpty("");
   const insightsEl = document.getElementById("incomeExpenseInsights");
@@ -15015,6 +15019,7 @@ async function refreshIncomeExpenseReport() {
     const { start, endIso } = readReportsDateRange();
     if (!start || !endIso) throw new Error("Select a valid date range.");
     const items = await fetchIncomeExpenseReportItems(start, endIso);
+    if (gen !== incomeExpenseReportGen) return;
     if (!Array.isArray(items) || items.length === 0) {
       destroyIncomeExpenseChart();
       lastIncomeExpenseAggForChart = null;
@@ -15047,6 +15052,7 @@ async function refreshIncomeExpenseReport() {
     renderIncomeExpenseInsights(agg);
     drawIncomeExpenseChart(agg);
   } catch (e) {
+    if (gen !== incomeExpenseReportGen) return;
     destroyIncomeExpenseChart();
     lastIncomeExpenseAggForChart = null;
     clearInsights();
@@ -15268,6 +15274,7 @@ function buildExpectedSeriesPutPayload({
 /** Reload the calendar month already on screen. A new transaction date does not change that view. */
 async function refreshForecastAfterTransactionEdit(_iso) {
   invalidateLowBalanceAlertCache();
+  void refreshProjectionChart().catch(() => {});
   await Promise.all([loadMonthAndCalendar(), loadExpectedTransactions()]);
 }
 
@@ -24594,6 +24601,8 @@ function wireTxnBreakdownControls() {
   });
 }
 
+let txnBreakdownReportGen = 0;
+
 async function refreshTxnBreakdownReport() {
   const errEl = document.getElementById("txnBreakdownErr");
   show(errEl, "");
@@ -24604,10 +24613,14 @@ async function refreshTxnBreakdownReport() {
   }
   const { start, endIso } = readReportsDateRange();
   if (!start || !endIso) return;
+  const gen = ++txnBreakdownReportGen;
   try {
-    lastTxnBreakdownTxCache = await fetchTxnBreakdownTransactions(start, endIso);
+    const rows = await fetchTxnBreakdownTransactions(start, endIso);
+    if (gen !== txnBreakdownReportGen) return;
+    lastTxnBreakdownTxCache = rows;
     renderTxnBreakdownFromCache();
   } catch (e) {
+    if (gen !== txnBreakdownReportGen) return;
     show(errEl, e?.message || "Failed to load transaction breakdown");
     destroyTxnBreakdownChart();
     lastTxnBreakdownRowsForChart = null;
