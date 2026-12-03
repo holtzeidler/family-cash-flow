@@ -2766,6 +2766,8 @@ class ExpectedTransactionIn(BaseModel):
     fg_color: Optional[str] = Field(default=None, max_length=20)
     bg_color: Optional[str] = Field(default=None, max_length=20)
     client_request_id: Optional[str] = Field(default=None, max_length=64, pattern=CLIENT_REQUEST_ID_PATTERN)
+    # Create only: delete this one-time transaction in the same commit (convert one-time to recurring).
+    replace_transaction_id: Optional[int] = Field(default=None, ge=1)
 
 
 class ExpectedTransactionOut(BaseModel):
@@ -8021,6 +8023,16 @@ def create_expected_transaction(
 
     _validate_expected_transaction_recurrence(payload)
 
+    replaced_tx: Optional[Transaction] = None
+    if payload.replace_transaction_id is not None:
+        replaced_tx = db.execute(
+            select(Transaction).where(
+                Transaction.id == payload.replace_transaction_id, Transaction.family_id == family_id
+            )
+        ).scalar_one_or_none()
+        if replaced_tx is None:
+            raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Transaction not found")
+
     eff_second_day, eff_second_month = _second_occurrence_fields_for_recurrence(
         payload.recurrence,
         second_day_of_month=payload.second_day_of_month,
@@ -8055,6 +8067,18 @@ def create_expected_transaction(
         from .transaction_history import on_series_created
 
         on_series_created(db, tx, user_id)
+        if replaced_tx is not None:
+            from .transaction_history import on_transaction_deleted, snapshot_transaction
+
+            before_transaction = snapshot_transaction(db, replaced_tx)
+            on_transaction_deleted(
+                db,
+                before_transaction,
+                family_id=family_id,
+                transaction_id=replaced_tx.id,
+                actor_user_id=user_id,
+            )
+            db.delete(replaced_tx)
         db.commit()
     except IntegrityError:
         db.rollback()
