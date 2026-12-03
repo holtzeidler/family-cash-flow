@@ -96,12 +96,6 @@ function keepOnboardingDraftForLogin(email) {
     if (!sessionDraft && localDraft) sessionStorage.setItem(BW_ACCOUNT_SETUP_DRAFT_KEY, localDraft);
     if (sessionDraft && !localDraft) localStorage.setItem(BW_ACCOUNT_SETUP_DRAFT_KEY, sessionDraft);
   } catch (_) {}
-  try {
-    sessionStorage.setItem(BW_ONBOARDING_RECOVERY_PENDING_KEY, "1");
-  } catch (_) {}
-  try {
-    localStorage.setItem(BW_ONBOARDING_RECOVERY_PENDING_KEY, "1");
-  } catch (_) {}
 }
 
 function readStoredApiAccessToken() {

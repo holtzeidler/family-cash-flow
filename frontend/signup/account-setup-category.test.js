@@ -147,6 +147,8 @@ function fakeApi(opts) {
     if (method === "POST" && /\/(transactions|expected-transactions)$/.test(path)) {
       return { ok: true, status: 200, data: { id: nextId++ } };
     }
+    if (method === "GET" && /\/expected-transactions$/.test(path)) return { ok: true, status: 200, data: [] };
+    if (method === "GET" && /\/transactions\?/.test(path)) return { ok: true, status: 200, data: { items: [] } };
     return { ok: false, status: 404, data: null };
   }
   return { calls: calls, handle: handle };
@@ -200,8 +202,16 @@ var recoveryCode = [
   "onboardingCategoryLookupKey",
   "categoryIdMatchingOnboardingLabel",
   "categoryIdForOnboardingDraftLabel",
+  "onboardingDraftRequestId",
+  "isDraftReplayAlreadySavedError",
+  "onboardingRecoveryDecision",
+  "onboardingServerDataIsForeign",
+  "onboardingDraftTxFingerprint",
+  "loadOnboardingRecoveryServerState",
+  "createDraftItemWithRequestId",
   "tryRecoverAccountSetupDraft",
 ].map(function (n) { return topLevelFunction(app, n); }).join("\n") + topLevelConst(app, "ONBOARDING_CATEGORY_ALIAS_KEYS") +
+  "\nconst BW_DRAFT_REQUEST_ID_PATTERN = /^[A-Za-z0-9_-]{16,64}$/;" +
   sourceBetween(app, "const createRequestIds = new Map();", "async function apiRequest(");
 
 function runRecovery(draft, apiOpts, env) {
@@ -219,16 +229,19 @@ function runRecovery(draft, apiOpts, env) {
     return r.data;
   }
   var make = new Function(
-    "state", "api", "loadCategories", "loadFamilies", "readAccountSetupDraftJsonRaw", "writeAccountSetupDraftJson",
-    "clearAccountSetupDraftJsonStorage", "onboardingRecoveryIsAllowedForDraft", "resolveRecoveryAccountIdFromDraft",
+    "state", "api", "loadCategories", "loadFamilies", "loadAccounts", "readAccountSetupDraftJsonRaw", "writeAccountSetupDraftJson",
+    "clearAccountSetupDraftJsonStorage", "onboardingRecoveryIsAllowedForDraft", "onboardingRecoveryPendingMarkerSet",
+    "onboardingDraftIsRecent", "resolveRecoveryAccountIdFromDraft",
     "categoryGroupIdForNewCategory", "openSetupItemNeedingCategory", "document", "window",
     recoveryCode + "\nreturn tryRecoverAccountSetupDraft;"
   );
   var recover = make(
-    state, api, async function () {}, async function () {},
+    state, api, async function () {}, async function () {}, async function () {},
     function () { return stored.draft; },
     function (d) { stored.draft = JSON.stringify(d); },
     function () { stored.cleared = true; stored.draft = ""; },
+    function () { return true; },
+    function () { return true; },
     function () { return true; },
     function () { return 7; },
     function (kind) { return kind === "income" ? 1 : 5; },
