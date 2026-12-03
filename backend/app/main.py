@@ -848,6 +848,8 @@ class Feedback(Base):
 engine = create_engine(
     settings.DATABASE_URL,
     connect_args={"check_same_thread": False, "timeout": 5} if settings.DATABASE_URL.startswith("sqlite") else {},
+    pool_pre_ping=True,
+    pool_recycle=240,
 )
 SessionLocal = sessionmaker(bind=engine, autoflush=False, autocommit=False)
 
