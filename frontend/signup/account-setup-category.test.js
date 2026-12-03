@@ -125,6 +125,13 @@ function topLevelConst(src, name) {
   return src.slice(start, src.indexOf("\n};\n", start) + 4);
 }
 
+function sourceBetween(src, from, to) {
+  var start = src.indexOf(from);
+  var end = src.indexOf(to, start);
+  if (start < 0 || end < 0) throw new Error("missing " + from);
+  return "\n" + src.slice(start, end);
+}
+
 function fakeApi(opts) {
   var calls = [];
   var nextId = 100;
@@ -162,7 +169,8 @@ var signupSaveCode = [
   "signupCategoryIdByKey",
   "ensureOnboardingCategoryId",
   "maybeCreateFirstTransactionFromDraft",
-].map(function (n) { return topLevelFunction(signup, n); }).join("\n") + topLevelConst(signup, "ONBOARDING_CATEGORY_ALIAS_KEYS");
+].map(function (n) { return topLevelFunction(signup, n); }).join("\n") + topLevelConst(signup, "ONBOARDING_CATEGORY_ALIAS_KEYS") +
+  sourceBetween(signup, "const createRequestIds = new Map();", "/** FastAPI may return");
 
 function runSignupSave(draft, apiOpts) {
   var fake = fakeApi(apiOpts);
@@ -193,7 +201,8 @@ var recoveryCode = [
   "categoryIdMatchingOnboardingLabel",
   "categoryIdForOnboardingDraftLabel",
   "tryRecoverAccountSetupDraft",
-].map(function (n) { return topLevelFunction(app, n); }).join("\n") + topLevelConst(app, "ONBOARDING_CATEGORY_ALIAS_KEYS");
+].map(function (n) { return topLevelFunction(app, n); }).join("\n") + topLevelConst(app, "ONBOARDING_CATEGORY_ALIAS_KEYS") +
+  sourceBetween(app, "const createRequestIds = new Map();", "async function apiRequest(");
 
 function runRecovery(draft, apiOpts, env) {
   var fake = fakeApi(apiOpts);
