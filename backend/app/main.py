@@ -38,11 +38,12 @@ from sqlalchemy import Date as SA_Date
 from sqlalchemy import DateTime
 from sqlalchemy import Enum as SAEnum
 from sqlalchemy import Boolean, Integer, UniqueConstraint
-from sqlalchemy import ForeignKey
+from sqlalchemy import ForeignKey, Index
 from sqlalchemy import String
 from sqlalchemy import Text
 from sqlalchemy import delete, func, or_, select, text, update
 from sqlalchemy import create_engine
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, relationship, sessionmaker
 from sqlalchemy.types import Numeric
 
@@ -608,8 +609,12 @@ class Transaction(Base):
     category_id: Mapped[Optional[int]] = mapped_column(ForeignKey("categories.id"), nullable=True, index=True)
     fg_color: Mapped[Optional[str]] = mapped_column(String(20), nullable=True)
     bg_color: Mapped[Optional[str]] = mapped_column(String(20), nullable=True)
+    # Optional create-retry key; see _find_by_client_request_id.
+    client_request_id: Mapped[Optional[str]] = mapped_column(String(64), nullable=True)
 
     family: Mapped[Family] = relationship(back_populates="transactions")
+
+    __table_args__ = (Index("uq_transactions_family_request_id", "family_id", "client_request_id", unique=True),)
 
 
 class Reimbursement(Base):
@@ -660,9 +665,13 @@ class Account(Base):
     starting_balance: Mapped[Decimal] = mapped_column(Numeric(12, 2), nullable=False, default=0)
     starting_balance_date: Mapped[date] = mapped_column(SA_Date, nullable=False, default=date.today)
 
+    client_request_id: Mapped[Optional[str]] = mapped_column(String(64), nullable=True)
+
     created_at: Mapped[datetime] = mapped_column(nullable=False, server_default=func.now())
 
     family: Mapped[Family] = relationship(back_populates="accounts")
+
+    __table_args__ = (Index("uq_accounts_family_request_id", "family_id", "client_request_id", unique=True),)
 
 
 FAVORITE_TRANSACTION_LIMIT = 30
@@ -721,8 +730,13 @@ class ExpectedTransaction(Base):
     category_id: Mapped[Optional[int]] = mapped_column(ForeignKey("categories.id"), nullable=True, index=True)
     fg_color: Mapped[Optional[str]] = mapped_column(String(20), nullable=True)
     bg_color: Mapped[Optional[str]] = mapped_column(String(20), nullable=True)
+    client_request_id: Mapped[Optional[str]] = mapped_column(String(64), nullable=True)
 
     created_at: Mapped[datetime] = mapped_column(nullable=False, server_default=func.now())
+
+    __table_args__ = (
+        Index("uq_expected_transactions_family_request_id", "family_id", "client_request_id", unique=True),
+    )
 
 
 class ExpectedTransactionOverride(Base):
@@ -2460,6 +2474,9 @@ class HighBalanceFirstHitOut(BaseModel):
     hit_balance: Optional[Decimal] = None
 
 
+CLIENT_REQUEST_ID_PATTERN = r"^[A-Za-z0-9_-]{16,64}$"
+
+
 class TransactionIn(BaseModel):
     date: date
     description: str = Field(default="", max_length=500)
@@ -2470,6 +2487,7 @@ class TransactionIn(BaseModel):
     fg_color: Optional[str] = Field(default=None, max_length=20)
     bg_color: Optional[str] = Field(default=None, max_length=20)
     reimbursable: bool = False
+    client_request_id: Optional[str] = Field(default=None, max_length=64, pattern=CLIENT_REQUEST_ID_PATTERN)
 
 
 class TransactionOut(BaseModel):
@@ -2707,6 +2725,7 @@ class AccountIn(BaseModel):
     type: AccountType = AccountType.checking
     starting_balance: Decimal
     starting_balance_date: date
+    client_request_id: Optional[str] = Field(default=None, max_length=64, pattern=CLIENT_REQUEST_ID_PATTERN)
 
 
 class AccountUpdateIn(BaseModel):
@@ -2744,6 +2763,7 @@ class ExpectedTransactionIn(BaseModel):
     category_id: Optional[int] = None
     fg_color: Optional[str] = Field(default=None, max_length=20)
     bg_color: Optional[str] = Field(default=None, max_length=20)
+    client_request_id: Optional[str] = Field(default=None, max_length=64, pattern=CLIENT_REQUEST_ID_PATTERN)
 
 
 class ExpectedTransactionOut(BaseModel):
@@ -3651,6 +3671,7 @@ def startup_populate_schema():
     _ensure_expected_moved_to_date_column()
     _ensure_expected_override_variable_column()
     _ensure_expected_end_count_column()
+    _ensure_client_request_id_columns()
     _ensure_category_sort_order_column()
     _ensure_category_group_sort_order_column()
     _ensure_category_group_id_column()
@@ -3932,6 +3953,49 @@ def _ensure_expected_end_count_column() -> None:
                 conn.execute(text(f"ALTER TABLE {table} ADD COLUMN end_count INTEGER"))
         else:
             conn.execute(text(f"ALTER TABLE {table} ADD COLUMN IF NOT EXISTS end_count INTEGER"))
+
+
+def _ensure_client_request_id_columns() -> None:
+    """Additive startup migration: optional create-retry key per family.
+
+    Nullable column with no default (no rewrite). Existing rows keep NULL and NULLs never
+    conflict in the unique index, so pre-existing data cannot violate it.
+    """
+    with engine.begin() as conn:
+        for table in ("transactions", "expected_transactions", "accounts"):
+            if settings.DATABASE_URL.startswith("sqlite"):
+                cols = conn.execute(text(f"PRAGMA table_info({table})")).fetchall()
+                if not any(str(row[1]) == "client_request_id" for row in cols):
+                    conn.execute(text(f"ALTER TABLE {table} ADD COLUMN client_request_id VARCHAR(64)"))
+            else:
+                conn.execute(text(f"ALTER TABLE {table} ADD COLUMN IF NOT EXISTS client_request_id VARCHAR(64)"))
+            conn.execute(
+                text(
+                    f"CREATE UNIQUE INDEX IF NOT EXISTS uq_{table}_family_request_id "
+                    f"ON {table} (family_id, client_request_id)"
+                )
+            )
+
+
+def _find_by_client_request_id(db, model, family_id: int, key: Optional[str]):
+    """Return the family's row created with this key, or None. Always scoped to the family."""
+    if not key:
+        return None
+    return db.execute(
+        select(model).where(model.family_id == family_id, model.client_request_id == key)
+    ).scalar_one_or_none()
+
+
+def _money2(value) -> Decimal:
+    return Decimal(str(value)).quantize(Decimal("0.01"))
+
+
+def _require_same_create_payload(same: bool) -> None:
+    if not same:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="This entry changed after it was first submitted. Please review it and submit again.",
+        )
 
 
 def _ensure_expected_moved_to_date_column() -> None:
@@ -7586,6 +7650,24 @@ def create_account(
     user_id = get_current_user_id(access_token)
     require_family_write(db=db, family_id=family_id, user_id=user_id)
 
+    key = payload.client_request_id
+
+    def _replay_or_none():
+        existing = _find_by_client_request_id(db, Account, family_id, key)
+        if existing is None:
+            return None
+        _require_same_create_payload(
+            existing.name == payload.name
+            and existing.type == payload.type
+            and _money2(existing.starting_balance) == _money2(payload.starting_balance)
+            and existing.starting_balance_date == payload.starting_balance_date
+        )
+        return _account_create_out(existing)
+
+    replay = _replay_or_none()
+    if replay is not None:
+        return replay
+
     # Quick sanity: category/account belong to same family is guaranteed by FK constraints.
     account = Account(
         family_id=family_id,
@@ -7593,10 +7675,22 @@ def create_account(
         type=payload.type,
         starting_balance=payload.starting_balance,
         starting_balance_date=payload.starting_balance_date,
+        client_request_id=key,
     )
-    db.add(account)
-    db.commit()
+    try:
+        db.add(account)
+        db.commit()
+    except IntegrityError:
+        db.rollback()
+        replay = _replay_or_none()
+        if replay is None:
+            raise
+        return replay
     db.refresh(account)
+    return _account_create_out(account)
+
+
+def _account_create_out(account: Account) -> AccountOut:
     return AccountOut(
         id=account.id,
         name=account.name,
@@ -7863,6 +7957,41 @@ def create_expected_transaction(
     user_id = get_current_user_id(access_token)
     require_family_write(db=db, family_id=family_id, user_id=user_id)
 
+    key = payload.client_request_id
+
+    def _replay_or_none():
+        existing = _find_by_client_request_id(db, ExpectedTransaction, family_id, key)
+        if existing is None:
+            return None
+        _require_same_create_payload(
+            existing.account_id == payload.account_id
+            and existing.start_date == payload.start_date
+            and existing.end_date == payload.end_date
+            and existing.end_count == payload.end_count
+            and existing.recurrence == payload.recurrence
+            and existing.kind == payload.kind
+            and _money2(existing.amount) == _money2(payload.amount)
+            and existing.category_id == payload.category_id
+            and (existing.description or "") == (payload.description or "")
+        )
+        existing_account = db.execute(
+            select(Account).where(Account.id == existing.account_id, Account.family_id == family_id)
+        ).scalar_one()
+        existing_category = (
+            db.execute(
+                select(Category).where(Category.id == existing.category_id, Category.family_id == family_id)
+            ).scalar_one_or_none()
+            if existing.category_id is not None
+            else None
+        )
+        return _expected_transaction_create_out(
+            db, existing, existing_account, existing_category.name if existing_category is not None else None
+        )
+
+    replay = _replay_or_none()
+    if replay is not None:
+        return replay
+
     account = db.execute(select(Account).where(Account.id == payload.account_id, Account.family_id == family_id)).scalar_one_or_none()
     if account is None:
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Invalid account for this family")
@@ -7907,15 +8036,29 @@ def create_expected_transaction(
         category_id=payload.category_id,
         fg_color=payload.fg_color.strip() if payload.fg_color and payload.fg_color.strip() else None,
         bg_color=payload.bg_color.strip() if payload.bg_color and payload.bg_color.strip() else None,
+        client_request_id=key,
     )
-    db.add(tx)
-    db.flush()
-    from .transaction_history import on_series_created
+    try:
+        db.add(tx)
+        db.flush()
+        from .transaction_history import on_series_created
 
-    on_series_created(db, tx, user_id)
-    db.commit()
+        on_series_created(db, tx, user_id)
+        db.commit()
+    except IntegrityError:
+        db.rollback()
+        replay = _replay_or_none()
+        if replay is None:
+            raise
+        return replay
     db.refresh(tx)
 
+    return _expected_transaction_create_out(db, tx, account, category_name)
+
+
+def _expected_transaction_create_out(
+    db, tx: ExpectedTransaction, account: Account, category_name: Optional[str]
+) -> ExpectedTransactionOut:
     ovr_map = _override_map_for_expected_ids(db, [tx.id])
     next_eff, n_amt, n_var, n_kind, n_desc, next_sched = _next_occurrence_api_extensions(tx, ovr_map, date.today())
 
@@ -12359,6 +12502,25 @@ def create_transaction(
     user_id = get_current_user_id(access_token)
     require_family_write(db=db, family_id=family_id, user_id=user_id)
 
+    key = payload.client_request_id
+
+    def _replay_or_none():
+        existing = _find_by_client_request_id(db, Transaction, family_id, key)
+        if existing is None:
+            return None
+        _require_same_create_payload(
+            existing.date == payload.date
+            and existing.kind == payload.kind
+            and _money2(existing.amount) == _money2(payload.amount)
+            and existing.category_id == payload.category_id
+            and (existing.description or "") == (payload.description or "")
+        )
+        return _transaction_out(db, existing)
+
+    replay = _replay_or_none()
+    if replay is not None:
+        return replay
+
     if payload.category_id is not None:
         category = db.execute(
             select(Category).where(Category.id == payload.category_id, Category.family_id == family_id)
@@ -12379,13 +12541,21 @@ def create_transaction(
         fg_color=payload.fg_color.strip() if payload.fg_color and payload.fg_color.strip() else None,
         bg_color=payload.bg_color.strip() if payload.bg_color and payload.bg_color.strip() else None,
         reimbursable=payload.reimbursable,
+        client_request_id=key,
     )
-    db.add(tx)
-    db.flush()
-    from .transaction_history import on_transaction_created
+    try:
+        db.add(tx)
+        db.flush()
+        from .transaction_history import on_transaction_created
 
-    on_transaction_created(db, tx, user_id)
-    db.commit()
+        on_transaction_created(db, tx, user_id)
+        db.commit()
+    except IntegrityError:
+        db.rollback()
+        replay = _replay_or_none()
+        if replay is None:
+            raise
+        return replay
     db.refresh(tx)
 
     return _transaction_out(db, tx)
