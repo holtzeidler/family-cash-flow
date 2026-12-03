@@ -10274,6 +10274,15 @@ function tmRefetchAndRender() {
 }
 
 if (tmSearch) tmSearch.addEventListener("input", () => tmRenderOnly());
+if (tmSearch && typeof window.matchMedia === "function") {
+  const tmSearchDesktopPlaceholder = tmSearch.getAttribute("placeholder") || "";
+  const tmSearchMobileMq = window.matchMedia("(max-width: 700px)");
+  const syncTmSearchPlaceholder = () => {
+    tmSearch.setAttribute("placeholder", tmSearchMobileMq.matches ? "Search name, category, amount" : tmSearchDesktopPlaceholder);
+  };
+  syncTmSearchPlaceholder();
+  if (typeof tmSearchMobileMq.addEventListener === "function") tmSearchMobileMq.addEventListener("change", syncTmSearchPlaceholder);
+}
 if (tmMinAmt) tmMinAmt.addEventListener("input", () => {
   tmClearChips();
   tmRenderOnly();
@@ -19246,11 +19255,20 @@ function renderUpcomingTransactionsFiltered() {
     const d2 = document.createElement("div");
     d2.className = "tm-meta";
     const metaBits = [];
-    metaBits.push(catName && String(catName).trim() ? String(catName).trim() : "Uncategorized");
+    const catLabel = catName && String(catName).trim() ? String(catName).trim() : "";
+    metaBits.push(catLabel || "Uncategorized");
     if (notes && String(notes).trim()) metaBits.push(String(notes).trim());
     if (item?.day_adjusted) metaBits.push("Day: adjusted balance");
     else if (item?.day_reconciled) metaBits.push("Day: reconciled");
-    d2.textContent = metaBits.join(" · ");
+    if (!catLabel && isUncat) {
+      const uncatLead = document.createElement("span");
+      uncatLead.className = "tm-meta__uncat";
+      uncatLead.textContent = metaBits.length > 1 ? "Uncategorized · " : "Uncategorized";
+      d2.appendChild(uncatLead);
+      if (metaBits.length > 1) d2.appendChild(document.createTextNode(metaBits.slice(1).join(" · ")));
+    } else {
+      d2.textContent = metaBits.join(" · ");
+    }
     cDesc.appendChild(d1);
     cDesc.appendChild(d2);
 
