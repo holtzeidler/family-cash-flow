@@ -28,7 +28,7 @@ assertInvalidatesBeforeMonthLoad(handlerBody('saveAccountEditBtn.addEventListene
 // A double click on Add account must not create two accounts.
 const addBody = handlerBody('addAccountBtn.addEventListener("click"');
 assert.ok(/if \(addAccountInFlight\) return;/.test(addBody), "add account ignores clicks while one is in flight");
-assert.ok(addBody.indexOf("setAddAccountBusy(true)") < addBody.indexOf('"POST"'), "busy is set before the POST");
+assert.ok(addBody.indexOf("setAddAccountBusy(true)") < addBody.indexOf("apiCreate("), "busy is set before the POST");
 assert.ok(/finally \{\s*setAddAccountBusy\(false\);/.test(addBody), "busy is always cleared");
 const busyFn = app.slice(app.indexOf("function setAddAccountBusy"), app.indexOf("addAccountBtn.addEventListener"));
 assert.ok(busyFn.includes("addAccountBtn.disabled = true"), "button is disabled while adding");
