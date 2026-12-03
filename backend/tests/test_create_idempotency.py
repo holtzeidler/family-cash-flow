@@ -408,3 +408,141 @@ def test_onboarding_complete_is_safe_to_repeat_and_to_race():
         uid = int(db.execute(select(User.id).where(User.email == "bw-idem-onb-race@example.com")).scalar_one())
         owned = int(db.execute(select(func.count(FamilyMember.family_id)).where(FamilyMember.user_id == uid)).scalar_one())
     assert owned == 1
+
+
+# --- convert one-time to recurring (replace_transaction_id) ------------------------------
+
+
+def _convert_scenario(email: str):
+    """One-time $200 'Gym' on Nov 20 against a $1,000 start: Nov 20 and Dec 20 both end $800."""
+    client, fam = _signup(email)
+    account_id = int(client.post(f"/api/families/{fam}/accounts", json=_account_body()).json()["id"])
+    created = client.post(
+        f"/api/families/{fam}/transactions",
+        json={"date": "2026-11-20", "kind": "expense", "amount": "200.00", "description": "Gym"},
+    )
+    assert created.status_code == 200, created.text
+    return client, fam, account_id, int(created.json()["id"])
+
+
+def _convert_body(account_id: int, key: str | None = None, **over) -> dict:
+    return _expected_body(account_id, key, start_date="2026-11-20", amount="200.00", description="Gym", **over)
+
+
+def _convert_state(client: TestClient, fam: int):
+    """(one-time Gym rows, Gym series, Nov 20 end, Dec 20 end) as persisted."""
+    rows = client.get(f"/api/families/{fam}/transactions", params={"month": "2026-11"}).json()["items"]
+    series = client.get(f"/api/families/{fam}/expected-transactions").json()
+    nov = client.get(f"/api/families/{fam}/calendar-month-daily", params={"month": "2026-11"}).json()["days"]
+    dec = client.get(f"/api/families/{fam}/calendar-month-daily", params={"month": "2026-12"}).json()["days"]
+    nov_end = next(d["end"] for d in nov if d["date"] == "2026-11-20")
+    dec_end = next(d["end"] for d in dec if d["date"] == "2026-12-20")
+    return (
+        len([t for t in rows if t["description"] == "Gym"]),
+        len([e for e in series if e["description"] == "Gym"]),
+        _money(nov_end),
+        _money(dec_end),
+    )
+
+
+def _history_actions(client: TestClient, fam: int, subject_type: str, subject_id: int) -> list[str]:
+    res = client.get(
+        f"/api/families/{fam}/transaction-history",
+        params={"subject_type": subject_type, "subject_id": subject_id},
+    )
+    assert res.status_code == 200, res.text
+    return [e["action"] for e in res.json()["events"]]
+
+
+UNCHANGED = (1, 0, Decimal("800.00"), Decimal("800.00"))
+CONVERTED = (0, 1, Decimal("800.00"), Decimal("600.00"))
+
+
+def test_convert_one_time_to_recurring_in_one_call():
+    client, fam, account_id, tx_id = _convert_scenario("bw-c2-success@example.com")
+    assert _convert_state(client, fam) == UNCHANGED
+    res = client.post(
+        f"/api/families/{fam}/expected-transactions", json=_convert_body(account_id, _key(), replace_transaction_id=tx_id)
+    )
+    assert res.status_code == 200, res.text
+    assert _convert_state(client, fam) == CONVERTED
+    assert "deleted" in _history_actions(client, fam, "transaction", tx_id)
+    assert "created" in _history_actions(client, fam, "expected_series", res.json()["id"])
+
+
+def test_convert_with_missing_or_other_familys_transaction_is_404_and_creates_nothing():
+    other_client, other_fam, _other_account, other_tx_id = _convert_scenario("bw-c2-other@example.com")
+    client, fam, account_id, tx_id = _convert_scenario("bw-c2-mine@example.com")
+    for bad_id in (tx_id + 9999, other_tx_id):
+        res = client.post(
+            f"/api/families/{fam}/expected-transactions",
+            json=_convert_body(account_id, _key(), replace_transaction_id=bad_id),
+        )
+        assert res.status_code == 404, res.text
+    assert _convert_state(client, fam) == UNCHANGED
+    assert _convert_state(other_client, other_fam) == UNCHANGED
+
+
+def test_failed_conversion_keeps_the_one_time_row_and_creates_no_series(monkeypatch):
+    from app import transaction_history
+
+    client, fam, account_id, tx_id = _convert_scenario("bw-c2-fail@example.com")
+    quiet = TestClient(app, raise_server_exceptions=False)
+    quiet.__enter__()
+    quiet.cookies.update(dict(client.cookies))
+    real = transaction_history.on_transaction_deleted
+
+    def stage_then_fail(db, *args, **kwargs):
+        real(db, *args, **kwargs)
+        db.flush()
+        raise RuntimeError("induced failure after the series is staged")
+
+    key = _key()
+    monkeypatch.setattr(transaction_history, "on_transaction_deleted", stage_then_fail)
+    failed = quiet.post(
+        f"/api/families/{fam}/expected-transactions", json=_convert_body(account_id, key, replace_transaction_id=tx_id)
+    )
+    assert failed.status_code == 500
+    assert _convert_state(client, fam) == UNCHANGED
+    assert _history_actions(client, fam, "transaction", tx_id) == ["created"]
+    monkeypatch.undo()
+    retry = client.post(
+        f"/api/families/{fam}/expected-transactions", json=_convert_body(account_id, key, replace_transaction_id=tx_id)
+    )
+    assert retry.status_code == 200, retry.text
+    assert _convert_state(client, fam) == CONVERTED
+
+
+def test_identical_retry_after_a_converted_transaction_replays_the_original():
+    client, fam, account_id, tx_id = _convert_scenario("bw-c2-replay@example.com")
+    body = _convert_body(account_id, _key(), replace_transaction_id=tx_id)
+    first = client.post(f"/api/families/{fam}/expected-transactions", json=body)
+    assert first.status_code == 200, first.text
+    retry = client.post(f"/api/families/{fam}/expected-transactions", json=body)
+    assert retry.status_code == 200, retry.text
+    assert retry.json() == first.json()
+    changed = client.post(f"/api/families/{fam}/expected-transactions", json={**body, "amount": "250.00"})
+    assert changed.status_code == 409, changed.text
+    assert _convert_state(client, fam) == CONVERTED
+
+
+def test_concurrent_identical_conversions_create_one_series_and_no_errors():
+    client, fam, account_id, tx_id = _convert_scenario("bw-c2-race@example.com")
+    body = _convert_body(account_id, _key(), replace_transaction_id=tx_id)
+    res = _post_parallel(client, f"/api/families/{fam}/expected-transactions", body)
+    assert [r.status_code for r in res] == [200] * PARALLEL, [r.text for r in res if r.status_code != 200]
+    assert len({r.json()["id"] for r in res}) == 1
+    assert _convert_state(client, fam) == CONVERTED
+
+
+def test_create_without_replace_field_behaves_as_before_and_put_ignores_it():
+    client, fam, account_id, tx_id = _convert_scenario("bw-c2-noflag@example.com")
+    res = client.post(f"/api/families/{fam}/expected-transactions", json=_convert_body(account_id, _key()))
+    assert res.status_code == 200, res.text
+    assert _convert_state(client, fam) == (1, 1, Decimal("800.00"), Decimal("600.00"))
+    updated = client.put(
+        f"/api/families/{fam}/expected-transactions/{res.json()['id']}",
+        json=_convert_body(account_id, replace_transaction_id=tx_id),
+    )
+    assert updated.status_code == 200, updated.text
+    assert _convert_state(client, fam)[0] == 1
