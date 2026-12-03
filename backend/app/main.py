@@ -8031,6 +8031,10 @@ def create_expected_transaction(
             )
         ).scalar_one_or_none()
         if replaced_tx is None:
+            # A concurrent identical request may have converted it after our first replay check.
+            replay = _replay_or_none()
+            if replay is not None:
+                return replay
             raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Transaction not found")
 
     eff_second_day, eff_second_month = _second_occurrence_fields_for_recurrence(
