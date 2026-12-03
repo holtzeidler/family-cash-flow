@@ -72,18 +72,27 @@ def _count(model, family_id: int) -> int:
 def _post_parallel(cookies, path, body, n=PARALLEL):
     results = [None] * n
     barrier = threading.Barrier(n)
+    clients = []
+    for _ in range(n):
+        c = TestClient(main.app)
+        c.__enter__()
+        c.cookies.update(cookies)
+        clients.append(c)
 
     def worker(i):
-        with TestClient(main.app) as c:
-            c.cookies.update(cookies)
-            barrier.wait()
-            results[i] = c.post(path, json=body)
+        try:
+            barrier.wait(timeout=30)
+            results[i] = clients[i].post(path, json=body)
+        except Exception as exc:
+            results[i] = exc
 
     threads = [threading.Thread(target=worker, args=(i,)) for i in range(n)]
     for t in threads:
         t.start()
     for t in threads:
         t.join()
+    for c in clients:
+        c.__exit__(None, None, None)
     return results
 
 
