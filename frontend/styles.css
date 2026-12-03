@@ -29454,6 +29454,13 @@ body.account-setup-page
   border-radius: 12px;
 }
 
+@media (max-width: 800px){
+  .cash-health-card__body.bw-tour-target--cash-outlook{
+    box-sizing: border-box;
+    padding: 10px 12px;
+  }
+}
+
 /* Step 2 sidebar dimming. We slightly fade non-target sidebar cards so
    the user understands the Cash Outlook section is the area being
    discussed. The target's own ancestor chain stays at full opacity via
