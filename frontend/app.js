@@ -231,6 +231,29 @@ async function api(path, method = "GET", body) {
   return apiRequest(path, method, body);
 }
 
+const createRequestIds = new Map();
+
+function newClientRequestId() {
+  try {
+    if (typeof crypto !== "undefined" && typeof crypto.randomUUID === "function") return crypto.randomUUID();
+  } catch (_) {}
+  let out = "";
+  for (let i = 0; i < 32; i += 1) out += Math.floor(Math.random() * 16).toString(16);
+  return `${out.slice(0, 8)}-${out.slice(8, 12)}-${out.slice(12, 16)}-${out.slice(16, 20)}-${out.slice(20)}`;
+}
+
+// POST that creates a record. The id travels in the body, so api()'s automatic retries resend the
+// same id. A failed attempt keeps its id only for an identical resubmission; success or any edit starts a new one.
+async function apiCreate(path, body) {
+  const fingerprint = JSON.stringify(body);
+  const previous = createRequestIds.get(path);
+  const id = previous && previous.fingerprint === fingerprint ? previous.id : newClientRequestId();
+  createRequestIds.set(path, { fingerprint, id });
+  const result = await api(path, "POST", { ...body, client_request_id: id });
+  createRequestIds.delete(path);
+  return result;
+}
+
 async function apiRequest(path, method = "GET", body) {
   throwIfBillingWriteLocked(path, method);
   const apiBase = apiBaseUrl();
@@ -5933,7 +5956,7 @@ if (txAddSave) {
           secondOccurrenceMonth = second.second_occurrence_month;
         }
 
-        await api(`/api/families/${state.activeFamilyId}/expected-transactions`, "POST", {
+        await apiCreate(`/api/families/${state.activeFamilyId}/expected-transactions`, {
           account_id: Number(accountIdVal),
           start_date: dateVal,
           end_date: endDateVal,
@@ -5962,7 +5985,7 @@ if (txAddSave) {
         return;
       }
 
-      await api(`/api/families/${state.activeFamilyId}/transactions`, "POST", {
+      await apiCreate(`/api/families/${state.activeFamilyId}/transactions`, {
         date: dateVal,
         description: desc,
         notes: notesRaw || null,
@@ -6023,7 +6046,7 @@ addAccountBtn.addEventListener("click", async () => {
     if (!startingBalanceDateVal) throw new Error("Starting balance date is required");
 
     setAddAccountBusy(true);
-    await api(`/api/families/${state.activeFamilyId}/accounts`, "POST", {
+    await apiCreate(`/api/families/${state.activeFamilyId}/accounts`, {
       name,
       type,
       starting_balance: Number(startingBalanceVal),
@@ -6267,7 +6290,7 @@ async function convertActualTransactionToRecurring(actualId) {
     secondOccurrenceMonth = second.second_occurrence_month;
   }
 
-  await api(`/api/families/${state.activeFamilyId}/expected-transactions`, "POST", {
+  await apiCreate(`/api/families/${state.activeFamilyId}/expected-transactions`, {
     account_id: Number(accountIdVal),
     start_date: dateVal,
     end_date: null,
@@ -28287,7 +28310,7 @@ async function tryRecoverAccountSetupDraft() {
   if (!hasAccounts && draftNeedsAccount) {
     anyAccountWork = true;
     try {
-      const created = await api(`/api/families/${state.activeFamilyId}/accounts`, "POST", {
+      const created = await apiCreate(`/api/families/${state.activeFamilyId}/accounts`, {
         name: draft.account.name,
         type: draft.account.type || "checking",
         starting_balance: Number(draft.account.starting_balance),
@@ -28344,7 +28367,7 @@ async function tryRecoverAccountSetupDraft() {
     }
     try {
       if (t.recurring) {
-        await api(`/api/families/${state.activeFamilyId}/expected-transactions`, "POST", {
+        await apiCreate(`/api/families/${state.activeFamilyId}/expected-transactions`, {
           account_id: createdAccountId,
           start_date: txDate,
           end_date: t.end_date || null,
@@ -28364,7 +28387,7 @@ async function tryRecoverAccountSetupDraft() {
         });
         txCreated += 1;
       } else {
-        await api(`/api/families/${state.activeFamilyId}/transactions`, "POST", {
+        await apiCreate(`/api/families/${state.activeFamilyId}/transactions`, {
           date: txDate,
           description,
           notes: t.notes ? t.notes : null,

@@ -126,6 +126,29 @@ async function requestWithRetry(path, method, body, { maxMs = 9000, minDelayMs =
   }
 }
 
+const createRequestIds = new Map();
+
+function newClientRequestId() {
+  try {
+    if (typeof crypto !== "undefined" && typeof crypto.randomUUID === "function") return crypto.randomUUID();
+  } catch (_) {}
+  let out = "";
+  for (let i = 0; i < 32; i += 1) out += Math.floor(Math.random() * 16).toString(16);
+  return `${out.slice(0, 8)}-${out.slice(8, 12)}-${out.slice(12, 16)}-${out.slice(16, 20)}-${out.slice(20)}`;
+}
+
+// POST that creates a record. requestWithRetry resends the same body, so the id is the same on every retry.
+// A failed attempt keeps its id only for an identical resubmission; success or any edit starts a new one.
+async function requestCreateWithRetry(path, body, options) {
+  const fingerprint = JSON.stringify(body);
+  const previous = createRequestIds.get(path);
+  const id = previous && previous.fingerprint === fingerprint ? previous.id : newClientRequestId();
+  createRequestIds.set(path, { fingerprint, id });
+  const result = await requestWithRetry(path, "POST", { ...body, client_request_id: id }, options);
+  if (result && result.ok) createRequestIds.delete(path);
+  return result;
+}
+
 /** FastAPI may return `detail` as a string, object, or list of validation errors. */
 function formatApiDetail(detail) {
   if (detail == null) return "";
@@ -3748,9 +3771,8 @@ async function maybeCreateFirstAccountFromDraft(draft, knownFamilyId) {
 
   const a = draft.account;
   try {
-    const created = await requestWithRetry(
+    const created = await requestCreateWithRetry(
       `/api/families/${encodeURIComponent(String(familyId))}/accounts`,
-      "POST",
       {
         name: a.name,
         type: a.type,
@@ -3875,9 +3897,8 @@ async function maybeCreateFirstTransactionFromDraft(draft, createdAccountId, kno
           unsaved.push(t);
           continue;
         }
-        const r = await requestWithRetry(
+        const r = await requestCreateWithRetry(
           `/api/families/${encodeURIComponent(String(familyId))}/expected-transactions`,
-          "POST",
           {
             account_id: accountId,
             start_date: txDate,
@@ -3901,9 +3922,8 @@ async function maybeCreateFirstTransactionFromDraft(draft, createdAccountId, kno
         if (r && r.ok) created = true;
         else lastError = `expected_create_failed_${r?.status || "network"}`;
       } else {
-        const r = await requestWithRetry(
+        const r = await requestCreateWithRetry(
           `/api/families/${encodeURIComponent(String(familyId))}/transactions`,
-          "POST",
           {
             date: txDate,
             description,
