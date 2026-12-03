@@ -8296,18 +8296,23 @@ async function confirmBalanceMatchesForecast() {
 
   // Only touch this date — older Reconciled / Adjusted badges stay intact.
   if (existingVerifiedBalanceOnDate(iso)) {
-    await api(`/api/families/${state.activeFamilyId}/verified-balances/${encodeURIComponent(iso)}`, "DELETE");
+    await api(
+      `/api/families/${state.activeFamilyId}/verified-balances/${encodeURIComponent(iso)}?mark_reconciled=true`,
+      "DELETE"
+    );
     verifiedBalancesLoadGen += 1;
     state.verifiedBalances?.delete(iso);
+    restoreReconciledDateLocally(iso);
     await loadVerifiedBalances(month);
     invalidateLowBalanceAlertCache();
     await loadCalendarMonthDaily();
+  } else {
+    await api(`/api/families/${state.activeFamilyId}/reconciled-days`, "POST", {
+      date: iso,
+      reconciled: true,
+    });
+    restoreReconciledDateLocally(iso);
   }
-  await api(`/api/families/${state.activeFamilyId}/reconciled-days`, "POST", {
-    date: iso,
-    reconciled: true,
-  });
-  restoreReconciledDateLocally(iso);
   await loadReconciledDays(month, iso);
   if (typeof showBwToast === "function") showBwToast("✓ Reconciled");
   bwDispatchMilestone("first-reconcile");
@@ -8334,9 +8339,6 @@ async function saveBalanceCheckIn() {
   await api(`/api/families/${state.activeFamilyId}/verified-balances`, "POST", {
     date: iso,
     amount: amt,
-  });
-  await api(`/api/families/${state.activeFamilyId}/reconciled-days`, "POST", {
-    date: iso,
     reconciled: false,
   });
   verifiedBalancesLoadGen += 1;
@@ -8743,14 +8745,18 @@ async function saveEditAdjustment() {
   if (matchesOriginal) {
     // $0 difference: keep a Reconciled check, not an Adjusted record.
     if (existingVerifiedBalanceOnDate(iso)) {
-      await api(`/api/families/${state.activeFamilyId}/verified-balances/${encodeURIComponent(iso)}`, "DELETE");
+      await api(
+        `/api/families/${state.activeFamilyId}/verified-balances/${encodeURIComponent(iso)}?mark_reconciled=true`,
+        "DELETE"
+      );
       verifiedBalancesLoadGen += 1;
       state.verifiedBalances?.delete(iso);
+    } else {
+      await api(`/api/families/${state.activeFamilyId}/reconciled-days`, "POST", {
+        date: iso,
+        reconciled: true,
+      });
     }
-    await api(`/api/families/${state.activeFamilyId}/reconciled-days`, "POST", {
-      date: iso,
-      reconciled: true,
-    });
     restoreReconciledDateLocally(iso);
     closeEditAdjustmentModal();
     await refreshAfterBalanceRecordChange(iso);
@@ -8761,9 +8767,6 @@ async function saveEditAdjustment() {
   await api(`/api/families/${state.activeFamilyId}/verified-balances`, "POST", {
     date: iso,
     amount: amt,
-  });
-  await api(`/api/families/${state.activeFamilyId}/reconciled-days`, "POST", {
-    date: iso,
     reconciled: false,
   });
   verifiedBalancesLoadGen += 1;
