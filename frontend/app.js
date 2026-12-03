@@ -1036,6 +1036,7 @@ if (catEditSave) {
         await api(`/api/families/${state.activeFamilyId}/categories/${id}`, "PUT", { name, group_id: groupId });
         // Refresh categories + dependent UI.
         await loadCategories();
+        invalidateLowBalanceAlertCache();
         await loadMonthAndCalendar();
         closeCatEditModal();
         return;
@@ -5988,7 +5989,25 @@ if (txAddSave) {
   });
 }
 
+let addAccountInFlight = false;
+
+function setAddAccountBusy(busy) {
+  addAccountInFlight = !!busy;
+  if (busy) {
+    if (!addAccountBtn.dataset.origLabel) addAccountBtn.dataset.origLabel = addAccountBtn.textContent.trim();
+    addAccountBtn.textContent = "Adding…";
+    addAccountBtn.disabled = true;
+    addAccountBtn.setAttribute("aria-busy", "true");
+  } else {
+    if (addAccountBtn.dataset.origLabel) addAccountBtn.textContent = addAccountBtn.dataset.origLabel;
+    delete addAccountBtn.dataset.origLabel;
+    addAccountBtn.disabled = false;
+    addAccountBtn.removeAttribute("aria-busy");
+  }
+}
+
 addAccountBtn.addEventListener("click", async () => {
+  if (addAccountInFlight) return;
   try {
     show(accErr, "");
     if (!state.activeFamilyId) throw new Error("Your account isn't ready yet");
@@ -6002,6 +6021,7 @@ addAccountBtn.addEventListener("click", async () => {
     if (startingBalanceVal === "" || Number.isNaN(Number(startingBalanceVal))) throw new Error("Starting balance is required");
     if (!startingBalanceDateVal) throw new Error("Starting balance date is required");
 
+    setAddAccountBusy(true);
     await api(`/api/families/${state.activeFamilyId}/accounts`, "POST", {
       name,
       type,
@@ -6012,10 +6032,14 @@ addAccountBtn.addEventListener("click", async () => {
     clearAccountEdit();
     closeAccountModal();
     await loadAccounts();
+    invalidateLowBalanceAlertCache();
+    void refreshProjectionChart().catch(() => {});
     await loadMonthAndCalendar();
     showBwToast("Account added.");
   } catch (e) {
     show(accErr, e.message || "Failed to add account");
+  } finally {
+    setAddAccountBusy(false);
   }
 });
 
@@ -6035,6 +6059,8 @@ saveAccountEditBtn.addEventListener("click", async () => {
     clearAccountEdit();
     closeAccountModal();
     await loadAccounts();
+    invalidateLowBalanceAlertCache();
+    void refreshProjectionChart().catch(() => {});
     await loadMonthAndCalendar();
     showBwToast("Account updated.");
   } catch (e) {
@@ -16765,6 +16791,7 @@ function ensureCategorySimpleDeleteModal() {
       wrap.setAttribute("aria-hidden", "true");
       categorySimpleDeletePending = null;
       await loadCategories();
+      invalidateLowBalanceAlertCache();
       await loadMonthAndCalendar();
       if (typeof closeCatEditModal === "function") {
         try {
@@ -16932,6 +16959,7 @@ function ensureCategoryMoveModal() {
       wrap.setAttribute("aria-hidden", "true");
       categoryMovePending = null;
       await loadCategories();
+      invalidateLowBalanceAlertCache();
       await loadMonthAndCalendar();
     } catch (e) {
       show(catErr, e.message || "Failed to move category");
@@ -17052,6 +17080,7 @@ function ensureCategoryDeleteReassignModal() {
         wrap.setAttribute("aria-hidden", "true");
         categoryDeleteReassignPending = null;
         await loadCategories();
+        invalidateLowBalanceAlertCache();
         await loadMonthAndCalendar();
         if (typeof closeCatEditModal === "function") {
           try {
@@ -17347,6 +17376,7 @@ function renderCategoriesGrid(tree) {
           name: newName,
         });
         await loadCategories();
+        invalidateLowBalanceAlertCache();
         await loadMonthAndCalendar();
       },
     });
