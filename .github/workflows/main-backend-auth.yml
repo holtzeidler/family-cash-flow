@@ -60,6 +60,11 @@ jobs:
           TEST_POSTGRES_URL: postgresql://ci:ci@localhost:5432/balancewhiz_history
         run: python -m pytest backend/tests/test_transaction_history_postgres.py -q
 
+      - name: Postgres stale-connection recovery
+        env:
+          TEST_POSTGRES_URL: postgresql://ci:ci@localhost:5432/balancewhiz_ci
+        run: python -m pytest backend/tests/test_db_connection_health_postgres.py -q
+
       - name: Starter categories
         run: python -m pytest backend/tests/test_default_categories.py -q
 

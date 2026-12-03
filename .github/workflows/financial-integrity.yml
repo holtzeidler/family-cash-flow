@@ -45,3 +45,8 @@ jobs:
         env:
           TEST_POSTGRES_URL: postgresql://ci:ci@localhost:5432/balancewhiz_ci
         run: python -m pytest backend/tests/test_create_idempotency_postgres.py -q
+
+      - name: Postgres stale-connection recovery
+        env:
+          TEST_POSTGRES_URL: postgresql://ci:ci@localhost:5432/balancewhiz_ci
+        run: python -m pytest backend/tests/test_db_connection_health_postgres.py -q
