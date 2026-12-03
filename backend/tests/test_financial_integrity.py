@@ -38,6 +38,7 @@ apply_safe_environment(_DB)
 assert_process_is_safe(_DB)
 
 sys.path.insert(0, str(ROOT / "backend"))
+from app import main as app_main  # noqa: E402
 from app.main import (  # noqa: E402
     ExpectedTransactionOverride,
     SessionLocal,
@@ -635,3 +636,135 @@ def test_balance_adjustment_does_not_add_the_paycheck_again():
         assert _money(days["2026-11-15"]["end"]) == Decimal("9100.00")
         assert _money(days["2026-11-16"]["end"]) == Decimal("9100.00")
         assert _money(days["2026-11-16"]["tx_net"]) == Decimal("0.00")
+
+
+def _anchor_scenario(client, email):
+    """Nov 15 forecast is $10,000 and Nov 16 carries a $100 bill ($9,900)."""
+    family_id, _account_id = _family(client, email)
+    bill = client.post(
+        f"/api/families/{family_id}/transactions",
+        json={"date": "2026-11-16", "kind": "expense", "amount": "100.00", "description": "Bill"},
+    )
+    assert bill.status_code == 200, bill.text
+    return family_id
+
+
+def _balance_state(client, family_id):
+    """(anchor amount or None, reconciled?, Nov 15 end, Nov 16 end) as persisted."""
+    anchors = client.get(f"/api/families/{family_id}/verified-balances", params={"month": "2026-11"})
+    assert anchors.status_code == 200, anchors.text
+    anchor = next((i for i in anchors.json()["items"] if i["date"] == "2026-11-15"), None)
+    reconciled = client.get(f"/api/families/{family_id}/reconciled-days", params={"month": "2026-11"})
+    assert reconciled.status_code == 200, reconciled.text
+    _items, days = _refetch_matches(client, family_id, "2026-11")
+    return (
+        _money(anchor["amount"]) if anchor else None,
+        "2026-11-15" in reconciled.json()["dates"],
+        _money(days["2026-11-15"]["end"]),
+        _money(days["2026-11-16"]["end"]),
+    )
+
+
+def _set_reconciled(client, family_id, value):
+    saved = client.post(
+        f"/api/families/{family_id}/reconciled-days", json={"date": "2026-11-15", "reconciled": value}
+    )
+    assert saved.status_code == 200, saved.text
+
+
+def _fail_after_staging_both_writes(monkeypatch):
+    real = app_main._set_reconciled_day
+
+    def stage_then_fail(db, **kwargs):
+        real(db, **kwargs)
+        db.flush()
+        raise RuntimeError("induced failure between the two writes")
+
+    monkeypatch.setattr(app_main, "_set_reconciled_day", stage_then_fail)
+
+
+def test_check_in_saves_anchor_and_clears_reconciled_in_one_call():
+    with TestClient(app) as client:
+        family_id = _anchor_scenario(client, "bw-smoke-c1-checkin@example.com")
+        _set_reconciled(client, family_id, True)
+        saved = client.post(
+            f"/api/families/{family_id}/verified-balances",
+            json={"date": "2026-11-15", "amount": "8000.00", "reconciled": False},
+        )
+        assert saved.status_code == 200, saved.text
+        assert _money(saved.json()["projected_amount"]) == Decimal("10000.00")
+        assert _balance_state(client, family_id) == (
+            Decimal("8000.00"),
+            False,
+            Decimal("8000.00"),
+            Decimal("7900.00"),
+        )
+
+
+def test_edit_back_to_forecast_deletes_anchor_and_marks_reconciled_in_one_call():
+    with TestClient(app) as client:
+        family_id = _anchor_scenario(client, "bw-smoke-c1-editback@example.com")
+        client.post(
+            f"/api/families/{family_id}/verified-balances",
+            json={"date": "2026-11-15", "amount": "8000.00", "reconciled": False},
+        )
+        removed = client.delete(
+            f"/api/families/{family_id}/verified-balances/2026-11-15", params={"mark_reconciled": "true"}
+        )
+        assert removed.status_code == 204, removed.text
+        assert _balance_state(client, family_id) == (None, True, Decimal("10000.00"), Decimal("9900.00"))
+
+
+def test_balance_save_without_the_new_flags_behaves_as_before():
+    with TestClient(app) as client:
+        family_id = _anchor_scenario(client, "bw-smoke-c1-noflag@example.com")
+        _set_reconciled(client, family_id, True)
+        saved = client.post(
+            f"/api/families/{family_id}/verified-balances", json={"date": "2026-11-15", "amount": "8000.00"}
+        )
+        assert saved.status_code == 200, saved.text
+        assert _balance_state(client, family_id) == (
+            Decimal("8000.00"),
+            True,
+            Decimal("8000.00"),
+            Decimal("7900.00"),
+        )
+        removed = client.delete(f"/api/families/{family_id}/verified-balances/2026-11-15")
+        assert removed.status_code == 204, removed.text
+        assert _balance_state(client, family_id) == (None, True, Decimal("10000.00"), Decimal("9900.00"))
+        missing = client.delete(
+            f"/api/families/{family_id}/verified-balances/2026-11-15", params={"mark_reconciled": "true"}
+        )
+        assert missing.status_code == 404, missing.text
+
+
+def test_failed_check_in_leaves_anchor_reconciled_flag_and_forecast_unchanged(monkeypatch):
+    with TestClient(app, raise_server_exceptions=False) as client:
+        family_id = _anchor_scenario(client, "bw-smoke-c1-fail-checkin@example.com")
+        _set_reconciled(client, family_id, True)
+        before = _balance_state(client, family_id)
+        assert before == (None, True, Decimal("10000.00"), Decimal("9900.00"))
+        _fail_after_staging_both_writes(monkeypatch)
+        failed = client.post(
+            f"/api/families/{family_id}/verified-balances",
+            json={"date": "2026-11-15", "amount": "8000.00", "reconciled": False},
+        )
+        assert failed.status_code == 500
+        assert _balance_state(client, family_id) == before
+
+
+def test_failed_edit_back_keeps_the_existing_anchor_and_flag(monkeypatch):
+    with TestClient(app, raise_server_exceptions=False) as client:
+        family_id = _anchor_scenario(client, "bw-smoke-c1-fail-editback@example.com")
+        client.post(
+            f"/api/families/{family_id}/verified-balances",
+            json={"date": "2026-11-15", "amount": "8000.00", "reconciled": False},
+        )
+        before = _balance_state(client, family_id)
+        assert before == (Decimal("8000.00"), False, Decimal("8000.00"), Decimal("7900.00"))
+        _fail_after_staging_both_writes(monkeypatch)
+        failed = client.delete(
+            f"/api/families/{family_id}/verified-balances/2026-11-15", params={"mark_reconciled": "true"}
+        )
+        assert failed.status_code == 500
+        assert _balance_state(client, family_id) == before

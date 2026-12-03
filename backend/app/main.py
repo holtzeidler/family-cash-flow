@@ -2432,6 +2432,8 @@ class VerifiedBalancesOut(BaseModel):
 class VerifiedBalanceUpsertIn(BaseModel):
     date: date
     amount: Decimal = Field(..., ge=Decimal("-999999999"), le=Decimal("999999999"))
+    # Optional: when sent, the reconciled flag for this date is written in the same commit.
+    reconciled: Optional[bool] = None
 
 
 class VerifiedBalancePreviewOut(BaseModel):
@@ -7381,6 +7383,17 @@ def list_reconciled_days(
     return ReconciledDaysOut(month=month, dates=[r.date for r in rows])
 
 
+def _set_reconciled_day(db, *, family_id: int, day: date, reconciled: bool) -> None:
+    """Upsert the reconciled flag for one date without committing; the caller owns the commit."""
+    existing = db.execute(
+        select(ReconciledDay).where(ReconciledDay.family_id == family_id, ReconciledDay.date == day)
+    ).scalar_one_or_none()
+    if existing is None:
+        db.add(ReconciledDay(family_id=family_id, date=day, reconciled=reconciled))
+    else:
+        existing.reconciled = reconciled
+
+
 @app.post("/api/families/{family_id}/reconciled-days", response_model=ReconciledDaysOut)
 def upsert_reconciled_day(
     family_id: int,
@@ -7391,15 +7404,7 @@ def upsert_reconciled_day(
     user_id = get_current_user_id(access_token)
     require_family_write(db=db, family_id=family_id, user_id=user_id)
 
-    existing = db.execute(
-        select(ReconciledDay).where(ReconciledDay.family_id == family_id, ReconciledDay.date == payload.date)
-    ).scalar_one_or_none()
-    if existing is None:
-        existing = ReconciledDay(family_id=family_id, date=payload.date, reconciled=bool(payload.reconciled))
-        db.add(existing)
-    else:
-        existing.reconciled = bool(payload.reconciled)
-
+    _set_reconciled_day(db, family_id=family_id, day=payload.date, reconciled=bool(payload.reconciled))
     db.commit()
 
     month = f"{payload.date.year:04d}-{payload.date.month:02d}"
@@ -7591,6 +7596,9 @@ def upsert_verified_balance(
             existing.projected_amount = projected
         existing.created_by_user_id = user_id
 
+    if payload.reconciled is not None:
+        _set_reconciled_day(db, family_id=family_id, day=payload.date, reconciled=bool(payload.reconciled))
+
     db.commit()
     db.refresh(existing)
     return _verified_balance_item_out(existing)
@@ -7600,6 +7608,7 @@ def upsert_verified_balance(
 def delete_verified_balance(
     family_id: int,
     checkpoint_date: date,
+    mark_reconciled: bool = False,
     access_token: Optional[str] = Depends(_read_access_token_from_cookie_or_authorization),
     db=Depends(get_db),
 ):
@@ -7615,6 +7624,8 @@ def delete_verified_balance(
     if row is None:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Confirmed balance not found")
     db.delete(row)
+    if mark_reconciled:
+        _set_reconciled_day(db, family_id=family_id, day=checkpoint_date, reconciled=True)
     db.commit()
     return Response(status_code=status.HTTP_204_NO_CONTENT)
 
