@@ -363,6 +363,7 @@ async function apiRequest(path, method = "GET", body) {
     try {
       clearStoredApiAccessToken();
     } catch (_) {}
+    setAuthBootstrapStatus("signed_out");
     window.location.href = "/login.html";
     return null;
   }
@@ -728,6 +729,9 @@ function toNum(v) {
   const n = typeof v === "string" ? Number(v) : Number(v);
   return Number.isFinite(n) ? n : NaN;
 }
+
+/** Forecast chart auth gate: "pending" until bootstrap settles, then "authenticated", "signed_out" or "error". */
+let authBootstrapStatus = "pending";
 
 let state = {
   user: null,
@@ -1956,6 +1960,34 @@ function setCffLoading(isLoading, rangeKey) {
     if (empty && cffHasPainted) {
       empty.hidden = true;
     }
+    clearCffAuthMessage();
+  }
+}
+
+/** Auth-state text ("Loading forecast…" / "Sign in…") shown in #cffChartEmpty; tagged so loading and status changes can clear it. */
+function setCffAuthMessage(msg) {
+  const empty = document.getElementById("cffChartEmpty");
+  if (!empty) return;
+  empty.hidden = false;
+  empty.textContent = msg;
+  empty.dataset.cffAuth = "1";
+}
+
+function clearCffAuthMessage() {
+  const empty = document.getElementById("cffChartEmpty");
+  if (!empty || empty.dataset.cffAuth !== "1") return;
+  delete empty.dataset.cffAuth;
+  empty.hidden = true;
+  empty.textContent = "";
+}
+
+function setAuthBootstrapStatus(status) {
+  if (authBootstrapStatus === status) return;
+  authBootstrapStatus = status;
+  if (status !== "pending" && !state.activeFamilyId) {
+    try {
+      void refreshCashFlowForecastChart();
+    } catch (_) {}
   }
 }
 
@@ -2033,6 +2065,8 @@ function setCffChartStatus(msg, isError) {
   if (empty && !isError && msg) {
     empty.hidden = false;
     empty.textContent = msg;
+  } else if (!msg) {
+    clearCffAuthMessage();
   }
 }
 
@@ -2049,6 +2083,7 @@ function showCffChartUnavailable() {
   paintCffMetrics(null);
   const empty = document.getElementById("cffChartEmpty");
   if (empty) {
+    delete empty.dataset.cffAuth;
     empty.hidden = false;
     empty.textContent = "Forecast unavailable";
   }
@@ -2062,7 +2097,10 @@ function showCffChartUnavailable() {
   retry.id = "cffChartRetry";
   retry.className = "secondary bw-inline-retry";
   retry.textContent = "Try again";
-  retry.addEventListener("click", () => void refreshCashFlowForecastChart());
+  retry.addEventListener("click", () => {
+    if (state.activeFamilyId) void refreshCashFlowForecastChart();
+    else window.location.reload();
+  });
   err.appendChild(text);
   err.appendChild(retry);
   err.hidden = false;
@@ -2084,8 +2122,15 @@ async function refreshCashFlowForecastChart() {
   }
   if (!state.activeFamilyId) {
     setCffLoading(false);
-    paintCffMetrics(null);
-    setCffChartStatus("Sign in to see your forecast.", false);
+    if (authBootstrapStatus === "pending") {
+      paintCffMetrics(null);
+      setCffAuthMessage("Loading forecast…");
+    } else if (authBootstrapStatus === "signed_out") {
+      paintCffMetrics(null);
+      setCffAuthMessage("Sign in to see your forecast.");
+    } else {
+      showCffChartUnavailable();
+    }
     return;
   }
   const mode = calendarMode?.value || "both";
@@ -15546,7 +15591,10 @@ if (txEditDeleteScopeCancelBtn) {
 
 async function loadMe() {
   const data = await api("/api/auth/me", "GET");
-  if (!data?.user) throw new Error("Not logged in");
+  if (!data?.user) {
+    setAuthBootstrapStatus("signed_out");
+    throw new Error("Not logged in");
+  }
   state.user = data.user;
   state.isPlatformAdmin = !!data.is_platform_admin;
   state.needsOnboarding = !!data.needs_onboarding;
@@ -28459,6 +28507,7 @@ async function main() {
     console.error("[BalanceWhiz] Site build is missing API_BASE; the deploy secret must be set and the site rebuilt.");
     show(familiesErr, "BalanceWhiz is temporarily unavailable. Please try again in a few minutes.");
     if (userPill) userPill.textContent = "Unavailable";
+    setAuthBootstrapStatus("error");
     return;
   }
   // HTML boots with calendar-panel--loading. Arm the 60s watchdog here so a hang
@@ -28497,6 +28546,7 @@ async function main() {
       } catch (_) {}
     }
   }
+  setAuthBootstrapStatus("authenticated");
   let categoriesBootstrap = null;
   if (state.activeFamilyId && !isMobileCalendarViewport()) categoriesBootstrap = loadCategories();
   syncHouseholdSettingsUi();
@@ -28757,6 +28807,7 @@ function scrollActiveNavTabIntoView() {
 scrollActiveNavTabIntoView();
 
 main().catch((e) => {
+  if (authBootstrapStatus === "pending") setAuthBootstrapStatus("error");
   if (userPill) userPill.textContent = "Not connected";
   const m = e.message || "Failed to load app";
   show(familiesErr, m);
