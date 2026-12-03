@@ -6306,8 +6306,8 @@ async function convertActualTransactionToRecurring(actualId) {
     variable: !!(seriesVariable && seriesVariable.checked),
     category_id: categoryId,
     ...txColorFieldsForSave(txEditSelectedBgColor),
+    replace_transaction_id: Number(actualId),
   });
-  await api(`/api/families/${state.activeFamilyId}/transactions/${actualId}`, "DELETE");
 }
 
 function openTxEditModal(tx) {
