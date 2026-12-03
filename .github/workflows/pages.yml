@@ -41,6 +41,7 @@ jobs:
           node --check frontend/cash-flow-forecast-chart.js
           node frontend/cash-flow-forecast-chart.test.js
           node frontend/cash-flow-forecast-chart-wiring.test.js
+          node frontend/cash-flow-forecast-chart-auth-state.test.js
 
       - name: Needs Review
         run: |
