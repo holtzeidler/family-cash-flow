@@ -1038,6 +1038,7 @@ if (catEditSave) {
         await loadCategories();
         invalidateLowBalanceAlertCache();
         await loadMonthAndCalendar();
+        scheduleLedgerRefetch();
         closeCatEditModal();
         return;
       }
@@ -16793,6 +16794,7 @@ function ensureCategorySimpleDeleteModal() {
       await loadCategories();
       invalidateLowBalanceAlertCache();
       await loadMonthAndCalendar();
+      scheduleLedgerRefetch();
       if (typeof closeCatEditModal === "function") {
         try {
           closeCatEditModal();
@@ -16961,6 +16963,7 @@ function ensureCategoryMoveModal() {
       await loadCategories();
       invalidateLowBalanceAlertCache();
       await loadMonthAndCalendar();
+      scheduleLedgerRefetch();
     } catch (e) {
       show(catErr, e.message || "Failed to move category");
     }
@@ -17082,6 +17085,7 @@ function ensureCategoryDeleteReassignModal() {
         await loadCategories();
         invalidateLowBalanceAlertCache();
         await loadMonthAndCalendar();
+        scheduleLedgerRefetch();
         if (typeof closeCatEditModal === "function") {
           try {
             closeCatEditModal();
@@ -17378,6 +17382,7 @@ function renderCategoriesGrid(tree) {
         await loadCategories();
         invalidateLowBalanceAlertCache();
         await loadMonthAndCalendar();
+        scheduleLedgerRefetch();
       },
     });
 
