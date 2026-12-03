@@ -14,6 +14,9 @@ function initPasswordVisibilityToggles() {
     btn.tabIndex = -1;
     const showLabel = "Show password";
     const hideLabel = "Hide password";
+    btn.addEventListener("mousedown", (event) => {
+      event.preventDefault();
+    });
     btn.addEventListener("click", () => {
       const visible = input.type === "text";
       input.type = visible ? "password" : "text";
