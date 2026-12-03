@@ -5,6 +5,7 @@ const {
   cffAddDays,
   cffAddMonths,
   cffNormalizeRangeKey,
+  cffLoadingMessage,
   cffRangeForPreset,
   cffPointsFromRows,
   cffSummarizePoints,
@@ -22,6 +23,11 @@ assert.strictEqual(cffAddMonths("2026-01-31", 1), "2026-02-28");
 assert.strictEqual(cffAddMonths("2024-01-31", 1), "2024-02-29");
 assert.strictEqual(cffNormalizeRangeKey("nope"), CFF_DEFAULT_RANGE);
 assert.strictEqual(cffNormalizeRangeKey("1y"), "1y");
+assert.strictEqual(cffLoadingMessage("6m"), "Loading 6-month forecast…");
+assert.strictEqual(cffLoadingMessage("1y"), "Loading 1-year forecast…");
+assert.strictEqual(cffLoadingMessage("30d"), "Loading 30-day forecast…");
+assert.strictEqual(cffLoadingMessage("90d"), "Loading 90-day forecast…");
+assert.strictEqual(cffLoadingMessage("nope"), "Loading 30-day forecast…");
 
 const today = "2026-12-01";
 const r30 = cffRangeForPreset(today, "30d");

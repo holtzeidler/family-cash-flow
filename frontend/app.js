@@ -1860,6 +1860,10 @@ let cffRangeKey = cffApi && cffApi.CFF_DEFAULT_RANGE ? cffApi.CFF_DEFAULT_RANGE 
 let cffNeedsRefresh = true;
 let cffRefreshGen = 0;
 let cffRefreshInflight = null;
+let cffInflightRangeKey = null;
+let cffHasPainted = false;
+/** Period results keyed by family|mode|range|today — cleared on financial data change. */
+const cffPeriodResultCache = new Map();
 
 function cffPanelEl() {
   return document.getElementById("cffChartPanel");
@@ -1868,6 +1872,58 @@ function cffPanelEl() {
 function cffIsCollapsed() {
   const panel = cffPanelEl();
   return !!(panel && panel.classList.contains("cff-chart--collapsed"));
+}
+
+function cffPeriodCacheKey(fid, mode, rangeKey, todayIso) {
+  return `${Number(fid)}|${mode}|${rangeKey}|${todayIso}`;
+}
+
+function clearCffPeriodResultCache() {
+  cffPeriodResultCache.clear();
+}
+
+function cffLoadingLabel(rangeKey) {
+  if (cffApi && typeof cffApi.cffLoadingMessage === "function") {
+    return cffApi.cffLoadingMessage(rangeKey);
+  }
+  return "Loading forecast…";
+}
+
+function setCffLoading(isLoading, rangeKey) {
+  const panel = cffPanelEl();
+  const loading = document.getElementById("cffChartLoading");
+  const text = document.getElementById("cffChartLoadingText");
+  if (panel) {
+    panel.classList.toggle("cff-chart--loading", !!isLoading);
+    if (isLoading) panel.setAttribute("aria-busy", "true");
+    else panel.removeAttribute("aria-busy");
+  }
+  if (loading) loading.hidden = !isLoading;
+  if (text && isLoading) text.textContent = cffLoadingLabel(rangeKey || cffRangeKey);
+  if (isLoading) {
+    const err = document.getElementById("cffChartErr");
+    if (err) {
+      err.hidden = true;
+      err.textContent = "";
+    }
+    const empty = document.getElementById("cffChartEmpty");
+    if (empty && cffHasPainted) {
+      empty.hidden = true;
+    }
+  }
+}
+
+function paintCffChartPayload(points, summary) {
+  paintCffMetrics(summary);
+  const canvas = document.getElementById("cffChartCanvas");
+  const ChartCtor = typeof Chart !== "undefined" ? Chart : null;
+  if (!ChartCtor) {
+    setCffChartStatus("Chart library failed to load. Check your network connection.", true);
+    return false;
+  }
+  cffApi.cffDrawChart(ChartCtor, canvas, points, summary, cffChartInstanceRef);
+  cffHasPainted = !!(points && points.length >= 2);
+  return true;
 }
 
 function applyCffCollapsed(collapsed) {
@@ -1934,8 +1990,41 @@ function setCffChartStatus(msg, isError) {
   }
 }
 
+/** The forecast could not be loaded: show no chart or numbers instead of an older range or empty zeros. */
+function showCffChartUnavailable() {
+  cffNeedsRefresh = true;
+  if (cffChartInstanceRef.current) {
+    try {
+      cffChartInstanceRef.current.destroy();
+    } catch (_) {}
+    cffChartInstanceRef.current = null;
+  }
+  cffHasPainted = false;
+  paintCffMetrics(null);
+  const empty = document.getElementById("cffChartEmpty");
+  if (empty) {
+    empty.hidden = false;
+    empty.textContent = "Forecast unavailable";
+  }
+  const err = document.getElementById("cffChartErr");
+  if (!err) return;
+  err.textContent = "";
+  const text = document.createElement("span");
+  text.textContent = "Your forecast could not be loaded.";
+  const retry = document.createElement("button");
+  retry.type = "button";
+  retry.id = "cffChartRetry";
+  retry.className = "secondary bw-inline-retry";
+  retry.textContent = "Try again";
+  retry.addEventListener("click", () => void refreshCashFlowForecastChart());
+  err.appendChild(text);
+  err.appendChild(retry);
+  err.hidden = false;
+}
+
 function requestCashFlowForecastChartRefresh() {
   cffNeedsRefresh = true;
+  clearCffPeriodResultCache();
   if (cffIsCollapsed()) return;
   void refreshCashFlowForecastChart();
 }
@@ -1948,14 +2037,35 @@ async function refreshCashFlowForecastChart() {
     return;
   }
   if (!state.activeFamilyId) {
+    setCffLoading(false);
     paintCffMetrics(null);
     setCffChartStatus("Sign in to see your forecast.", false);
     return;
   }
-  const gen = ++cffRefreshGen;
   const mode = calendarMode?.value || "both";
   const todayIso = typeof toISODate === "function" ? toISODate(new Date()) : new Date().toISOString().slice(0, 10);
-  const range = cffApi.cffRangeForPreset(todayIso, cffRangeKey);
+  const rangeKeyAtStart = cffRangeKey;
+  const cacheKey = cffPeriodCacheKey(state.activeFamilyId, mode, rangeKeyAtStart, todayIso);
+  const cached = cffPeriodResultCache.get(cacheKey);
+  if (cached && !cffNeedsRefresh) {
+    setCffChartStatus("", false);
+    paintCffChartPayload(cached.points, cached.summary);
+    setCffLoading(false);
+    return;
+  }
+  // Deduplicate identical in-flight period requests (rapid re-clicks / expand).
+  if (
+    cffRefreshInflight &&
+    cffInflightRangeKey === rangeKeyAtStart &&
+    cffNeedsRefresh === false
+  ) {
+    await cffRefreshInflight;
+    return;
+  }
+  const gen = ++cffRefreshGen;
+  cffInflightRangeKey = rangeKeyAtStart;
+  const range = cffApi.cffRangeForPreset(todayIso, rangeKeyAtStart);
+  setCffLoading(true, rangeKeyAtStart);
   const run = (async () => {
     try {
       setCffChartStatus("", false);
@@ -1963,30 +2073,23 @@ async function refreshCashFlowForecastChart() {
       if (gen !== cffRefreshGen) return;
       const points = cffApi.cffPointsFromRows(rows, range.startIso, range.endIso);
       const summary = cffApi.cffSummarizePoints(points);
-      paintCffMetrics(summary);
-      const canvas = document.getElementById("cffChartCanvas");
-      const ChartCtor = typeof Chart !== "undefined" ? Chart : null;
-      if (!ChartCtor) {
-        setCffChartStatus("Chart library failed to load. Check your network connection.", true);
-        return;
-      }
-      cffApi.cffDrawChart(ChartCtor, canvas, points, summary, cffChartInstanceRef);
+      // Paint metrics + chart together once data is ready.
+      paintCffChartPayload(points, summary);
+      cffPeriodResultCache.set(cacheKey, { points, summary });
       cffNeedsRefresh = false;
+      setCffLoading(false);
     } catch (e) {
       if (gen !== cffRefreshGen) return;
-      paintCffMetrics(null);
-      setCffChartStatus((e && e.message) || "Failed to load forecast chart.", true);
-      if (cffChartInstanceRef.current) {
-        try {
-          cffChartInstanceRef.current.destroy();
-        } catch (_) {}
-        cffChartInstanceRef.current = null;
-      }
+      setCffLoading(false);
+      showCffChartUnavailable();
     }
   })();
   cffRefreshInflight = run;
   await run;
-  if (cffRefreshInflight === run) cffRefreshInflight = null;
+  if (cffRefreshInflight === run) {
+    cffRefreshInflight = null;
+    cffInflightRangeKey = null;
+  }
 }
 
 (function bindCashFlowForecastChart() {
@@ -2022,6 +2125,26 @@ async function refreshCashFlowForecastChart() {
       if (next === cffRangeKey) return;
       cffRangeKey = next;
       syncCffRangeButtons();
+      // Immediate feedback; keep prior chart/metrics until the new payload paints.
+      const mode = calendarMode?.value || "both";
+      const todayIso = typeof toISODate === "function" ? toISODate(new Date()) : new Date().toISOString().slice(0, 10);
+      const cacheKey =
+        state.activeFamilyId != null
+          ? cffPeriodCacheKey(state.activeFamilyId, mode, next, todayIso)
+          : null;
+      const cached = cacheKey ? cffPeriodResultCache.get(cacheKey) : null;
+      if (cached) {
+        // Invalidate any in-flight fetch for another period so it cannot overwrite this paint.
+        cffRefreshGen += 1;
+        cffRefreshInflight = null;
+        cffInflightRangeKey = null;
+        setCffChartStatus("", false);
+        paintCffChartPayload(cached.points, cached.summary);
+        setCffLoading(false);
+        cffNeedsRefresh = false;
+        return;
+      }
+      setCffLoading(true, next);
       cffNeedsRefresh = true;
       void refreshCashFlowForecastChart();
     });
@@ -2897,6 +3020,7 @@ function calendarMonthDailyKey(fid, mode, ym) {
 }
 
 function clearCashHealthData() {
+  calendarDataEpoch += 1;
   calendarMonthDailyCache.clear();
   calendarMonthDailyInflight.clear();
   calendarMonthViewCache.clear();
@@ -2905,6 +3029,7 @@ function clearCashHealthData() {
   calendarMonthItemsInflight.clear();
   cashHealthItemsCache = new Map();
   cashHealthGen += 1;
+  clearCffPeriodResultCache();
 }
 
 function rememberCalendarMonthDaily(fid, mode, ym, days) {
@@ -2914,6 +3039,7 @@ function rememberCalendarMonthDaily(fid, mode, ym, days) {
   const prev = calendarMonthDailyCache.get(key);
   if (prev && prev.sig !== sig) {
     // The forecast changed without an explicit invalidation, so every other cached month is suspect too.
+    calendarDataEpoch += 1;
     calendarMonthDailyCache.clear();
     calendarMonthViewCache.clear();
     calendarMonthWarmInflight.clear();
@@ -3237,8 +3363,30 @@ function renderCashHealth() {
   });
 }
 
+function paintCashHealthUnavailable() {
+  cashHealthUiPending = false;
+  setCashHealthShellPending(false);
+  state.cashHealth = null;
+  setSidebarHighBalanceBanner("", "off");
+  setLowBalanceResult("", true);
+  if (sidebarLowBalanceBanner) {
+    sidebarLowBalanceBanner.style.display = "flex";
+    sidebarLowBalanceBanner.classList.remove("is-danger", "is-intro", "is-suggestion");
+    sidebarLowBalanceBanner.classList.add("is-muted");
+    sidebarLowBalanceBanner.innerHTML =
+      '<div class="bw-health-unavailable" role="status"><span class="sidebar-summary-error">Cash health could not be updated.</span> <button type="button" class="bw-inline-retry" id="sidebarCashHealthRetry">Try again</button></div>';
+    document.getElementById("sidebarCashHealthRetry")?.addEventListener("click", () => {
+      requestCashHealthRecompute();
+      void refreshLowBalanceAlert();
+    });
+  }
+  syncCashHealthCalendarChip();
+  syncCashHealthStrip(null);
+}
+
 async function refreshLowBalanceAlert() {
   const { err: btErr } = balanceThresholdFieldEls();
+  let attemptGen = null;
   try {
     show(btErr, "");
     const activeFid = activeFamilyIdForBalanceThresholds();
@@ -3269,6 +3417,7 @@ async function refreshLowBalanceAlert() {
     }
     lowBalanceLastQuery = { familyId: activeFid, min: minVal, max: null, mode: queryMode };
     const gen = ++cashHealthGen;
+    attemptGen = gen;
     try {
       bwCalendarTrace("cash-health-gen-bump", { gen });
     } catch (_) {}
@@ -3306,20 +3455,11 @@ async function refreshLowBalanceAlert() {
         bwCalendarTrace("cash-health-run-up");
       } catch (_) {}
     })();
-  } catch (e) {
-    show(btErr, e.message || "Failed to compute balance threshold alerts");
-    cashHealthUiPending = false;
-    setCashHealthShellPending(false);
-    if (!state.cashHealth?.copy) {
-      if (sidebarLowBalanceBanner) {
-        sidebarLowBalanceBanner.style.display = "flex";
-        sidebarLowBalanceBanner.classList.remove("is-danger", "is-intro", "is-suggestion");
-        sidebarLowBalanceBanner.classList.add("is-muted");
-        sidebarLowBalanceBanner.innerHTML = '<span class="sidebar-summary-error">Unavailable</span>';
-      }
-      setSidebarHighBalanceBanner("", "off");
-      syncCashHealthStrip(null);
-    }
+  } catch (_) {
+    if (attemptGen != null && attemptGen !== cashHealthGen) return;
+    show(btErr, "");
+    // The inputs changed since the last good result, so keeping it would show an outdated outlook.
+    paintCashHealthUnavailable();
     lowBalanceLastQuery = { familyId: null, min: null, max: null, mode: null };
   }
 }
@@ -8147,6 +8287,7 @@ async function saveBalanceCheckIn() {
 
 function invalidateCalendarMonthDaily() {
   forecastDataGeneration += 1;
+  calendarDataEpoch += 1;
   calendarMonthDailyCache.clear();
   calendarMonthDailyInflight.clear();
   calendarMonthViewCache.clear();
@@ -8211,6 +8352,7 @@ function calendarMonthViewKey(ym) {
 function rememberCalendarMonthView(ym) {
   const key = calendarMonthViewKey(ym);
   if (!String(ym || "").trim() || !state.activeFamilyId) return;
+  if (calendarDataIssueActive()) return;
   calendarMonthViewCache.set(key, calendarMonthViewSnapshot());
 }
 
@@ -8295,6 +8437,7 @@ async function warmCalendarMonthView(ym) {
 }
 
 function applyClientDailyBalancesNow() {
+  if (calendarDataHealth.balances === "unavailable") return;
   if (!state.monthDailyBalances) state.monthDailyBalances = new Map();
   try {
     const client = computeCalendarVisibleDailyBalancesClient();
@@ -19456,6 +19599,116 @@ async function loadExpectedTransactionsUncached() {
 let calendarLoadGen = 0;
 let calendarInitialMonthReady = false;
 
+const BW_MSG_CASH_FLOW_UNAVAILABLE = "Unable to load your cash flow. Please try again.";
+const BW_MSG_BALANCES_UNAVAILABLE = "Your projected balances could not be updated.";
+const BW_MSG_DATA_STALE = "Showing previously loaded information. Balances may be out of date.";
+
+/**
+ * Health of the visible calendar month: "ok", "stale" (last good data kept while a refresh failed),
+ * or "unavailable" (nothing trustworthy to show). Zero or estimated values must never stand in for
+ * data that did not load.
+ */
+const calendarDataHealth = { items: "ok", balances: "ok" };
+/** Bumped whenever cached financial data is dropped, so older data is known to be out of date. */
+let calendarDataEpoch = 0;
+const calendarGoodLoad = { items: null, balances: null };
+
+function noteCalendarGoodLoad(kind, ym, epoch) {
+  calendarGoodLoad[kind] = {
+    fid: Number(state.activeFamilyId || 0),
+    ym: String(ym || ""),
+    epoch: epoch == null ? calendarDataEpoch : epoch,
+  };
+}
+
+/** True when what is on screen for this month came from a successful load and nothing has changed since. */
+function calendarGoodLoadStillCurrent(kind, ym) {
+  const mark = calendarGoodLoad[kind];
+  return !!(
+    mark &&
+    mark.fid === Number(state.activeFamilyId || 0) &&
+    mark.ym === String(ym || "") &&
+    mark.epoch === calendarDataEpoch
+  );
+}
+
+function calendarDataIssueActive() {
+  return calendarDataHealth.items !== "ok" || calendarDataHealth.balances !== "ok";
+}
+
+function setCalendarDataRetryBusy(on) {
+  const btn = document.getElementById("bwCalendarDataRetry");
+  if (!btn) return;
+  btn.disabled = !!on;
+  if (on) btn.setAttribute("aria-busy", "true");
+  else btn.removeAttribute("aria-busy");
+}
+
+async function retryCalendarData() {
+  setCalendarDataRetryBusy(true);
+  try {
+    await loadMonthAndCalendar();
+    if (document.getElementById("cffChartRetry")) void refreshCashFlowForecastChart();
+  } catch (_) {
+  } finally {
+    setCalendarDataRetryBusy(false);
+  }
+}
+
+function paintCalendarDataBanner() {
+  let el = document.getElementById("bwCalendarDataBanner");
+  const messages = [];
+  if (calendarDataHealth.items === "unavailable") messages.push(BW_MSG_CASH_FLOW_UNAVAILABLE);
+  if (calendarDataHealth.balances === "unavailable") messages.push(BW_MSG_BALANCES_UNAVAILABLE);
+  const stale = calendarDataHealth.items === "stale" || calendarDataHealth.balances === "stale";
+  if (stale) messages.push(BW_MSG_DATA_STALE);
+  if (!messages.length) {
+    if (el) {
+      el.hidden = true;
+      el.textContent = "";
+    }
+    return;
+  }
+  if (!el) {
+    el = document.createElement("div");
+    el.id = "bwCalendarDataBanner";
+    el.className = "bw-data-banner";
+    el.setAttribute("role", "alert");
+    const sticky = document.getElementById("calendarStickyHeader");
+    const panel = document.getElementById("calendarPanel");
+    if (sticky && sticky.parentElement) sticky.parentElement.insertBefore(el, sticky);
+    else if (panel) panel.insertBefore(el, panel.firstChild);
+    else return;
+  }
+  const unavailable = messages.length > (stale ? 1 : 0);
+  el.classList.toggle("bw-data-banner--stale", !unavailable);
+  el.textContent = "";
+  const text = document.createElement("div");
+  text.className = "bw-data-banner__text";
+  for (const message of messages) {
+    const line = document.createElement("p");
+    line.textContent = message;
+    text.appendChild(line);
+  }
+  const retry = document.createElement("button");
+  retry.type = "button";
+  retry.id = "bwCalendarDataRetry";
+  retry.className = "secondary bw-data-banner__retry";
+  retry.textContent = "Try again";
+  retry.addEventListener("click", () => void retryCalendarData());
+  el.appendChild(text);
+  el.appendChild(retry);
+  el.hidden = false;
+}
+
+function renderCalendarDataUnavailable() {
+  const box = document.createElement("div");
+  box.className = "cal-data-unavailable";
+  box.setAttribute("role", "status");
+  box.textContent = "Calendar unavailable";
+  calendarGrid.appendChild(box);
+}
+
 function showForecastStatus(msg, isError) {
   // One status line only. #calendarErr used to repeat the same text under the month controls.
   show(calendarErr, "");
@@ -19464,6 +19717,11 @@ function showForecastStatus(msg, isError) {
 
 function updateCalendarEmptyStateBanner() {
   if (!calendarErr) return;
+  if (calendarDataIssueActive()) {
+    ensureForecastStatusRibbon("");
+    if (String(calendarErr.textContent || "").includes("Balances did not load")) show(calendarErr, "");
+    return;
+  }
   const hasAccounts = Array.isArray(state.accounts) && state.accounts.length > 0;
   const hasBalances = !!(state.monthDailyBalances && state.monthDailyBalances.size > 0);
   const earliest = getFamilyEarliestStartingBalanceIso();
@@ -19711,8 +19969,8 @@ function noteMonthSummaryReady(ym) {
   monthSummaryYm = ym || "";
 }
 
-function noteMonthSummaryError() {
-  if (monthSummaryStatus !== "ready") monthSummaryStatus = "error";
+function noteMonthSummaryError(force = false) {
+  if (force || monthSummaryStatus !== "ready") monthSummaryStatus = "error";
 }
 
 function renderMonthSummaryTotalsFromState() {
@@ -19814,35 +20072,32 @@ function escapeHtml(s) {
 }
 
 async function loadTransactions(gen) {
-  try {
-    show(txErr, "");
-    if (!state.activeFamilyId) return;
-    // Keep the month query aligned with what the calendar is displaying, but also guard
-    // against the calendar month picker and sidebar month input drifting out of sync.
-    const calMonth = (calendarMonth?.value || "").trim();
-    const sideMonth = (monthInput?.value || "").trim();
-    const months = [calMonth || sideMonth].filter(Boolean);
-    if (calMonth && sideMonth && calMonth !== sideMonth) months.push(sideMonth);
-    const uniqueMonths = [...new Set(months)];
+  show(txErr, "");
+  if (!state.activeFamilyId) return;
+  // Keep the month query aligned with what the calendar is displaying, but also guard
+  // against the calendar month picker and sidebar month input drifting out of sync.
+  const calMonth = (calendarMonth?.value || "").trim();
+  const sideMonth = (monthInput?.value || "").trim();
+  const months = [calMonth || sideMonth].filter(Boolean);
+  if (calMonth && sideMonth && calMonth !== sideMonth) months.push(sideMonth);
+  const uniqueMonths = [...new Set(months)];
 
-    const results = await Promise.all(
-      uniqueMonths.map((m) => requestMonthTransactions(state.activeFamilyId, m))
-    );
-    if (gen != null && gen !== calendarLoadGen) return;
-    const byId = new Map();
-    for (const r of results) {
-      for (const it of r?.items || []) {
-        const id = Number(it && it.id);
-        if (!Number.isFinite(id)) continue;
-        byId.set(id, it);
-      }
+  // A failed request throws so the caller can show the month as unavailable instead of empty.
+  const results = await Promise.all(
+    uniqueMonths.map((m) => requestMonthTransactions(state.activeFamilyId, m))
+  );
+  if (gen != null && gen !== calendarLoadGen) return;
+  const byId = new Map();
+  for (const r of results) {
+    for (const it of r?.items || []) {
+      const id = Number(it && it.id);
+      if (!Number.isFinite(id)) continue;
+      byId.set(id, it);
     }
-    const items = [...byId.values()];
-    state.monthActualItems = items;
-    renderTransactions(items);
-  } catch (e) {
-    show(txErr, e.message || "Failed to load transactions");
   }
+  const items = [...byId.values()];
+  state.monthActualItems = items;
+  renderTransactions(items);
 }
 
 function tmSyncLoadMoreChrome() {
@@ -20028,11 +20283,12 @@ async function loadUpcomingTransactionsPanelUncached() {
     if (gen !== upcomingLoadGen) return;
     tmActualListSettled = true;
     renderUpcomingTransactionsFiltered();
-    show(txErr, e.message || "Failed to load upcoming transactions");
+    show(txErr, calendarDataIssueActive() ? "" : BW_MSG_CASH_FLOW_UNAVAILABLE);
   }
 }
 
 async function loadExpectedCalendar(gen) {
+  let failure = null;
   try {
     // Keep bootstrap banners visible; only clear a blank slot.
     const cur = String(calendarErr?.textContent || "").trim();
@@ -20047,10 +20303,11 @@ async function loadExpectedCalendar(gen) {
     if (gen != null && gen !== calendarLoadGen) return;
     state.monthExpectedItems = data?.items || [];
   } catch (e) {
-    show(calendarErr, e.message || "Failed to load expected calendar");
+    failure = e;
   }
   if (gen != null && gen !== calendarLoadGen) return;
   renderVariableTodosForMonth();
+  if (failure) throw failure;
 }
 
 function shiftMonthStr(ym, deltaMonths) {
@@ -20486,8 +20743,8 @@ function finishNeedsReviewMonthLoad(ym) {
   } catch (_) {}
 }
 
-function failNeedsReviewMonthLoad() {
-  if (needsReviewLoadStatus === "ready") return;
+function failNeedsReviewMonthLoad(force = false) {
+  if (!force && needsReviewLoadStatus === "ready") return;
   needsReviewLoadStatus = "error";
   try {
     renderSidebarPendingTransactionsForMonth();
@@ -20855,15 +21112,53 @@ function renderSidebarPendingTransactionsForMonth() {
   }
 }
 
+/**
+ * The month's projected balances could not be loaded. Keep the last good balances only when nothing
+ * has changed since they loaded; otherwise show none rather than old or estimated numbers.
+ */
+function noteCalendarBalancesFailed(month) {
+  if (state.monthDailyBalances && state.monthDailyBalances.size > 0 && calendarGoodLoadStillCurrent("balances", month)) {
+    calendarDataHealth.balances = "stale";
+  } else {
+    state.monthDailyBalances = new Map();
+    calendarDataHealth.balances = "unavailable";
+  }
+  try {
+    recomputeLastReconciledIso();
+    paintSidebarReconcileRow();
+    paintCalendarDataBanner();
+  } catch (_) {}
+  return false;
+}
+
+/**
+ * A month's transactions or expected items failed to load. Keep the last good items, flagged as possibly
+ * out of date, only when nothing has changed since they loaded; otherwise show the month as unavailable.
+ */
+function applyMonthItemsFailure(ym, failedSteps, priorItems) {
+  if (calendarGoodLoadStillCurrent("items", ym)) {
+    if (failedSteps.has("transactions")) state.monthActualItems = priorItems.actual;
+    if (failedSteps.has("expected")) state.monthExpectedItems = priorItems.expected;
+    calendarDataHealth.items = "stale";
+    return;
+  }
+  if (failedSteps.has("transactions")) state.monthActualItems = [];
+  if (failedSteps.has("expected")) state.monthExpectedItems = [];
+  calendarDataHealth.items = "unavailable";
+}
+
+/** Resolves to false when the visible month's balances failed to load. */
 async function loadCalendarMonthDaily(gen, options) {
   const stillCurrent = () => gen == null || gen === calendarLoadGen;
   if (!state.activeFamilyId) return;
   const month = calendarMonth?.value || monthInput?.value;
   if (!month) return;
+  const epochAtStart = calendarDataEpoch;
   const mode = calendarMode?.value || "both";
   const adjacentOnly = !!(options && options.adjacentOnly);
   const includePrimary = !adjacentOnly;
   const includeAdjacent = adjacentOnly || !(options && options.adjacent === false);
+  if (adjacentOnly && calendarDataHealth.balances === "unavailable") return;
   // Build the next map locally. Clearing state.monthDailyBalances before the
   // response comes back lets a second overlapping load paint "Balances did not
   // load" and shift the grid under an in-progress click.
@@ -20919,6 +21214,9 @@ async function loadCalendarMonthDaily(gen, options) {
     }
     const results = await Promise.allSettled(tasks);
     if (!stillCurrent()) return;
+    if (includePrimary && results[0] && results[0].status === "rejected") {
+      return noteCalendarBalancesFailed(month);
+    }
     let applied = adjacentOnly && nextBalances.size > 0;
     let usedPaddedPrimary = false;
     for (const res of results) {
@@ -20952,15 +21250,24 @@ async function loadCalendarMonthDaily(gen, options) {
       if (includePrimary) fillInMonthGapsFromClient();
       if (!stillCurrent()) return;
       state.monthDailyBalances = nextBalances;
+      if (includePrimary) {
+        calendarDataHealth.balances = "ok";
+        noteCalendarGoodLoad("balances", month, epochAtStart);
+        paintCalendarDataBanner();
+      }
       recomputeLastReconciledIso();
       paintSidebarReconcileRow();
       return;
     }
   } catch (_) {
-    /* offline or old API — fall back */
+    if (stillCurrent() && includePrimary) return noteCalendarBalancesFailed(month);
+    return;
   }
   if (!stillCurrent() || adjacentOnly) return;
   computeMonthDailyBalancesLegacy();
+  calendarDataHealth.balances = "ok";
+  noteCalendarGoodLoad("balances", month, epochAtStart);
+  paintCalendarDataBanner();
   recomputeLastReconciledIso();
   paintSidebarReconcileRow();
 }
@@ -21595,6 +21902,7 @@ function setCalendarLoadingUi(on) {
 async function loadMonthAndCalendar(options) {
   const gen = ++calendarLoadGen;
   const forecastGenAtStart = forecastDataGeneration;
+  const epochAtStart = calendarDataEpoch;
   calendarLoadInFlight = true;
   const stillCurrent = () => gen === calendarLoadGen;
   const viewedYm = typeof getCalendarViewYm === "function" ? getCalendarViewYm() : calendarMonth?.value || monthInput?.value || "";
@@ -21626,6 +21934,11 @@ async function loadMonthAndCalendar(options) {
     const cachedView = allowCache ? calendarMonthViewCache.get(calendarMonthViewKey(viewedYm)) : null;
     if (cachedView) {
       applyCalendarMonthViewSnapshot(cachedView);
+      calendarDataHealth.items = "ok";
+      calendarDataHealth.balances = "ok";
+      noteCalendarGoodLoad("items", viewedYm);
+      noteCalendarGoodLoad("balances", viewedYm);
+      paintCalendarDataBanner();
       noteMonthSummaryReady(viewedYm);
       finishNeedsReviewMonthLoad(viewedYm);
       renderMonthSummaryTotalsFromState();
@@ -21645,7 +21958,6 @@ async function loadMonthAndCalendar(options) {
 
     beginNeedsReviewMonthLoad(viewedYm);
     setCalendarLoadingUi(true);
-    const loadErrors = [];
     const failedSteps = new Set();
     const runStep = async (label, fn) => {
       const t0 = typeof performance !== "undefined" ? performance.now() : Date.now();
@@ -21653,7 +21965,6 @@ async function loadMonthAndCalendar(options) {
         await fn();
       } catch (e) {
         failedSteps.add(label);
-        loadErrors.push(e);
         try {
           if (window.console && console.warn) {
             console.warn(`[calendar] ${label} failed`, e && e.message ? e.message : e);
@@ -21666,9 +21977,15 @@ async function loadMonthAndCalendar(options) {
       }
     };
 
-    const dailyPromise = runStep("daily-balances", () =>
-      loadCalendarMonthDaily(gen, { adjacent: false })
-    );
+    const priorItems = {
+      actual: state.monthActualItems,
+      expected: state.monthExpectedItems,
+    };
+    const dailyPromise = runStep("daily-balances", async () => {
+      if ((await loadCalendarMonthDaily(gen, { adjacent: false })) === false) {
+        throw new Error("Projected balances did not load");
+      }
+    });
     const txPromise = runStep("transactions", () => loadTransactions(gen));
     const expectedPromise = runStep("expected", () => loadExpectedCalendar(gen));
     const startSecondary = () => ({
@@ -21701,14 +22018,30 @@ async function loadMonthAndCalendar(options) {
     // confidence update their own UI when they arrive.
     await Promise.all([dailyPromise, txPromise, expectedPromise]);
     if (!stillCurrent()) return;
-    if (!state.monthDailyBalances || state.monthDailyBalances.size === 0) {
+    if (failedSteps.has("transactions") || failedSteps.has("expected")) {
+      applyMonthItemsFailure(viewedYm, failedSteps, priorItems);
+      try {
+        if (calendarDataHealth.items === "unavailable" && failedSteps.has("transactions")) {
+          renderTransactionsInto(txList, [], BW_MSG_CASH_FLOW_UNAVAILABLE);
+        }
+        renderVariableTodosForMonth();
+      } catch (_) {}
+    } else {
+      calendarDataHealth.items = "ok";
+      noteCalendarGoodLoad("items", viewedYm, epochAtStart);
+    }
+    if (
+      (!state.monthDailyBalances || state.monthDailyBalances.size === 0) &&
+      calendarDataHealth.balances === "ok"
+    ) {
       try {
         computeMonthDailyBalancesLegacy();
       } catch (_) {}
     }
-    if (failedSteps.has("transactions") || failedSteps.has("expected")) {
-      failNeedsReviewMonthLoad();
-      noteMonthSummaryError();
+    paintCalendarDataBanner();
+    if (calendarDataHealth.items === "unavailable") {
+      failNeedsReviewMonthLoad(true);
+      noteMonthSummaryError(true);
     } else {
       noteMonthSummaryReady(viewedYm);
       finishNeedsReviewMonthLoad(viewedYm);
@@ -21780,18 +22113,18 @@ async function loadMonthAndCalendar(options) {
     if (!stillCurrent()) return;
     const pendingFocus = document.body?.dataset?.bwView === "calendar" ? takePendingCashHealthFocus() : null;
     if (pendingFocus) void focusCalendarDate(pendingFocus.iso, pendingFocus.refs);
-    if (loadErrors.length && (!state.monthDailyBalances || state.monthDailyBalances.size === 0)) {
-      const last = loadErrors[loadErrors.length - 1];
-      show(calendarErr, (last && last.message) || "Failed to load calendar");
-    }
   } catch (e) {
     if (!stillCurrent()) return;
-    show(calendarErr, e.message || "Failed to load calendar");
     try {
-      if (!state.monthDailyBalances || state.monthDailyBalances.size === 0) {
-        computeMonthDailyBalancesLegacy();
-        renderCalendar();
-      }
+      if (window.console && console.warn) console.warn("[calendar] load failed", e && e.message ? e.message : e);
+    } catch (_) {}
+    try {
+      calendarDataHealth.items = "unavailable";
+      paintCalendarDataBanner();
+      failNeedsReviewMonthLoad(true);
+      noteMonthSummaryError(true);
+      renderMonthSummaryTotalsFromState();
+      renderCalendar();
       updateCalendarEmptyStateBanner();
     } catch (_) {}
   } finally {
@@ -21805,6 +22138,8 @@ async function loadMonthAndCalendar(options) {
       if (
         state.monthDailyBalances &&
         state.monthDailyBalances.size > 0 &&
+        calendarDataHealth.items === "ok" &&
+        calendarDataHealth.balances === "ok" &&
         forecastGenAtStart === forecastDataGeneration
       ) {
         forecastLoadedGeneration = forecastGenAtStart;
@@ -22653,6 +22988,11 @@ function renderCalendar() {
   const calendarDow = document.getElementById("calendarDow");
   document.getElementById("calendarBalanceCaption")?.remove();
   if (calendarDow) calendarDow.innerHTML = "";
+  if (calendarDataHealth.items === "unavailable") {
+    if (calendarDow) calendarDow.hidden = true;
+    renderCalendarDataUnavailable();
+    return;
+  }
   const isMobileCalendarLayout =
     typeof window !== "undefined" && typeof window.matchMedia === "function"
       ? window.matchMedia("(max-width: 768px)").matches
