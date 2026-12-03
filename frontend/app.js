@@ -15507,7 +15507,8 @@ async function loadMe() {
   const reimbv = document.getElementById("navReimbursementsView");
   if (tv) tv.hidden = false;
   if (rv) rv.hidden = false;
-  if (reimbv) reimbv.hidden = false;
+  // Reimbursements is unfinished; keep its nav tab hidden until the feature is wired.
+  if (reimbv) reimbv.hidden = true;
 }
 
 function syncActiveFamilyFlags() {

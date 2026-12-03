@@ -838,11 +838,8 @@ def test_main_navigation(page, guard, seed):
     page.wait_for_url(re.compile(r"/settings"))
     expect(page.locator('[data-settings-key="preferences"]')).to_be_visible()
 
-    reimbursements = page.locator("#navReimbursementsView")
-    if reimbursements.count():
-        reimbursements.click()
-        page.wait_for_url(re.compile(r"/reimbursements"))
-        expect(page.locator("#reimbursementsTitle")).to_be_visible()
+    # Reimbursements is unfinished: its nav tab stays hidden (the page itself still exists).
+    expect(page.locator("#navReimbursementsView")).to_be_hidden()
 
     page.locator("#navCalendarView").click()
     page.wait_for_url(re.compile(r"/calendar"))
