@@ -37,14 +37,16 @@ function balanceOn(offset, extra) {
 }
 
 var baseline = balanceOn(scenario.FINAL_PAY_OFFSET);
-if (scenario.TODAY_BALANCE !== 12400) fail("today");
+if (scenario.TODAY_BALANCE !== 8400) fail("today");
 if (scenario.BUFFER !== 2500) fail("cushion");
-if (baseline.low.end !== 4380 || baseline.low.offset !== 17) fail("low " + baseline.low.end);
-if (baseline.at !== 7780) fail("final " + baseline.at);
+if (baseline.low.end !== 4030 || baseline.low.offset !== 17) fail("low " + baseline.low.end);
+if (baseline.low.end - scenario.BUFFER !== 1530) fail("cushion gap");
+if (baseline.at !== 6830) fail("final " + baseline.at);
+if (scenario.TODAY_BALANCE + scenario.DEMO_BANK_DELTA !== 8250) fail("bank example");
 var transfer = scenario.SERIES.filter(function (item) { return item.offset === 5; })[0];
-if (!transfer || transfer.amount !== -4000 || transfer.offset >= 7) fail("transfer");
+if (!transfer || transfer.amount !== -2000 || transfer.offset >= 7) fail("transfer");
 var furniture = balanceOn(scenario.FINAL_PAY_OFFSET, { offset: 8, amount: 1500 });
-if (furniture.low.end !== 2880) fail("furniture " + furniture.low.end);
+if (furniture.low.end !== 2530) fail("furniture " + furniture.low.end);
 if (furniture.low.end < scenario.BUFFER) fail("furniture crossed the cushion");
 var warning = balanceOn(scenario.FINAL_PAY_OFFSET, { offset: 8, amount: 2000 });
 if (!(warning.low.end < scenario.BUFFER)) fail("warning case stayed above the cushion");
@@ -57,8 +59,11 @@ if (preview.indexOf("BW_SAMPLE_SCENARIO") === -1 || intro.indexOf("BW_SAMPLE_SCE
   fail("previews do not share the scenario");
 }
 if (preview.indexOf("See what's coming.") === -1) fail("month tour title");
-if (month.indexOf("../sample-scenario.js?v=1") === -1) fail("month page script");
-if (week.indexOf("./sample-scenario.js?v=1") === -1) fail("week page script");
+if (month.indexOf("../sample-scenario.js?v=2") === -1) fail("month page script");
+if (week.indexOf("./sample-scenario.js?v=2") === -1) fail("week page script");
+if (week.indexOf("Put $2,000 to work.") === -1) fail("week insight");
+if (week.indexOf("What your forecast tells you") === -1) fail("week insight eyebrow");
+if (month.indexOf("#92400e") !== -1) fail("positive cushion is still orange");
 if (transfer.note.indexOf("does not move the money") === -1) fail("transfer note");
 
 function addDays(date, count) {

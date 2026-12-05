@@ -26,7 +26,7 @@
     },
     {
       title: "See what's coming.",
-      body: "A planned $4,000 transfer to savings is already on the calendar. Checking stays above the $2,500 cushion.",
+      body: "A planned $2,000 transfer to savings is already on the calendar. Checking stays above the $2,500 cushion.",
       spot: "#sidebarLowBalanceBanner",
     },
     {
