@@ -48,7 +48,7 @@ check("home drops the three-step cards", home.indexOf("Add what you know") === -
 check("home keeps the bank comparison", home.indexOf("$8,400") !== -1 && home.indexOf("&minus;$1,750") !== -1 && home.indexOf("+$2,800") !== -1 && home.indexOf("Planned transfer to savings") !== -1 && home.indexOf("$2,000") !== -1 && home.indexOf("$4,862") === -1);
 check("home links to how it works", home.indexOf('href="/learn/">How It Works<') !== -1);
 check("home caption distinguishes the bank from the forecast", home.indexOf("Your bank shows today&rsquo;s balance.") !== -1 && home.indexOf('landing-bank-compare__supportLine--possible">BalanceWhiz shows what&rsquo;s possible.') !== -1);
-check("home benefit skips purchase tracking", home.indexOf("No complicated budgets or spreadsheets required.") !== -1);
+check("home simplifies the money section", home.indexOf("Make managing your money simpler.") !== -1 && home.indexOf("See what&rsquo;s coming, what you need to keep in checking and what you can put to work &mdash; all in one place.") !== -1 && home.indexOf("When is that next insurance payment due?") === -1 && home.indexOf("No complicated budgets or spreadsheets required.") === -1);
 check("home keeps one sample forecast link", home.indexOf("Try a sample forecast") !== -1);
 check("home menu control stays Menu", home.indexOf(">Menu<") !== -1);
 
