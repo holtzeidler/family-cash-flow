@@ -270,7 +270,7 @@
     var signedIn = document.documentElement.getAttribute("data-bw-home-auth") === "in";
     var onboarding = document.documentElement.getAttribute("data-bw-onboarding") || "";
     if (typeof sampleForecastCta === "function") return sampleForecastCta(signedIn, onboarding);
-    if (!signedIn) return { href: "/account-setup/?fresh=1", label: "Create my forecast" };
+    if (!signedIn) return { href: "/account-setup/?fresh=1", label: "Start my free forecast" };
     if (onboarding === "done") return { href: "/calendar/", label: "Go to my forecast" };
     return { href: "/account-setup/?resume=1", label: "Continue setting up my forecast" };
   }

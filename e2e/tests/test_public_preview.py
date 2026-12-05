@@ -461,6 +461,7 @@ def test_sample_forecast_signup_and_homepage(page, guard):
     sample.click()
     page.wait_for_url(re.compile(r"/preview/?$"))
     expect(page.locator("#previewSignup")).to_have_attribute("href", "/account-setup/?fresh=1")
+    expect(page.locator("#previewSignup")).to_have_text("Start my free forecast")
     expect(page.locator("#previewSignup")).to_be_visible()
     setup = page.goto("/account-setup/?fresh=1")
     assert_route_ok(setup, "/account-setup/")
@@ -502,11 +503,11 @@ def test_public_preview_walkthrough(page, guard):
     assert_route_ok(response, "/preview/")
     expect(page.get_by_role("dialog")).to_have_count(0)
     expect(page.get_by_role("button", name=re.compile(r"Mortgage"))).to_be_visible()
-    expect(page.get_by_role("button", name=re.compile(r"Paycheck"))).to_be_visible()
+    expect(page.get_by_role("button", name=re.compile(r"Paycheck")).first).to_be_visible()
     page.locator("#previewReplay").click()
     expect(page.get_by_role("dialog")).to_be_visible()
     expect(page.locator("#previewTourCounter")).to_have_text("1 of 5")
-    expect(page.get_by_text("See upcoming income, expenses, and the checking balance each day.")).to_be_visible()
+    expect(page.get_by_text("See upcoming income, expenses, and the checking balance for each day.")).to_be_visible()
     expect(page.locator("#previewReconcile")).to_have_js_property("open", False)
     _assert_sample_tour_placement(page)
     page.locator("#previewTourNext").click()
@@ -532,7 +533,7 @@ def test_public_preview_walkthrough(page, guard):
     expect(page.locator("#previewTourCounter")).to_have_text("5 of 5")
     expect(page.get_by_role("heading", name="Now see your own future balance.")).to_be_visible()
     expect(page.get_by_text("Your own forecast stays private to your account.")).to_be_visible()
-    expect(page.get_by_text("Free for 14 days · No bank connection required")).to_be_visible()
+    expect(page.get_by_text("Free for 14 days · No credit card required")).to_be_visible()
     expect(page.locator("#previewTourStart")).to_have_attribute("href", "/account-setup/?fresh=1")
     expect(page.locator("#previewTourStart")).to_have_text("Start my free forecast")
     expect(page.locator("#previewTourNext")).to_be_hidden()
@@ -595,7 +596,7 @@ def test_public_preview_mobile(page, guard):
     expect(page.locator("#previewTourTitle")).to_have_text("Look ahead")
     _assert_sample_tour_placement(page)
     page.locator("#previewTourNext").click()
-    expect(page.locator("#previewTourTitle")).to_have_text("See what's coming.")
+    expect(page.locator("#previewTourTitle")).to_have_text("See what's coming")
     expect(page.locator("#previewTourBody")).to_contain_text("planned $2,000 transfer to savings")
     expect(page.locator("#previewTourBody")).to_contain_text("$2,500 cushion")
     _assert_sample_tour_placement(page)
@@ -848,7 +849,12 @@ def test_seven_day_sample_leads_to_the_month(page, guard):
     expect(page.locator("#previewTourSignup")).to_have_attribute("href", "/account-setup/?fresh=1")
     expect(page.locator(".bw-tour-target")).to_have_count(0)
     expect(page).to_have_url(re.compile(r"/preview/?$"))
-    page.evaluate("() => document.documentElement.setAttribute('data-bw-home-auth', 'in')")
+    page.evaluate(
+        """() => {
+          document.documentElement.setAttribute('data-bw-home-auth', 'in');
+          document.documentElement.setAttribute('data-bw-onboarding', 'done');
+        }"""
+    )
     expect(page.locator("#previewTourSignup")).to_have_text("Go to my forecast")
     expect(page.locator("#previewTourSignup")).to_have_attribute("href", "/calendar/")
     expect(page.locator("#previewSignup")).to_have_text("Go to my forecast")

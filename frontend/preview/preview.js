@@ -25,8 +25,20 @@
       spot: "#preview-calendar",
     },
     {
-      title: "See what's coming.",
-      body: "A planned $2,000 transfer to savings is already on the calendar. Checking stays above the $2,500 cushion.",
+      title: "See what's coming",
+      body: function () {
+        var transfer = null;
+        SERIES.forEach(function (item) {
+          if (item.offset === TRANSFER_OFFSET) transfer = item;
+        });
+        return (
+          "A planned " +
+          wholeMoney(Math.abs(transfer ? transfer.amount : 0)) +
+          " transfer to savings is already on the calendar. Checking stays above the " +
+          wholeMoney(BUFFER) +
+          " cushion."
+        );
+      },
       spot: "#sidebarLowBalanceBanner",
     },
     {
@@ -717,10 +729,10 @@
       '<div class="bw-tour-tooltip__arrow" data-side="left" hidden aria-hidden="true"></div>' +
       '<div class="bw-tour-tooltip__head"><span class="bw-tour-tooltip__counter" id="previewTourCounter">1 of 5</span><button type="button" class="bw-tour-tooltip__close" id="previewTourClose" aria-label="Close walkthrough">×</button></div>' +
       '<h2 class="bw-tour-tooltip__title" id="previewTourTitle"></h2><p class="bw-tour-tooltip__body" id="previewTourBody"></p>' +
-      '<p class="preview-finale-note" id="previewTourNote" hidden>Free for 14 days · No bank connection required</p>' +
+      '<p class="preview-finale-note" id="previewTourNote" hidden>Free for 14 days · No credit card required</p>' +
       '<div class="bw-tour-tooltip__actions"><button type="button" class="bw-tour-tooltip__skip preview-back" id="previewTourBack">Back</button>' +
       '<button type="button" class="bw-tour-tooltip__cta" id="previewTourNext">Next</button>' +
-      '<a class="bw-tour-tooltip__cta preview-tour-link" id="previewTourStart" href="/account-setup/?fresh=1" hidden>Create my forecast</a></div>' +
+      '<a class="bw-tour-tooltip__cta preview-tour-link" id="previewTourStart" href="/account-setup/?fresh=1" hidden>Start my free forecast</a></div>' +
       '<button type="button" class="bw-tour-tooltip__skip" id="previewTourContinue" hidden>Continue exploring</button>';
     document.body.appendChild(dialog);
     document.getElementById("previewTourClose").addEventListener("click", closeTour);
@@ -918,7 +930,7 @@
     var signedIn = document.documentElement.getAttribute("data-bw-home-auth") === "in";
     var onboarding = document.documentElement.getAttribute("data-bw-onboarding") || "";
     if (typeof sampleForecastCta === "function") return sampleForecastCta(signedIn, onboarding);
-    if (!signedIn) return { href: "/account-setup/?fresh=1", label: "Create my forecast" };
+    if (!signedIn) return { href: "/account-setup/?fresh=1", label: "Start my free forecast" };
     if (onboarding === "done") return { href: "/calendar/", label: "Go to my forecast" };
     return { href: "/account-setup/?resume=1", label: "Continue setting up my forecast" };
   }
@@ -954,7 +966,7 @@
     counter.hidden = false;
     counter.textContent = index + 1 + " of " + STEPS.length;
     title.textContent = step.title;
-    body.textContent = step.body;
+    body.textContent = typeof step.body === "function" ? step.body() : step.body;
     note.hidden = !signup;
     next.hidden = signup;
     next.textContent = "Next";

@@ -58,10 +58,21 @@ if (!(warning.low.end < scenario.BUFFER)) fail("warning case stayed above the cu
 if (preview.indexOf("BW_SAMPLE_SCENARIO") === -1 || intro.indexOf("BW_SAMPLE_SCENARIO") === -1) {
   fail("previews do not share the scenario");
 }
-if (preview.indexOf("See what's coming.") === -1) fail("month tour title");
+if (preview.indexOf('title: "See what\'s coming"') === -1) fail("month tour title");
+if (preview.indexOf("See what's coming.") !== -1) fail("month tour title period");
+if (preview.indexOf("$2,000") !== -1 || preview.indexOf("$2,500") !== -1) fail("month tour hardcodes scenario amounts");
+if (preview.indexOf("wholeMoney(BUFFER)") === -1) fail("month tour cushion source");
+if (preview.indexOf("Free for 14 days · No credit card required") === -1) fail("month tour trial");
+if (preview.indexOf("No bank connection required") !== -1) fail("month tour old trial");
+if (month.indexOf(">Start my free forecast</a>") === -1) fail("month header cta");
+if (week.indexOf(">Start my free forecast</a>") === -1) fail("week header cta");
+if (month.indexOf("Create my forecast") !== -1 || week.indexOf("Create my forecast") !== -1) fail("old header cta");
+if (month.indexOf("../preview.js?v=24") === -1) fail("month tour script");
+if (month.indexOf("../sample-forecast-cta.js?v=2") === -1) fail("month cta script");
 if (month.indexOf("../sample-scenario.js?v=2") === -1) fail("month page script");
 if (week.indexOf("./sample-scenario.js?v=2") === -1) fail("week page script");
-if (week.indexOf("./intro.js?v=7") === -1) fail("week tour script");
+if (week.indexOf("./intro.js?v=8") === -1) fail("week tour script");
+if (week.indexOf("./sample-forecast-cta.js?v=2") === -1) fail("week cta script");
 if (intro.indexOf("Make your money work harder") === -1) fail("transfer step");
 if (intro.indexOf("Make decisions with confidence") === -1) fail("decision step");
 if (intro.indexOf("Start my free forecast") === -1) fail("tour signup");

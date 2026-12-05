@@ -2,7 +2,7 @@
 
 function sampleForecastCta(signedIn, onboardingState) {
   if (!signedIn) {
-    return { href: "/account-setup/?fresh=1", label: "Create my forecast" };
+    return { href: "/account-setup/?fresh=1", label: "Start my free forecast" };
   }
   if (onboardingState === "done") {
     return { href: "/calendar/", label: "Go to my forecast" };

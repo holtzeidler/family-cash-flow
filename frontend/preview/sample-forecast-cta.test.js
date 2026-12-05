@@ -12,7 +12,7 @@ function check(name, cond) {
 }
 
 var loggedOut = sampleForecastCta(false, "");
-check("logged out creates a forecast", loggedOut.label === "Create my forecast");
+check("logged out starts a free forecast", loggedOut.label === "Start my free forecast");
 check("logged out opens account setup", loggedOut.href === "/account-setup/?fresh=1");
 
 var unfinished = sampleForecastCta(true, "needs");
