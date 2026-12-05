@@ -3199,6 +3199,12 @@ function requestCalendarMonthDaily(fid, mode, ym, options) {
   }
   const pending = calendarMonthDailyInflight.get(key);
   if (pending && !padMonths) return pending;
+  if (!padMonths) {
+    for (const center of [ym, shiftMonthStr(ym, -1), shiftMonthStr(ym, 1)]) {
+      const padded = center && calendarMonthDailyInflight.get(`${calendarMonthDailyKey(fid, mode, center)}|pad1`);
+      if (padded) return calendarMonthDailyRowsFor(fid, mode, ym, padded);
+    }
+  }
   const padKey = padMonths ? `${key}|pad1` : key;
   const pendingPad = calendarMonthDailyInflight.get(padKey);
   if (pendingPad) return pendingPad;
@@ -3219,6 +3225,33 @@ function requestCalendarMonthDaily(fid, mode, ym, options) {
     });
   calendarMonthDailyInflight.set(padKey, req);
   return req;
+}
+
+/** Just `ym`'s rows from a padded response; asks for the month alone when the reply lacks it. */
+function calendarMonthDailyRowsFor(fid, mode, ym, paddedRequest) {
+  return paddedRequest.then((data) => {
+    const days = splitCalendarMonthDailyDays(data?.days).get(ym) || [];
+    if (days.length) return { ...data, month: ym, days };
+    return requestCalendarMonthDaily(fid, mode, ym);
+  });
+}
+
+/** Start padded requests (three months each) for the months not already cached or loading. */
+function requestCalendarMonthDailyMonths(fid, mode, months) {
+  const covered = (ym) => {
+    const row = calendarMonthDailyCache.get(calendarMonthDailyKey(fid, mode, ym));
+    if (row && Array.isArray(row.days) && row.days.length) return true;
+    if (calendarMonthDailyInflight.get(calendarMonthDailyKey(fid, mode, ym))) return true;
+    return [ym, shiftMonthStr(ym, -1), shiftMonthStr(ym, 1)].some(
+      (center) => center && calendarMonthDailyInflight.get(`${calendarMonthDailyKey(fid, mode, center)}|pad1`)
+    );
+  };
+  for (let i = 0; i < months.length; i += 1) {
+    if (covered(months[i])) continue;
+    const center = i + 1 < months.length ? months[i + 1] : months[i];
+    void requestCalendarMonthDaily(fid, mode, center, { padMonths: 1 });
+    i += 2;
+  }
 }
 
 function calendarMonthItemsKey(fid, kind, ym) {
@@ -3270,9 +3303,7 @@ function prefetchCashHealthDailyMonths() {
   const todayIso = toISODate(new Date());
   const { startIso, endIso } = cashHealthWindow(todayIso);
   const months = cashHealthMonthsInRange(startIso, endIso);
-  for (const ym of months) {
-    void requestCalendarMonthDaily(state.activeFamilyId, mode, ym);
-  }
+  requestCalendarMonthDailyMonths(state.activeFamilyId, mode, months);
   try {
     bwCalendarTrace("cash-health-prefetch", { months: months.join(",") });
   } catch (_) {}
@@ -3281,6 +3312,7 @@ function prefetchCashHealthDailyMonths() {
 
 async function loadCashHealthWindowRows(fid, mode, startIso, endIso) {
   const months = cashHealthMonthsInRange(startIso, endIso);
+  requestCalendarMonthDailyMonths(fid, mode, months);
   const monthDays = await Promise.all(
     months.map(async (ym) => {
       const cached = calendarMonthDailyCache.get(calendarMonthDailyKey(fid, mode, ym));
@@ -21397,7 +21429,13 @@ async function loadCalendarMonthDaily(gen, options) {
     if (includePrimary && includeAdjacent) {
       tasks.push(requestCalendarMonthDaily(state.activeFamilyId, mode, month, { padMonths: 1 }));
     } else {
-      if (includePrimary) tasks.push(requestCalendarMonthDaily(state.activeFamilyId, mode, month));
+      if (includePrimary && calendarMonthDailyCache.has(calendarMonthDailyKey(state.activeFamilyId, mode, month))) {
+        tasks.push(requestCalendarMonthDaily(state.activeFamilyId, mode, month));
+      } else if (includePrimary) {
+        // Padded so the adjacent pass finds both neighbors cached; only this month is applied here.
+        const padded = requestCalendarMonthDaily(state.activeFamilyId, mode, month, { padMonths: 1 });
+        tasks.push(calendarMonthDailyRowsFor(state.activeFamilyId, mode, month, padded));
+      }
       if (includeAdjacent) {
         if (prev) tasks.push(requestCalendarMonthDaily(state.activeFamilyId, mode, prev));
         if (next) tasks.push(requestCalendarMonthDaily(state.activeFamilyId, mode, next));
