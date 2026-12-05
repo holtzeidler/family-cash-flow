@@ -1087,6 +1087,7 @@ function setAccountSetupStep3Phase(phase) {
   persistDraftStep3Phase(isForm ? "form" : "intro");
   syncAccountSetupWizardShellButtons();
   if (isForm) refreshAccountSetupScheduleLayout();
+  revealAccountSetupStepHead();
 }
 
 function isAccountSetupStep3AfterSave() {
@@ -1365,6 +1366,7 @@ function setAccountSetupExpensePhase(phase) {
   persistDraftExpensePhase(isForm ? "form" : "intro");
   syncAccountSetupWizardShellButtons();
   if (isForm) refreshAccountSetupScheduleLayout();
+  revealAccountSetupStepHead();
 }
 
 function isAccountSetupExpenseAfterSave() {
@@ -1759,6 +1761,20 @@ function persistAccountSetupWizardMeta(stepIndex) {
   } catch (_) {}
 }
 
+/** Put the step label, progress, and heading at the top. No motion. */
+function revealAccountSetupStepHead() {
+  const head = document.querySelector("#accountSetupWizard .account-setup-wizard__stepHead");
+  if (!head) {
+    try { window.scrollTo(0, 0); } catch (_) {}
+    return;
+  }
+  try {
+    head.scrollIntoView({ block: "start", inline: "nearest", behavior: "auto" });
+  } catch (_) {
+    try { window.scrollTo(0, 0); } catch (__) {}
+  }
+}
+
 function setAccountSetupWizardStep(step, opts = {}) {
   const skipPersist = !!opts.skipPersist;
   const w = document.getElementById("accountSetupWizard");
@@ -1817,6 +1833,7 @@ function setAccountSetupWizardStep(step, opts = {}) {
     const kte = document.getElementById("accountSetupExpenseKindToggle");
     if (kte) kte.classList.remove("account-setup-kind-toggle--expense-only");
   }
+  revealAccountSetupStepHead();
 }
 
 function toMoneyNumber(raw) {
@@ -2003,7 +2020,7 @@ function focusAccountSetupAccountNameInput() {
   if (!el) return;
   window.setTimeout(() => {
     try {
-      el.focus();
+      el.focus({ preventScroll: true });
       if (String(el.value || "").trim()) el.select();
     } catch (_) {}
   }, 0);
