@@ -730,6 +730,32 @@ body.landing-page.learn-page .learn-motion__figure img{
   border: 1px solid rgba(11, 61, 46, 0.1);
   border-radius: 12px;
 }
+body.landing-page.learn-page .learn-motion__sample{
+  margin: 0.7rem 0 0;
+}
+body.landing-page.learn-page .learn-motion__sample a{
+  color: #0b3d2e;
+  font-size: 0.98rem;
+  font-weight: 550;
+  line-height: 1.35;
+  text-decoration: none;
+}
+body.landing-page.learn-page .learn-motion__arrow{
+  color: rgba(11, 61, 46, 0.55);
+}
+body.landing-page.learn-page .learn-motion__sample a:hover{
+  color: #083326;
+  text-decoration: underline;
+  text-underline-offset: 0.16em;
+}
+body.landing-page.learn-page .learn-motion__sample a:hover .learn-motion__arrow{
+  color: #083326;
+}
+body.landing-page.learn-page .learn-motion__sample a:focus-visible{
+  outline: 2px solid #0b3d2e;
+  outline-offset: 3px;
+  border-radius: 4px;
+}
 @media (max-width: 640px){
   body.landing-page.learn-page .learn-motion__figure{
     display: flex;
