@@ -80,7 +80,7 @@
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
     <link rel="stylesheet" href="./styles.css?v=962" />
     <link rel="stylesheet" href="./public-auth.css?v=5" />
-    <link rel="stylesheet" href="./landing-marketing.css?v=31" />
+    <link rel="stylesheet" href="./landing-marketing.css?v=32" />
     <script>window.API_BASE = "__API_BASE__";</script>
     <style>
       html:not([data-bw-home-auth="in"]) #homeLogoutBtn,
@@ -210,44 +210,40 @@
                 </p>
               </div>
             </header>
-            <div class="landing-hero__proof" aria-label="Example: today&rsquo;s bank balance compared with the projected balance">
-              <div class="landing-bank-compare__grid" role="group" aria-label="Bank app vs BalanceWhiz comparison">
+            <div class="landing-hero__proof" aria-label="Example: today&rsquo;s bank balance compared with a BalanceWhiz plan">
+              <div class="landing-bank-compare__grid" role="group" aria-label="Your bank shows today&rsquo;s balance. BalanceWhiz shows a first-week plan, not every upcoming bill.">
                 <article class="landing-bank-compare__card landing-bank-compare__card--bank">
                   <h2 class="landing-bank-compare__cardTitle">Your bank</h2>
                   <div class="landing-bank-compare__bankOnly">
                     <span class="landing-bank-compare__flowLabel">Today</span>
-                    <span class="cal-stat cal-balance landing-bank-compare__balance">$4,862</span>
+                    <span class="cal-stat cal-balance landing-bank-compare__balance">$8,400</span>
                   </div>
                 </article>
                 <article class="landing-bank-compare__card landing-bank-compare__card--bw">
                   <h2 class="landing-bank-compare__cardTitle">BalanceWhiz</h2>
-                  <div class="landing-bank-compare__forecast">
-                    <div class="landing-bank-compare__flowStep">
-                      <span class="landing-bank-compare__flowLabel">Today</span>
-                      <span class="cal-stat cal-balance landing-bank-compare__balance">$4,862</span>
-                    </div>
-                    <div class="cal-day-txns landing-bank-compare__txns" aria-label="Upcoming expenses">
-                      <div class="cal-day-tx-line cal-day-tx-line--expected cal-day-tx-line--primary cal-day-tx-line--flow-out">
-                        <span class="cal-tx-label-wrap cal-tx-label-wrap--category-fill" style="--cal-tx-fill-bg: #fde8e8; --cal-tx-fill-fg: #7f1d1d">
-                          <span class="cal-tx-label">Property Tax </span>
-                        </span>
-                        <span class="cal-amt expense">-$2,100</span>
-                      </div>
-                      <div class="cal-day-tx-line cal-day-tx-line--expected cal-day-tx-line--secondary cal-day-tx-line--flow-out">
-                        <span class="cal-tx-label-wrap cal-tx-label-wrap--category-fill" style="--cal-tx-fill-bg: #ffedd5; --cal-tx-fill-fg: #9a3412">
-                          <span class="cal-tx-label">Vacation Deposit </span>
-                        </span>
-                        <span class="cal-amt expense">-$2,000</span>
-                      </div>
-                    </div>
-                    <div class="landing-bank-compare__flowStep landing-bank-compare__flowStep--future">
-                      <span class="landing-bank-compare__flowLabel">Next Friday</span>
-                      <span class="cal-stat cal-balance cal-balance--watch-zone landing-bank-compare__balance landing-bank-compare__balance--future">$731</span>
-                    </div>
-                  </div>
+                  <ul class="landing-bank-compare__plan">
+                    <li class="landing-bank-compare__planItem">
+                      <span class="landing-bank-compare__planLabel">Today&rsquo;s checking balance</span>
+                      <span class="landing-bank-compare__planAmt">$8,400</span>
+                    </li>
+                    <li class="landing-bank-compare__planScope">This week</li>
+                    <li class="landing-bank-compare__planItem">
+                      <span class="landing-bank-compare__planLabel">Upcoming bills</span>
+                      <span class="landing-bank-compare__planAmt">&minus;$1,750</span>
+                    </li>
+                    <li class="landing-bank-compare__planItem">
+                      <span class="landing-bank-compare__planLabel">Upcoming paycheck</span>
+                      <span class="landing-bank-compare__planAmt landing-bank-compare__planAmt--in">+$2,800</span>
+                    </li>
+                    <li class="landing-bank-compare__planItem landing-bank-compare__planItem--save">
+                      <span class="landing-bank-compare__planLabel">Planned transfer to savings</span>
+                      <span class="landing-bank-compare__planAmt">$2,000</span>
+                    </li>
+                  </ul>
+                  <p class="landing-bank-compare__outcome">Upcoming expenses covered. Cushion maintained.</p>
                 </article>
               </div>
-              <p class="landing-bank-compare__support">Your bank shows today&rsquo;s balance. BalanceWhiz shows what&rsquo;s ahead.</p>
+              <p class="landing-bank-compare__support">Your bank shows today&rsquo;s balance. BalanceWhiz shows what&rsquo;s possible.</p>
             </div>
           </div>
         </div>

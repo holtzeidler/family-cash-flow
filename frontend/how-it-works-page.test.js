@@ -12,11 +12,11 @@ var home = fs.readFileSync(path.join(root, "frontend/index.html"), "utf8");
 var navCss = fs.readFileSync(path.join(root, "frontend/public-auth.css"), "utf8");
 
 check("how it works keeps its url", learn.indexOf('href="https://balancewhiz.com/learn/"') !== -1 || learn.indexOf('href="/learn/"') !== -1);
-check("how it works is labeled in the introduction", learn.indexOf("How it works.") !== -1);
+check("how it works is labeled in the introduction", learn.indexOf("How it works") !== -1 && learn.indexOf("How it works.") === -1);
 check("how it works asks for the checking balance", learn.indexOf("Enter your starting balance") !== -1);
 check("how it works asks for expected income and expenses", learn.indexOf("Add income and expenses") !== -1);
 check("how it works shows the projected balance by day", learn.indexOf("See your forecast") !== -1);
-check("how it works keeps the longer forecast", learn.indexOf("90-day outlook") !== -1);
+check("how it works shows the sample forecast in motion", learn.indexOf("See your money in motion.") !== -1 && learn.indexOf("what you&rsquo;ll have available along the way.") !== -1 && learn.indexOf("how-it-works-sample-forecast.png") !== -1 && learn.indexOf("how-it-works-sample-forecast-phone.png") !== -1 && learn.indexOf("90-day outlook") === -1);
 check("how it works links the forecasting article", learn.indexOf('href="/forecasting-vs-budgeting/"') !== -1);
 check("how it works links the safe-to-spend article", learn.indexOf('href="/safe-to-spend/"') !== -1);
 check("how it works links the expenses article", learn.indexOf('href="/recurring-and-irregular-expenses/"') !== -1);
@@ -24,7 +24,7 @@ check("how it works keeps a closing call to action", learn.indexOf("Ready to see
 check("how it works shortens the planning section", learn.indexOf("A clearer financial picture without another time-consuming routine.") !== -1);
 check("how it works states the three planning benefits", learn.indexOf("Recurring income and expenses carry forward automatically.") !== -1 && learn.indexOf("Update your actual balance to keep your forecast accurate.") !== -1 && learn.indexOf("Add upcoming expenses or adjust your plans as needed.") !== -1);
 check("how it works drops the bordered planning cards", learn.indexOf("learn-rhythm__card") === -1);
-check("how it works keeps deeper reading as links", learn.indexOf('href="/forecasting-vs-budgeting/"') !== -1 && learn.indexOf("learn-deeper__list") !== -1);
+check("how it works keeps deeper reading as links", learn.indexOf('href="/forecasting-vs-budgeting/"') !== -1 && learn.indexOf("learn-deeper__list") !== -1 && learn.indexOf("Explore more") !== -1 && learn.indexOf("Cash flow forecasting vs. budgeting") !== -1 && learn.indexOf("How much cash is actually available?") !== -1 && learn.indexOf("Planning for recurring and irregular expenses") !== -1 && learn.indexOf("Go deeper") === -1);
 
 var plans = fs.readFileSync(path.join(root, "frontend/plans/index.html"), "utf8");
 check("pricing leads with simple pricing", plans.indexOf("Simple pricing. A clearer picture of your money.") !== -1);
@@ -44,9 +44,9 @@ check("home hero states the positioning", home.indexOf("The right money.") !== -
 check("home supporting line names the cash decision", home.indexOf("how much you can put to work") !== -1);
 check("home drops the five-day outlook", home.indexOf("Balance outlook") === -1);
 check("home drops the three-step cards", home.indexOf("Add what you know") === -1);
-check("home keeps the bank comparison", home.indexOf("$4,862") !== -1 && home.indexOf("-$2,100") !== -1 && home.indexOf("-$2,000") !== -1 && home.indexOf("$731") !== -1);
+check("home keeps the bank comparison", home.indexOf("$8,400") !== -1 && home.indexOf("&minus;$1,750") !== -1 && home.indexOf("+$2,800") !== -1 && home.indexOf("Planned transfer to savings") !== -1 && home.indexOf("$2,000") !== -1 && home.indexOf("$4,862") === -1);
 check("home links to how it works", home.indexOf('href="/learn/">How It Works<') !== -1);
-check("home caption distinguishes the bank from the forecast", home.indexOf("Your bank shows today&rsquo;s balance. BalanceWhiz shows what&rsquo;s ahead.") !== -1);
+check("home caption distinguishes the bank from the forecast", home.indexOf("Your bank shows today&rsquo;s balance. BalanceWhiz shows what&rsquo;s possible.") !== -1);
 check("home benefit skips purchase tracking", home.indexOf("No complicated budgets or spreadsheets required.") !== -1);
 check("home keeps one sample forecast link", home.indexOf("Try a sample forecast") !== -1);
 check("home menu control stays Menu", home.indexOf(">Menu<") !== -1);
