@@ -80,7 +80,7 @@
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
     <link rel="stylesheet" href="./styles.css?v=962" />
     <link rel="stylesheet" href="./public-auth.css?v=5" />
-    <link rel="stylesheet" href="./landing-marketing.css?v=39" />
+    <link rel="stylesheet" href="./landing-marketing.css?v=40" />
     <script>window.API_BASE = "__API_BASE__";</script>
     <style>
       html:not([data-bw-home-auth="in"]) #homeLogoutBtn,
@@ -213,7 +213,6 @@
             <div class="landing-hero__proof" aria-label="Example: today&rsquo;s bank balance compared with a BalanceWhiz plan">
               <div class="landing-bank-compare__grid" role="group" aria-label="Your bank shows today&rsquo;s balance. BalanceWhiz shows a first-week plan, not every upcoming bill.">
                 <article class="landing-bank-compare__card landing-bank-compare__card--bank">
-                  <h2 class="landing-bank-compare__cardTitle">Your bank</h2>
                   <div class="landing-bank-compare__bankOnly">
                     <span class="landing-bank-compare__flowLabel">Today&rsquo;s checking balance</span>
                     <span class="cal-stat cal-balance landing-bank-compare__balance">$8,400</span>
@@ -236,7 +235,10 @@
                       <span class="landing-bank-compare__planAmt">$2,000</span>
                     </li>
                   </ul>
-                  <p class="landing-bank-compare__outcome">Bills covered. Savings on track.</p>
+                  <p class="landing-bank-compare__outcome">
+                    <span class="landing-bank-compare__outcomeItem"><svg class="landing-bank-compare__check" viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path d="M3.2 8.3 6.3 11.4 12.8 4.6" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>Bills covered</span>
+                    <span class="landing-bank-compare__outcomeItem"><svg class="landing-bank-compare__check" viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path d="M3.2 8.3 6.3 11.4 12.8 4.6" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>Savings on track</span>
+                  </p>
                 </article>
               </div>
               <p class="landing-bank-compare__support"><span class="landing-bank-compare__supportLine">Your bank shows today&rsquo;s balance.</span><span class="landing-bank-compare__supportLine landing-bank-compare__supportLine--possible">BalanceWhiz shows what&rsquo;s possible.</span></p>
