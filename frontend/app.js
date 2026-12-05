@@ -8356,6 +8356,9 @@ function existingVerifiedBalanceOnDate(iso) {
 async function afterBalanceCheckInSaved() {
   closeReconcileModal();
   renderCalendar();
+  // Grid cells and the 90-day card refresh on their own. This month's lowest
+  // line reads the reloaded daily balances and was left on the pre-adjustment text.
+  refreshSidebarForecastHints();
   await refreshLowBalanceAlert();
   await refreshForecastConfidence();
 }
