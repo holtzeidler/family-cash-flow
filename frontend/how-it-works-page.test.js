@@ -41,6 +41,7 @@ check("how it works menu control stays Menu", learn.indexOf(">Menu<") !== -1);
 check("how it works nav uses the page name", learn.indexOf(">How It Works<") !== -1);
 
 check("home hero states the positioning", home.indexOf("The right money.") !== -1 && home.indexOf("In the right place.") !== -1 && home.indexOf("At the right time.") !== -1);
+check("home hero corrects the indented line", home.indexOf('landing-hero__line--in">In the right place.') !== -1);
 check("home supporting line names the cash decision", home.indexOf("how much you can put to work") !== -1);
 check("home drops the five-day outlook", home.indexOf("Balance outlook") === -1);
 check("home drops the three-step cards", home.indexOf("Add what you know") === -1);

@@ -941,6 +941,9 @@ body.landing-page:not(.learn-page) .landing-hero__copy{
 body.landing-page:not(.learn-page) .landing-hero__text{
   margin-bottom: 14px;
 }
+body.landing-page:not(.learn-page) .landing-hero__line{
+  display: block;
+}
 
 body.landing-page:not(.learn-page) .landing-hero__ctaGroup{
   margin-top: 20px;
@@ -1159,6 +1162,10 @@ body.landing-page:not(.learn-page) .landing-bank-compare__support{
 
   body.landing-page:not(.learn-page) .landing-hero__text{
     margin-bottom: 16px;
+  }
+  /* Inter's capital I sits further in than T or A. Pull this line left so the three stems share an edge. */
+  body.landing-page:not(.learn-page) .landing-hero__line--in{
+    margin-left: -0.023em;
   }
 
   body.landing-page:not(.learn-page) .landing-hero__ctaGroup{
