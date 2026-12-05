@@ -44,7 +44,7 @@ def _finish(page, guard, locator=None):
 def test_public_pages(page, guard):
     response = page.goto("/")
     assert_route_ok(response, "/")
-    expect(page.get_by_role("heading", name="Never get surprised by your checking account again.")).to_be_visible()
+    expect(page.get_by_role("heading", name="The right money. In the right place. At the right time.")).to_be_visible()
     cta = page.locator("a.landing-hero__cta").first
     assert_action_accessible(page, cta)
     assert_no_horizontal_overflow(page)
