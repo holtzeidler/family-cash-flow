@@ -793,19 +793,19 @@ def test_seven_day_sample_leads_to_the_month(page, guard):
         ),
         (
             "See what's coming",
-            "Your $850 credit card payment and $900 auto insurance bill are already in the plan.",
+            "Your $850 credit card payment and $900 auto insurance bill are coming up.",
         ),
         (
-            "See a planned savings transfer",
-            "This $2,000 transfer to savings was entered as a planned decision.",
+            "Make your money work harder",
+            "this household plans to move $2,000 into savings",
         ),
         (
             "Look ahead to payday",
             f"Your $2,800 paycheck arrives {payday.strftime('%B')} {payday.day}",
         ),
         (
-            "Keep the cushion, use the rest",
-            "how much to leave in checking",
+            "Make decisions with confidence",
+            "That's the power of knowing what's ahead.",
         ),
     ]
     for index, (title, body) in enumerate(titles, start=1):
@@ -822,9 +822,9 @@ def test_seven_day_sample_leads_to_the_month(page, guard):
             expect(page.locator("#previewTourTitle")).to_have_text(titles[0][0])
             page.locator("#previewTourNext").click()
         if index == 3:
-            expect(page.locator(".bw-tour-target--strong")).to_have_count(1)
-            expect(page.locator(".bw-tour-target--strong")).to_contain_text("Transfer to savings")
-            expect(page.locator(".bw-tour-target--strong")).to_contain_text("$4,650")
+            expect(page.locator(".bw-tour-target--strong")).to_have_count(0)
+            expect(page.locator(".bw-tour-target")).to_contain_text("Transfer to savings")
+            expect(page.locator(".bw-tour-target")).to_contain_text("$4,650")
             page.locator("#previewTourClose").click()
             expect(page.locator(".bw-tour-tooltip--open")).to_have_count(0)
             expect(page).to_have_url(re.compile(r"/preview/?$"))
@@ -838,7 +838,10 @@ def test_seven_day_sample_leads_to_the_month(page, guard):
             page.locator("#previewTourNext").click()
     page.locator("#previewTourNext").click()
     expect(page.locator("#previewTourTitle")).to_have_text("Ready to see what's ahead for your own money?")
-    expect(page.locator("#previewTourBody")).to_contain_text("Explore a full month of fictional finances")
+    expect(page.locator("#previewTourBody")).to_have_text(
+        "See how BalanceWhiz can help you make the most of your money and your time."
+    )
+    expect(page.locator("#previewTourTrial")).to_have_text("Free for 14 days · No credit card required")
     expect(page.locator("#previewTourExplore")).to_have_text("Explore a full month")
     expect(page.locator("#previewTourExplore")).to_have_attribute("href", "/preview/month/")
     expect(page.locator("#previewTourSignup")).to_have_text("Start my free forecast")
@@ -849,6 +852,7 @@ def test_seven_day_sample_leads_to_the_month(page, guard):
     expect(page.locator("#previewTourSignup")).to_have_text("Go to my forecast")
     expect(page.locator("#previewTourSignup")).to_have_attribute("href", "/calendar/")
     expect(page.locator("#previewSignup")).to_have_text("Go to my forecast")
+    expect(page.locator("#previewTourTrial")).to_be_hidden()
     page.evaluate("() => document.documentElement.setAttribute('data-bw-home-auth', 'out')")
     expect(page.locator("#previewTourSignup")).to_have_text("Start my free forecast")
     page.locator("#previewTourClose").click()

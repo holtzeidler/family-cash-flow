@@ -79,27 +79,24 @@
           dollars(card.amount) +
           " credit card payment and " +
           dollars(insurance.amount) +
-          " auto insurance bill are already in the plan."
+          " auto insurance bill are coming up. See how they'll affect your checking balance before they're due."
         );
       },
       spot: '[data-preview~="upcoming"]',
     },
     {
-      title: "See a planned savings transfer",
+      title: "Make your money work harder",
       body: function () {
         var transfer = STORY[TRANSFER_OFFSET].txns[0];
         return (
-          "This " +
+          "With upcoming bills accounted for, this household plans to move " +
           dollars(transfer.amount) +
-          " transfer to savings was entered as a planned decision. After it, checking is " +
-          dollars(STORY[TRANSFER_OFFSET].end) +
-          ", still above the " +
+          " into savings while keeping its checking balance above its " +
           dollars(BUFFER) +
           " cushion."
         );
       },
       spot: '[data-preview~="savings"]',
-      emphasize: '[data-preview~="savings"]',
     },
     {
       title: "Look ahead to payday",
@@ -118,8 +115,15 @@
       spot: '[data-preview~="payday"]',
     },
     {
-      title: "Keep the cushion, use the rest",
-      body: "See how much to leave in checking, and how a planned expense or transfer changes the days ahead.",
+      title: "Make decisions with confidence",
+      body: function () {
+        var transfer = STORY[TRANSFER_OFFSET].txns[0];
+        return (
+          "Looking at the full forecast, this household can move " +
+          dollars(transfer.amount) +
+          " into savings, cover its upcoming expenses and stay above its preferred checking cushion. That's the power of knowing what's ahead."
+        );
+      },
       spot: "",
     },
   ];
@@ -273,12 +277,19 @@
 
   function applySampleSignupLinks() {
     var target = sampleSignupTarget();
-    ["previewSignup", "previewTourSignup"].forEach(function (id) {
-      var link = document.getElementById(id);
-      if (!link) return;
-      link.setAttribute("href", target.href);
-      link.textContent = target.label;
-    });
+    var signedIn = document.documentElement.getAttribute("data-bw-home-auth") === "in";
+    var header = document.getElementById("previewSignup");
+    if (header) {
+      header.setAttribute("href", target.href);
+      header.textContent = target.label;
+    }
+    var tour = document.getElementById("previewTourSignup");
+    if (tour) {
+      tour.setAttribute("href", target.href);
+      tour.textContent = signedIn ? target.label : "Start my free forecast";
+    }
+    var trial = document.getElementById("previewTourTrial");
+    if (trial) trial.hidden = signedIn;
   }
 
   function ensureDialog() {
@@ -301,8 +312,9 @@
       '<button type="button" class="bw-tour-tooltip__cta" id="previewTourNext">Next</button>' +
       "</div>" +
       '<div class="preview-intro-choices" id="previewTourChoices" hidden>' +
-      '<a class="bw-tour-tooltip__cta" id="previewTourExplore" href="/preview/month/">Explore a full month</a>' +
-      '<a class="bw-tour-tooltip__cta preview-tour-link--quiet" id="previewTourSignup" href="/account-setup/?fresh=1">Create my forecast</a>' +
+      '<a class="bw-tour-tooltip__cta" id="previewTourSignup" href="/account-setup/?fresh=1">Start my free forecast</a>' +
+      '<p class="preview-tour-trial" id="previewTourTrial">Free for 14 days · No credit card required</p>' +
+      '<a class="bw-tour-tooltip__cta preview-tour-link--quiet" id="previewTourExplore" href="/preview/month/">Explore a full month</a>' +
       '<button type="button" class="bw-tour-tooltip__skip" id="previewTourDismiss">Not now</button>' +
       "</div>";
     document.body.appendChild(dialog);
@@ -487,7 +499,7 @@
       counter.hidden = true;
       title.textContent = "Ready to see what's ahead for your own money?";
       body.textContent =
-        "You've seen how income, bills, and a planned savings transfer fit together. Explore a full month of fictional finances, or start forecasting your own money.";
+        "See how BalanceWhiz can help you make the most of your money and your time.";
       actions.hidden = true;
       next.hidden = true;
       back.hidden = true;
@@ -509,7 +521,7 @@
     window.setTimeout(function () {
       if (!open) return;
       placeDialog(anchor);
-      var focusTarget = finale ? document.getElementById("previewTourExplore") : next;
+      var focusTarget = finale ? document.getElementById("previewTourSignup") : next;
       if (focusTarget && !focusTarget.hidden) focusTarget.focus();
     }, 0);
   }

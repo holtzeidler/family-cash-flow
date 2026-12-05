@@ -61,6 +61,12 @@ if (preview.indexOf("BW_SAMPLE_SCENARIO") === -1 || intro.indexOf("BW_SAMPLE_SCE
 if (preview.indexOf("See what's coming.") === -1) fail("month tour title");
 if (month.indexOf("../sample-scenario.js?v=2") === -1) fail("month page script");
 if (week.indexOf("./sample-scenario.js?v=2") === -1) fail("week page script");
+if (week.indexOf("./intro.js?v=7") === -1) fail("week tour script");
+if (intro.indexOf("Make your money work harder") === -1) fail("transfer step");
+if (intro.indexOf("Make decisions with confidence") === -1) fail("decision step");
+if (intro.indexOf("Start my free forecast") === -1) fail("tour signup");
+if (intro.indexOf("See a planned savings transfer") !== -1) fail("old transfer heading");
+if (week.indexOf("rgba(185, 28, 28") !== -1) fail("red tour highlight");
 if (week.indexOf("Put $2,000 to work.") === -1) fail("week insight");
 if (week.indexOf("What your forecast tells you") === -1) fail("week insight eyebrow");
 if (month.indexOf("#92400e") !== -1) fail("positive cushion is still orange");

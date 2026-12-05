@@ -132,11 +132,23 @@
       .preview-intro .cal-balance-status-pill--starting {
         cursor: default;
       }
-      .preview-intro .cal-cell.bw-tour-target.bw-tour-target--strong {
-        box-shadow:
-          0 0 0 3px rgba(185, 28, 28, 0.82),
-          0 0 0 8px rgba(185, 28, 28, 0.22),
-          0 8px 28px -10px rgba(127, 29, 29, 0.42) !important;
+      .preview-intro .preview-intro-choices .bw-tour-tooltip__cta {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        width: 100%;
+        text-align: center;
+      }
+      .preview-intro .preview-tour-trial {
+        margin: 0;
+        color: #243044;
+        font-size: 0.84rem;
+        font-weight: 650;
+        line-height: 1.35;
+        text-align: center;
+      }
+      .preview-intro .preview-tour-trial[hidden] {
+        display: none !important;
       }
       .preview-intro .bw-tour-tooltip__close {
         margin-left: auto;
@@ -382,6 +394,6 @@
     </div>
     <script src="./sample-scenario.js?v=2"></script>
     <script src="./sample-forecast-cta.js?v=1"></script>
-    <script src="./intro.js?v=6"></script>
+    <script src="./intro.js?v=7"></script>
   </body>
 </html>
