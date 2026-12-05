@@ -1262,11 +1262,35 @@ body.landing-page:not(.learn-page) .landing-hero__proof .landing-bank-compare__c
   justify-content: space-between;
   gap: 0.75rem;
 }
+body.landing-page:not(.learn-page) .landing-hero__proof .landing-bank-compare__card--bank .landing-bank-compare__cardTitle{
+  flex: 0 0 auto;
+  white-space: nowrap;
+}
 body.landing-page:not(.learn-page) .landing-hero__proof .landing-bank-compare__bankOnly{
   display: flex;
   align-items: baseline;
+  justify-content: flex-end;
   gap: 0.5rem;
+  min-width: 0;
   padding: 0;
+}
+body.landing-page:not(.learn-page) .landing-hero__proof .landing-bank-compare__flowLabel{
+  min-width: 0;
+  text-align: right;
+}
+@media (max-width: 360px){
+  body.landing-page:not(.learn-page) .landing-hero__proof .landing-bank-compare__card--bank{
+    flex-wrap: wrap;
+    row-gap: 0.15rem;
+  }
+  body.landing-page:not(.learn-page) .landing-hero__proof .landing-bank-compare__bankOnly{
+    flex: 1 1 100%;
+    justify-content: space-between;
+  }
+  body.landing-page:not(.learn-page) .landing-hero__proof .landing-bank-compare__flowLabel{
+    text-align: left;
+    white-space: nowrap;
+  }
 }
 body.landing-page:not(.learn-page) .landing-hero__proof .landing-bank-compare__forecast{
   padding: 0.55rem 0.62rem 0.5rem;
@@ -1307,7 +1331,7 @@ body.landing-page:not(.learn-page) .landing-hero__proof .landing-bank-compare__p
   color: #0b3d2e;
 }
 body.landing-page:not(.learn-page) .landing-hero__proof .landing-bank-compare__planScope{
-  margin: 0.28rem 0 0;
+  margin: 0;
   color: rgba(11, 61, 46, 0.52);
   font-size: 0.62rem;
   font-weight: 650;
