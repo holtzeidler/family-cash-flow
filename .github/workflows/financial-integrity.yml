@@ -50,3 +50,6 @@ jobs:
         env:
           TEST_POSTGRES_URL: postgresql://ci:ci@localhost:5432/balancewhiz_ci
         run: python -m pytest backend/tests/test_db_connection_health_postgres.py -q
+
+      - name: One session check per request
+        run: python -m pytest backend/tests/test_request_session_reuse.py -q

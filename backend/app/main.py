@@ -14,6 +14,7 @@ import ssl
 import threading
 import time
 from collections import defaultdict
+from contextvars import ContextVar
 from email.message import EmailMessage
 from datetime import date, datetime, timedelta, timezone
 from decimal import Decimal
@@ -811,12 +812,21 @@ engine = create_engine(
 )
 SessionLocal = sessionmaker(bind=engine, autoflush=False, autocommit=False)
 
+# Per-request state set by touch_user_last_seen: the request's DB session (so the token check
+# reuses its connection) and the user id whose session was already found current.
+_request_auth: ContextVar[Optional[dict]] = ContextVar("request_auth", default=None)
+
 
 def get_db():
     db = SessionLocal()
+    shared = _request_auth.get()
+    if shared is not None:
+        shared.setdefault("db", db)
     try:
         yield db
     finally:
+        if shared is not None and shared.get("db") is db:
+            del shared["db"]
         db.close()
 
 
@@ -970,6 +980,9 @@ def get_current_user_id(access_token: Optional[str]) -> int:
     if user_id is None or token_version is None:
         raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Invalid session")
     _require_token_session_current(user_id, token_version)
+    shared = _request_auth.get()
+    if shared is not None and shared.get("token") == access_token:
+        shared["user_id"] = user_id
     return user_id
 
 
@@ -1011,10 +1024,14 @@ def _session_version_from_claims(payload: dict) -> Optional[int]:
 
 def _require_token_session_current(user_id: int, token_version: int) -> None:
     """Reject a token issued before this user's latest password change."""
-    with SessionLocal() as db:
-        row = db.execute(
-            select(User.session_version, User.email_verified_at).where(User.id == int(user_id))
-        ).one_or_none()
+    stmt = select(User.session_version, User.email_verified_at).where(User.id == int(user_id))
+    shared = _request_auth.get()
+    request_db = shared.get("db") if shared is not None else None
+    if request_db is not None:
+        row = request_db.execute(stmt).one_or_none()
+    else:
+        with SessionLocal() as db:
+            row = db.execute(stmt).one_or_none()
     if row is None or int(row[0]) != int(token_version) or row[1] is None:
         raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Invalid session")
 
@@ -2790,13 +2807,24 @@ if settings.CORS_ORIGINS:
 @app.middleware("http")
 async def touch_user_last_seen(request: Request, call_next):
     path = request.url.path
+    token = None
     if path.startswith("/api/") and path not in ("/api/health", "/api/debug/public-config"):
         if not path.startswith("/api/auth/login") and not path.startswith("/api/auth/register"):
             token = _read_access_token_from_request(request)
+    shared = {"token": token}
+    marker = _request_auth.set(shared)
+    try:
+        response = await call_next(request)
+    finally:
+        _request_auth.reset(marker)
+    if token:
+        # Routes that authenticate record the checked user; others still get the full check here.
+        user_id = shared.get("user_id")
+        if user_id is None:
             user_id = _decode_user_id_from_token_optional(token)
-            if user_id is not None:
-                _touch_last_seen_async(user_id)
-    return await call_next(request)
+        if user_id is not None:
+            _touch_last_seen_async(user_id)
+    return response
 
 
 @app.middleware("http")
