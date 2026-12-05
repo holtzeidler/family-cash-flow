@@ -1080,6 +1080,13 @@ body.landing-page:not(.learn-page) .landing-bank-compare__support{
   color: rgba(51, 65, 85, 0.78);
   text-align: center;
 }
+body.landing-page:not(.learn-page) .landing-bank-compare__supportLine{
+  display: block;
+}
+body.landing-page:not(.learn-page) .landing-bank-compare__supportLine--possible{
+  color: #0b3d2e;
+  font-weight: 700;
+}
 
 @media (min-width: 900px){
   body.landing-page:not(.learn-page) .landing-bank-compare{
