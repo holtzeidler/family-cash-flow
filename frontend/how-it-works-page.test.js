@@ -46,6 +46,7 @@ check("home supporting line names the cash decision", home.indexOf("how much you
 check("home drops the five-day outlook", home.indexOf("Balance outlook") === -1);
 check("home drops the three-step cards", home.indexOf("Add what you know") === -1);
 check("home keeps the bank comparison", home.indexOf("$8,400") !== -1 && home.indexOf("&minus;$1,750") !== -1 && home.indexOf("+$2,800") !== -1 && home.indexOf("Planned transfer to savings") !== -1 && home.indexOf("$2,000") !== -1 && home.indexOf("$4,862") === -1);
+check("home hero outcome names bills and savings", home.indexOf("Bills covered. Savings on track.") !== -1 && home.indexOf("Upcoming expenses covered. Cushion maintained.") === -1);
 check("home links to how it works", home.indexOf('href="/learn/">How It Works<') !== -1);
 check("home caption distinguishes the bank from the forecast", home.indexOf("Your bank shows today&rsquo;s balance.") !== -1 && home.indexOf('landing-bank-compare__supportLine--possible">BalanceWhiz shows what&rsquo;s possible.') !== -1);
 check("home simplifies the money section", home.indexOf("Make managing your money simpler.") !== -1 && home.indexOf("See what&rsquo;s coming, what you need to keep in checking and what you can put to work &mdash; all in one place.") !== -1 && home.indexOf("When is that next insurance payment due?") === -1 && home.indexOf("No complicated budgets or spreadsheets required.") === -1);
