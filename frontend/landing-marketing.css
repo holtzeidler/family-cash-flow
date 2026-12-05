@@ -1170,9 +1170,9 @@ body.landing-page:not(.learn-page) .landing-bank-compare__supportLine--possible{
   body.landing-page:not(.learn-page) .landing-hero__text{
     margin-bottom: 16px;
   }
-  /* Inter's capital I sits further in than T or A. Pull this line left so the three stems share an edge. */
+  /* Half of the measured I-to-T sidebearing, so the stem stays within one pixel of T, A, and the line below. */
   body.landing-page:not(.learn-page) .landing-hero__line--in{
-    margin-left: -0.023em;
+    margin-left: -0.011em;
   }
 
   body.landing-page:not(.learn-page) .landing-hero__ctaGroup{
