@@ -1250,13 +1250,16 @@ body.landing-page:not(.learn-page) .home-next__more a{
   text-decoration: underline;
   text-underline-offset: 0.18em;
 }
+body.landing-page:not(.learn-page) .landing-shell > .landing-offer.home-close{
+  background: #eef5f1;
+  border-radius: 18px;
+}
 body.landing-page:not(.learn-page) .landing-shell > .landing-offer .landing-offer__panel{
   border: none;
-  border-top: 1px solid rgba(11, 61, 46, 0.12);
   border-radius: 0;
   background: none;
   box-shadow: none;
-  padding: 1.15rem 0 0.15rem;
+  padding: 1.7rem 1.25rem 1.45rem;
   max-width: 36rem;
 }
 @media (min-width: 900px){
@@ -1281,9 +1284,22 @@ body.landing-page:not(.learn-page) .landing-hero__kicker{
 }
 
 body.landing-page:not(.learn-page) .home-benefits{
+  position: relative;
   width: min(100%, 46rem);
   margin-inline: auto;
+  padding: 1.65rem 0 1.45rem;
   text-align: left;
+  isolation: isolate;
+}
+body.landing-page:not(.learn-page) .home-benefits::before{
+  content: "";
+  position: absolute;
+  z-index: -1;
+  top: 0;
+  bottom: 0;
+  left: calc(50% - 50vw);
+  width: 100vw;
+  background: #f4f8f6;
 }
 
 body.landing-page:not(.learn-page) .home-benefits__title{
@@ -1336,6 +1352,19 @@ body.landing-page:not(.learn-page) .home-benefits__text{
   font-weight: 500;
   line-height: 1.45;
   color: rgba(71, 85, 105, 0.92);
+}
+body.landing-page:not(.learn-page) .home-benefits__more{
+  margin: 1.35rem 0 0;
+  text-align: center;
+  font-size: 1.02rem;
+  font-weight: 650;
+  line-height: 1.4;
+}
+body.landing-page:not(.learn-page) .home-benefits__more a{
+  color: #0b3d2e;
+  font-weight: 650;
+  text-decoration: underline;
+  text-underline-offset: 0.18em;
 }
 
 @media (min-width: 760px){

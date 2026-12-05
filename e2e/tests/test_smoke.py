@@ -55,7 +55,7 @@ def test_public_pages(page, guard):
 
     learn = page.goto("/learn/")
     assert_route_ok(learn, "/learn/")
-    expect(page.get_by_role("heading", name="See your cash flow before it happens.")).to_be_visible()
+    expect(page.get_by_role("heading", name="See where your money is headed.")).to_be_visible()
     assert_no_horizontal_overflow(page)
 
     pricing = page.goto("/plans/")
