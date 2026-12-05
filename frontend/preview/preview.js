@@ -5,48 +5,39 @@
 (function () {
   "use strict";
 
-  var BUFFER = 1500;
-  var OPENING = 4850;
+  var scenario = window.BW_SAMPLE_SCENARIO;
+  var BUFFER = scenario.BUFFER;
+  var OPENING = scenario.TODAY_BALANCE;
   var PHONE_QUERY = "(max-width: 900px)";
-  // Offsets are days from the visitor's current date. The low point stays 4 days ahead.
-  var LOW_OFFSET = 4;
-  var PAY_OFFSET = 6;
-  var DEMO_OFFSET = -4;
-  var RECONCILED_OFFSET = -3;
-  var ADJUSTED_OFFSET = 10;
-  var DEMO_BANK = 1925;
-  var ADJUSTED_BANK = 3240;
-  var SERIES = [
-    { offset: -8, name: "Groceries", amount: -180, note: "Weekly groceries" },
-    { offset: -6, name: "Mortgage", amount: -2400, note: "Monthly mortgage" },
-    { offset: -4, name: "Utilities", amount: -210, note: "Electric and water" },
-    { offset: 3, name: "Credit card", amount: -660, note: "Card payment" },
-    { offset: 4, name: "Insurance", amount: -1250, note: "Auto insurance" },
-    { offset: 6, name: "Paycheck", amount: 3400, note: "Payday" },
-    { offset: 10, name: "Groceries", amount: -190, note: "Weekly groceries" },
-    { offset: 14, name: "Car repair", amount: -420, note: "Occasional repair" },
-    { offset: 18, name: "Credit card", amount: -650, note: "Second card payment" },
-  ];
+  var LOW_OFFSET = scenario.LOW_OFFSET;
+  var PAY_OFFSET = scenario.PAY_OFFSET;
+  var TRANSFER_OFFSET = scenario.TRANSFER_OFFSET;
+  var DEMO_OFFSET = scenario.DEMO_OFFSET;
+  var RECONCILED_OFFSET = scenario.RECONCILED_OFFSET;
+  var ADJUSTED_OFFSET = scenario.ADJUSTED_OFFSET;
+  var DEMO_BANK = scenario.TODAY_BALANCE + scenario.DEMO_BANK_DELTA;
+  var ADJUSTED_BANK = scenario.ADJUSTED_BANK;
+  var SERIES = scenario.SERIES;
   var STEPS = [
     {
       title: "Look ahead",
-      body: "See upcoming income, expenses, and the checking balance each day.",
+      body: "See upcoming income, expenses, and the checking balance for each day.",
       spot: "#preview-calendar",
     },
     {
-      title: "Spot a problem",
-      body: "The low point shows up before payday, while there is still time to plan.",
+      title: "See what's coming.",
+      body: "A planned $4,000 transfer to savings is already on the calendar. Checking stays above the $2,500 cushion.",
       spot: "#sidebarLowBalanceBanner",
     },
     {
       title: "Keep your forecast accurate",
-      body: "When your actual bank balance differs from your forecast, update it here. BalanceWhiz adjusts future projections without changing your history.",
+      body: "When your actual checking balance differs from the forecast, update it here. Future days continue from that balance. Nothing is saved.",
       spot: "#previewReconcile",
       openPanel: "reconcile",
     },
     {
       title: "Explore",
-      body: "Try adding an unexpected expense and see how it changes your future balance. It's a safe way to explore — nothing is saved.",
+      body: "Try a purchase, such as $1,500 for furniture, and see how the days ahead change. Nothing is saved.",
       spot: "#previewExplore",
       openPanel: "explore",
     },
@@ -59,8 +50,9 @@
 
   var todayDate = dateOnly(new Date());
   var lowDate = addDays(todayDate, LOW_OFFSET);
-  var year = lowDate.getFullYear();
-  var monthIndex = lowDate.getMonth();
+  var focusDate = addDays(todayDate, TRANSFER_OFFSET);
+  var year = focusDate.getFullYear();
+  var monthIndex = focusDate.getMonth();
   var extra = null;
   var reconciled = false;
   var rangeMode = "agenda";
@@ -271,12 +263,13 @@
 
   function groupsFor(day) {
     var groups = ["balances"];
-    var lowIso = isoOf(addDays(todayDate, LOW_OFFSET));
+    var transferIso = isoOf(addDays(todayDate, TRANSFER_OFFSET));
     var payIso = isoOf(addDays(todayDate, PAY_OFFSET));
     if (day.opening) groups.push("start");
-    if (day.iso < payIso && day.txns.some(function (txn) { return txn.amount < 0 && !txn.hypothetical; })) groups.push("upcoming");
-    if (day.iso === lowIso) groups.push("pressure");
-    if (day.iso === payIso) groups.push("move");
+    if (day.iso === isoOf(todayDate)) groups.push("today");
+    if (day.txns.some(function (txn) { return txn.amount < 0 && !txn.hypothetical; })) groups.push("upcoming");
+    if (day.iso === transferIso) groups.push("savings");
+    if (day.iso === payIso) groups.push("payday");
     return groups.join(" ");
   }
 
@@ -498,7 +491,7 @@
       banner.className = "calendar-low-balance calendar-low-balance--sidebar calendar-low-balance--inset is-muted is-suggestion";
       banner.innerHTML =
         '<div class="preview-cash"><div class="preview-cash__body">' +
-        '<p class="preview-cash__kicker">Within your minimum</p>' +
+        '<p class="preview-cash__kicker">Above your cushion</p>' +
         '<p class="preview-cash__date"><strong id="previewLowBalance">' +
         wholeMoney(model.low.end) +
         "</strong> on " +
@@ -507,7 +500,7 @@
         wholeMoney(gap) +
         " above your " +
         wholeMoney(BUFFER) +
-        " minimum.</p></div></div>";
+        " cushion.</p></div></div>";
     }
     banner.style.display = "flex";
   }
@@ -642,7 +635,9 @@
     var day;
     for (day = 1; day <= count; day += 1) html += '<option value="' + day + '">' + label + " " + day + "</option>";
     select.innerHTML = html;
-    if (lowDate.getFullYear() === year && lowDate.getMonth() === monthIndex) current = lowDate.getDate();
+    var transferDate = addDays(todayDate, TRANSFER_OFFSET);
+    if (transferDate.getFullYear() === year && transferDate.getMonth() === monthIndex) current = transferDate.getDate();
+    else if (lowDate.getFullYear() === year && lowDate.getMonth() === monthIndex) current = lowDate.getDate();
     else if (current < 1 || current > count) current = 1;
     select.value = String(current);
   }

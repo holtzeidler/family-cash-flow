@@ -753,9 +753,9 @@
                   <p>See how entering an actual checking balance updates future projections.</p>
                   <p id="previewReconcileLead">Fictional example. This is not your bank balance.</p>
                   <dl class="preview-demo__rows">
-                    <div><dt>Forecast</dt><dd id="previewReconcileForecast">$2,060</dd></div>
-                    <div><dt>Fictional bank balance</dt><dd id="previewReconcileBank">$1,925</dd></div>
-                    <div><dt>Difference</dt><dd id="previewReconcileDiff">−$135</dd></div>
+                    <div><dt>Forecast</dt><dd id="previewReconcileForecast">$12,400</dd></div>
+                    <div><dt>Fictional bank balance</dt><dd id="previewReconcileBank">$12,250</dd></div>
+                    <div><dt>Difference</dt><dd id="previewReconcileDiff">−$150</dd></div>
                   </dl>
                   <p class="preview-demo__note">Future days continue from the bank balance. Earlier days stay the same. Nothing is saved.</p>
                   <div class="preview-demo__actions">
@@ -772,12 +772,12 @@
                   </svg>
                 </summary>
                 <div class="preview-demo__body">
-                  <p>See how an extra purchase could affect your future balance. Nothing is saved.</p>
+                  <p>Try a purchase, such as $1,500 for furniture, and see how the days ahead change. Nothing is saved.</p>
                   <form id="previewWhatIfForm">
                     <div class="preview-modal__row">
                       <label>
                         Expense amount
-                        <input id="previewExpenseAmount" name="amount" type="text" inputmode="decimal" autocomplete="off" enterkeyhint="done" spellcheck="false" placeholder="e.g., 500" />
+                        <input id="previewExpenseAmount" name="amount" type="text" inputmode="decimal" autocomplete="off" enterkeyhint="done" spellcheck="false" placeholder="e.g., 1,500" />
                       </label>
                       <label>
                         Date in this month
@@ -915,7 +915,8 @@
       </div>
     </div>
 
+    <script src="../sample-scenario.js?v=1"></script>
     <script src="../sample-forecast-cta.js?v=1"></script>
-    <script src="../preview.js?v=21"></script>
+    <script src="../preview.js?v=22"></script>
   </body>
 </html>

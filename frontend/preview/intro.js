@@ -5,23 +5,13 @@
 (function () {
   "use strict";
 
-  // Keep these in step with frontend/preview/preview.js so this week matches the month sample.
-  var BUFFER = 1500;
-  var OPENING = 4850;
-  var LOW_OFFSET = 4;
-  var PAY_OFFSET = 6;
+  var scenario = window.BW_SAMPLE_SCENARIO;
+  var BUFFER = scenario.BUFFER;
+  var OPENING = scenario.TODAY_BALANCE;
+  var PAY_OFFSET = scenario.PAY_OFFSET;
+  var TRANSFER_OFFSET = scenario.TRANSFER_OFFSET;
   var WEEK_LENGTH = 7;
-  var SERIES = [
-    { offset: -8, name: "Groceries", amount: -180 },
-    { offset: -6, name: "Mortgage", amount: -2400 },
-    { offset: -4, name: "Utilities", amount: -210 },
-    { offset: 3, name: "Credit card", amount: -660 },
-    { offset: 4, name: "Insurance", amount: -1250 },
-    { offset: 6, name: "Paycheck", amount: 3400 },
-    { offset: 10, name: "Groceries", amount: -190 },
-    { offset: 14, name: "Car repair", amount: -420 },
-    { offset: 18, name: "Credit card", amount: -650 },
-  ];
+  var SERIES = scenario.SERIES;
 
   function buildWeek() {
     var balance = OPENING;
@@ -41,8 +31,8 @@
       var group = "rest";
       if (offset === 0) group = "start";
       else if (offset === PAY_OFFSET) group = "payday";
-      else if (offset === LOW_OFFSET) group = "upcoming problem shortage";
-      else if (event && event.amount < 0) group = balance < BUFFER ? "upcoming problem" : "upcoming";
+      else if (offset === TRANSFER_OFFSET) group = "savings";
+      else if (event && event.amount < 0) group = "upcoming";
       rows.push({
         group: group,
         txns: txns,
@@ -80,39 +70,36 @@
       spot: '[data-preview~="start"]',
     },
     {
-      title: "See upcoming bills",
+      title: "See what's coming",
       body: function () {
-        var card = STORY[3].txns[0];
-        var insurance = STORY[LOW_OFFSET].txns[0];
+        var card = STORY[2].txns[0];
+        var insurance = STORY[4].txns[0];
         return (
           "Your " +
           dollars(card.amount) +
           " credit card payment and " +
           dollars(insurance.amount) +
-          " insurance bill bring your balance from " +
-          dollars(STORY[0].end) +
-          " down to " +
-          dollars(STORY[LOW_OFFSET].end) +
-          "."
+          " auto insurance bill are already in the plan."
         );
       },
       spot: '[data-preview~="upcoming"]',
     },
     {
-      title: "Spot problems before they happen",
+      title: "See a planned savings transfer",
       body: function () {
+        var transfer = STORY[TRANSFER_OFFSET].txns[0];
         return (
-          "Your balance drops below your " +
+          "This " +
+          dollars(transfer.amount) +
+          " transfer to savings was entered as a planned decision. After it, checking is " +
+          dollars(STORY[TRANSFER_OFFSET].end) +
+          ", still above the " +
           dollars(BUFFER) +
-          " safety cushion, then falls to " +
-          dollars(STORY[LOW_OFFSET].end) +
-          " on " +
-          longDate(LOW_OFFSET) +
-          " — before your next paycheck."
+          " cushion."
         );
       },
-      spot: '[data-preview~="problem"]',
-      emphasize: '[data-preview~="shortage"]',
+      spot: '[data-preview~="savings"]',
+      emphasize: '[data-preview~="savings"]',
     },
     {
       title: "Look ahead to payday",
@@ -123,16 +110,16 @@
           dollars(paycheck.amount) +
           " paycheck arrives " +
           longDate(PAY_OFFSET) +
-          ", bringing your balance back to " +
+          ", bringing the balance to " +
           dollars(STORY[PAY_OFFSET].end) +
-          ". But now you know about the shortage before it happens."
+          "."
         );
       },
       spot: '[data-preview~="payday"]',
     },
     {
-      title: "Know what's coming. Make decisions with confidence.",
-      body: "See whether you can afford a purchase, move money into savings, or need to wait until payday — before making a decision.",
+      title: "Keep the cushion, use the rest",
+      body: "See how much to leave in checking, and how a planned expense or transfer changes the days ahead.",
       spot: "",
     },
   ];
@@ -500,7 +487,7 @@
       counter.hidden = true;
       title.textContent = "Ready to see what's ahead for your own money?";
       body.textContent =
-        "You've seen how BalanceWhiz helps you spot a cash shortage before it happens. Explore a full month of fictional finances, or start forecasting your own money.";
+        "You've seen how income, bills, and a planned savings transfer fit together. Explore a full month of fictional finances, or start forecasting your own money.";
       actions.hidden = true;
       next.hidden = true;
       back.hidden = true;

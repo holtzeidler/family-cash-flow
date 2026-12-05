@@ -1,0 +1,76 @@
+var fs = require("fs");
+var path = require("path");
+var vm = require("vm");
+
+var scenarioPath = path.join(__dirname, "sample-scenario.js");
+var preview = fs.readFileSync(path.join(__dirname, "preview.js"), "utf8");
+var intro = fs.readFileSync(path.join(__dirname, "intro.js"), "utf8");
+var month = fs.readFileSync(path.join(__dirname, "month/index.html"), "utf8");
+var week = fs.readFileSync(path.join(__dirname, "index.html"), "utf8");
+var context = { window: {}, console: console };
+vm.runInNewContext(fs.readFileSync(scenarioPath, "utf8"), context);
+var scenario = context.window.BW_SAMPLE_SCENARIO;
+
+function fail(message) {
+  throw new Error(message);
+}
+
+function balanceOn(offset, extra) {
+  var balance = scenario.TODAY_BALANCE;
+  var low = { offset: 0, end: balance };
+  var cursor;
+  for (cursor = 0; cursor <= scenario.FINAL_PAY_OFFSET; cursor += 1) {
+    scenario.SERIES.forEach(function (item) {
+      if (item.offset === cursor) balance += item.amount;
+    });
+    if (extra && extra.offset === cursor) balance -= extra.amount;
+    if (balance < low.end) low = { offset: cursor, end: balance };
+  }
+  var at = scenario.TODAY_BALANCE;
+  for (cursor = 0; cursor <= offset; cursor += 1) {
+    scenario.SERIES.forEach(function (item) {
+      if (item.offset === cursor) at += item.amount;
+    });
+    if (extra && extra.offset === cursor) at -= extra.amount;
+  }
+  return { at: at, low: low };
+}
+
+var baseline = balanceOn(scenario.FINAL_PAY_OFFSET);
+if (scenario.TODAY_BALANCE !== 12400) fail("today");
+if (scenario.BUFFER !== 2500) fail("cushion");
+if (baseline.low.end !== 4380 || baseline.low.offset !== 17) fail("low " + baseline.low.end);
+if (baseline.at !== 7780) fail("final " + baseline.at);
+var transfer = scenario.SERIES.filter(function (item) { return item.offset === 5; })[0];
+if (!transfer || transfer.amount !== -4000 || transfer.offset >= 7) fail("transfer");
+var furniture = balanceOn(scenario.FINAL_PAY_OFFSET, { offset: 8, amount: 1500 });
+if (furniture.low.end !== 2880) fail("furniture " + furniture.low.end);
+if (furniture.low.end < scenario.BUFFER) fail("furniture crossed the cushion");
+var warning = balanceOn(scenario.FINAL_PAY_OFFSET, { offset: 8, amount: 2000 });
+if (!(warning.low.end < scenario.BUFFER)) fail("warning case stayed above the cushion");
+
+["Spot a problem", "shortage", "4850", "1925", "3240"].forEach(function (stale) {
+  if (preview.indexOf(stale) !== -1) fail("preview still has " + stale);
+  if (intro.indexOf(stale) !== -1) fail("intro still has " + stale);
+});
+if (preview.indexOf("BW_SAMPLE_SCENARIO") === -1 || intro.indexOf("BW_SAMPLE_SCENARIO") === -1) {
+  fail("previews do not share the scenario");
+}
+if (preview.indexOf("See what's coming.") === -1) fail("month tour title");
+if (month.indexOf("../sample-scenario.js?v=1") === -1) fail("month page script");
+if (week.indexOf("./sample-scenario.js?v=1") === -1) fail("week page script");
+if (transfer.note.indexOf("does not move the money") === -1) fail("transfer note");
+
+function addDays(date, count) {
+  var next = new Date(date.getFullYear(), date.getMonth(), date.getDate());
+  next.setDate(next.getDate() + count);
+  return next;
+}
+var yearEnd = addDays(new Date(2026, 11, 30), scenario.TRANSFER_OFFSET);
+if (yearEnd.getFullYear() !== 2027 || yearEnd.getMonth() !== 0 || yearEnd.getDate() !== 4) fail("year boundary");
+var lowDay = addDays(new Date(2026, 11, 30), scenario.LOW_OFFSET);
+if (lowDay.getMonth() !== 0 || lowDay.getDate() !== 16) fail("low crosses the year");
+var monthEnd = addDays(new Date(2026, 0, 31), 2);
+if (monthEnd.getMonth() !== 1 || monthEnd.getDate() !== 2) fail("month boundary");
+
+console.log("sample-scenario.test.js ok");

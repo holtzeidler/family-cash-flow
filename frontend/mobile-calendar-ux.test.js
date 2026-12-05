@@ -419,12 +419,12 @@ assert.ok(
 );
 
 assert.ok(
-  previewHtml.indexOf("See how an extra purchase could affect your future balance. Nothing is saved.") >= 0,
+  previewHtml.indexOf("Try a purchase, such as $1,500 for furniture, and see how the days ahead change. Nothing is saved.") >= 0,
   "hypothetical copy is short and says nothing is saved"
 );
 assert.ok(previewHtml.indexOf("See impact") >= 0, "sample forecast has an explicit See impact control");
 assert.ok(previewHtml.indexOf("Reset scenario") >= 0, "sample forecast has a Reset scenario control");
-assert.ok(previewHtml.indexOf("e.g., 500") >= 0, "amount field uses an example placeholder");
+assert.ok(previewHtml.indexOf("e.g., 1,500") >= 0, "amount field uses an example placeholder");
 assert.ok(previewHtml.indexOf(">Added<") < 0, "ambiguous Added status is gone");
 assert.ok(preview.indexOf("applyHypotheticalExpense") >= 0, "hypothetical expense has an explicit apply path");
 assert.ok(
