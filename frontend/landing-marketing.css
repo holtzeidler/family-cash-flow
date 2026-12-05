@@ -904,7 +904,7 @@ body.landing-page:not(.learn-page) .top-nav__links{
 
 body.landing-page:not(.learn-page) .landing-main{
   flex: 0 0 auto;
-  padding: 0 0 clamp(0.4rem, 0.9vw, 0.65rem);
+  padding: 0 0 var(--landing-section-gap);
 }
 
 body.landing-page:not(.learn-page) .landing-shell{
@@ -1170,9 +1170,9 @@ body.landing-page:not(.learn-page) .landing-bank-compare__supportLine--possible{
   body.landing-page:not(.learn-page) .landing-hero__text{
     margin-bottom: 16px;
   }
-  /* Half of the measured I-to-T sidebearing, so the stem stays within one pixel of T, A, and the line below. */
+  /* Measured at 41.344px / 2x: the I stem sat on the T crossbar tip. Moving it 2px right places that stem on the first full edge of the A. */
   body.landing-page:not(.learn-page) .landing-hero__line--in{
-    margin-left: -0.011em;
+    margin-left: 0.037em;
   }
 
   body.landing-page:not(.learn-page) .landing-hero__ctaGroup{
@@ -1257,40 +1257,29 @@ body.landing-page:not(.learn-page) .landing-hero__proof .landing-bank-compare__c
   padding: 0.72rem 0.85rem 0.68rem;
 }
 body.landing-page:not(.learn-page) .landing-hero__proof .landing-bank-compare__card--bank{
-  flex-direction: row;
-  align-items: center;
-  justify-content: space-between;
-  gap: 0.75rem;
+  flex-direction: column;
+  align-items: stretch;
+  justify-content: flex-start;
+  gap: 0.15rem;
+  text-align: left;
 }
 body.landing-page:not(.learn-page) .landing-hero__proof .landing-bank-compare__card--bank .landing-bank-compare__cardTitle{
   flex: 0 0 auto;
   white-space: nowrap;
+  text-align: left;
 }
 body.landing-page:not(.learn-page) .landing-hero__proof .landing-bank-compare__bankOnly{
   display: flex;
   align-items: baseline;
-  justify-content: flex-end;
-  gap: 0.5rem;
+  justify-content: space-between;
+  gap: 0.75rem;
+  width: 100%;
   min-width: 0;
   padding: 0;
 }
 body.landing-page:not(.learn-page) .landing-hero__proof .landing-bank-compare__flowLabel{
   min-width: 0;
-  text-align: right;
-}
-@media (max-width: 360px){
-  body.landing-page:not(.learn-page) .landing-hero__proof .landing-bank-compare__card--bank{
-    flex-wrap: wrap;
-    row-gap: 0.15rem;
-  }
-  body.landing-page:not(.learn-page) .landing-hero__proof .landing-bank-compare__bankOnly{
-    flex: 1 1 100%;
-    justify-content: space-between;
-  }
-  body.landing-page:not(.learn-page) .landing-hero__proof .landing-bank-compare__flowLabel{
-    text-align: left;
-    white-space: nowrap;
-  }
+  text-align: left;
 }
 body.landing-page:not(.learn-page) .landing-hero__proof .landing-bank-compare__forecast{
   padding: 0.55rem 0.62rem 0.5rem;
@@ -1429,6 +1418,9 @@ body.landing-page:not(.learn-page) .home-next__more a{
   font-weight: 650;
   text-decoration: underline;
   text-underline-offset: 0.18em;
+}
+body.landing-page:not(.learn-page) .app-footer{
+  margin-top: 0;
 }
 body.landing-page:not(.learn-page) .landing-shell > .landing-offer.home-close{
   background: #eef5f1;
