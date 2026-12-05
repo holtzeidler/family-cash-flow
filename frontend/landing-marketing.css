@@ -863,7 +863,7 @@ body.landing-page.learn-page .landing-shell > .learn-close.landing-offer .landin
   width: 100%;
   max-width: 36rem;
   margin-inline: auto;
-  padding: 1.85rem 1.35rem 1.7rem;
+  padding: 1.75rem 1.35rem;
   border: none;
   border-radius: 0;
   background: none;
@@ -884,7 +884,7 @@ body.landing-page.learn-page .landing-shell > .learn-close.landing-offer.landing
 }
 
 body.landing-page.learn-page .learn-close .landing-offer__footnote{
-  margin-top: 0.45rem;
+  margin-top: 0.1rem;
 }
 
 /* Homepage-only scale, spacing, and desktop rhythm.
@@ -1415,19 +1415,27 @@ body.landing-page:not(.learn-page) .landing-shell > .landing-offer .landing-offe
   border-radius: 0;
   background: none;
   box-shadow: none;
-  padding: 1.85rem 1.25rem 1.7rem;
+  padding: 1.75rem 1.25rem;
   max-width: 36rem;
 }
+body.landing-page:not(.learn-page) .home-close .landing-offer__action{
+  gap: 0.45rem;
+}
 body.landing-page:not(.learn-page) .home-close .landing-offer__footnote{
-  margin-top: 0.45rem;
+  margin-top: 0;
+}
+body.landing-page:not(.learn-page) .landing-shell > .landing-offer.home-close.landing-offer--simple .landing-offer__heading{
+  margin-bottom: 0;
+}
+body.landing-page:not(.learn-page) .landing-shell > .landing-offer.home-close.landing-offer--simple .landing-offer__main{
+  row-gap: 0.95rem;
 }
 @media (min-width: 900px){
-  body.landing-page:not(.learn-page) .landing-shell > .landing-offer .landing-offer__panel{
-    padding-top: 2rem;
-    padding-bottom: 1.7rem;
-  }
   body.landing-page:not(.learn-page) .landing-shell > .landing-offer.landing-offer--simple .landing-offer__main{
     row-gap: 0.9rem;
+  }
+  body.landing-page:not(.learn-page) .landing-shell > .landing-offer.home-close.landing-offer--simple .landing-offer__main{
+    row-gap: 0.95rem;
   }
 }
 
