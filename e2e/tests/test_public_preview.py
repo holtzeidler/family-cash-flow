@@ -465,15 +465,15 @@ def test_sample_forecast_signup_and_homepage(page, guard):
     expect(page.locator("#previewSignup")).to_be_visible()
     setup = page.goto("/account-setup/?fresh=1")
     assert_route_ok(setup, "/account-setup/")
-    expect(page.locator("#accountSetupWizardEyebrow")).to_have_text("Create your login")
+    expect(page.locator("#accountSetupWizardEyebrow")).to_have_text("Create your account")
     expect(page.locator("#accountSetupWizardSubeyebrow")).to_have_text(
-        "You're just a few minutes away from seeing your future checking balance."
+        "Start your 14-day free trial. No credit card required."
     )
     expect(page.locator("#accountSetupWizardReassurance")).to_have_text(
-        "Start with a 14-day free trial. No credit card required."
+        "Start your 14-day free trial. No credit card required."
     )
     expect(page.get_by_text("$5.99")).to_have_count(0)
-    expect(page.locator("#accountSetupBackToSample")).to_have_text("Back to sample forecast")
+    expect(page.locator("#accountSetupBackToSample")).to_have_text("Explore a sample forecast")
     expect(page.locator("#accountSetupBackToSample")).to_have_attribute("href", "/preview/")
     expect(page.locator("#homeLogoutBtn")).to_be_hidden()
     expect(page.locator("#homeForecastLink")).to_be_hidden()
