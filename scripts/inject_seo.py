@@ -30,7 +30,7 @@ def render_seo_block(cfg: dict, page: dict, prefix: str) -> str:
     og_image = site + cfg["ogImage"]
     og_image_alt = cfg.get(
         "ogImageAlt",
-        "BalanceWhiz — know your future checking balance. No bank connection required.",
+        "BalanceWhiz — The right money. In the right place. At the right time.",
     )
     theme = cfg.get("themeColor", "#0B3D2E")
     site_name = cfg.get("siteName", "BalanceWhiz")

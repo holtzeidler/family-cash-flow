@@ -13,7 +13,7 @@ from PIL import Image
 
 ROOT = Path(__file__).resolve().parents[1]
 LOGO = ROOT / "frontend" / "assets" / "balance-whiz-logo-on-accent.svg"
-OUT = ROOT / "frontend" / "assets" / "og-image.png"
+OUT = ROOT / "frontend" / "assets" / "og-image-v2.png"
 W, H = 1200, 630
 
 HTML = """<!doctype html>
