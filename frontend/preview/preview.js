@@ -36,7 +36,7 @@
           wholeMoney(Math.abs(transfer ? transfer.amount : 0)) +
           " transfer to savings is already on the calendar. Checking stays above the " +
           wholeMoney(BUFFER) +
-          " cushion."
+          " buffer."
         );
       },
       spot: "#sidebarLowBalanceBanner",
@@ -497,13 +497,13 @@
         wholeMoney(gap) +
         " below your " +
         wholeMoney(BUFFER) +
-        " safety cushion.</span></p>" +
+        " safety buffer.</span></p>" +
         "</div></div>";
     } else {
       banner.className = "calendar-low-balance calendar-low-balance--sidebar calendar-low-balance--inset is-muted is-suggestion";
       banner.innerHTML =
         '<div class="preview-cash"><div class="preview-cash__body">' +
-        '<p class="preview-cash__kicker">Above your cushion</p>' +
+        '<p class="preview-cash__kicker">Above your buffer</p>' +
         '<p class="preview-cash__date"><strong id="previewLowBalance">' +
         wholeMoney(model.low.end) +
         "</strong> on " +
@@ -512,7 +512,7 @@
         wholeMoney(gap) +
         " above your " +
         wholeMoney(BUFFER) +
-        " cushion.</p></div></div>";
+        " buffer.</p></div></div>";
     }
     banner.style.display = "flex";
   }

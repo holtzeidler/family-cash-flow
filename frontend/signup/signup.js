@@ -2049,7 +2049,7 @@ function canAdvanceAccountSetupAccountStep({
       return {
         ok: false,
         message:
-          "Enter today's available balance in Starting Balance (the first dollar field under Account name). The lower field is for your cushion only—not your current balance.",
+          "Enter today's available balance in Starting Balance (the first dollar field under Account name). The lower field is for your buffer only—not your current balance.",
         focusFieldId: "accountStartingBalance",
       };
     if (!accountStartingBalanceDate)

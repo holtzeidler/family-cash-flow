@@ -33,7 +33,7 @@ check("pricing supporting line names time and cash", plans.indexOf("Spend less t
 check("pricing drops interest-account copy", plans.indexOf("interest") === -1);
 check("pricing keeps both prices", plans.indexOf(">5.99<") !== -1 && plans.indexOf(">59.99<") !== -1 && plans.indexOf("Save 17%") !== -1 && plans.indexOf("Equivalent to $5.00/month, billed annually") !== -1 && plans.indexOf("save $11.89") !== -1);
 check("pricing keeps the signup and sample actions", plans.indexOf('href="/account-setup/?fresh=1"') !== -1 && plans.indexOf('href="/preview/"') !== -1 && plans.indexOf("Start my free forecast") !== -1 && plans.indexOf("Try a sample forecast") !== -1);
-check("pricing lists the included forecast tools", plans.indexOf("Everything included") !== -1 && plans.indexOf("Daily cash flow forecasting") !== -1 && plans.indexOf("Personalized checking cushion") !== -1 && plans.indexOf("See how planned changes affect your forecast") !== -1);
+check("pricing lists the included forecast tools", plans.indexOf("Everything included") !== -1 && plans.indexOf("Daily cash flow forecasting") !== -1 && plans.indexOf("Personalized checking buffer") !== -1 && plans.indexOf("See how planned changes affect your forecast") !== -1);
 check("pricing keeps one reassurance line", plans.indexOf("No bank connection required · About 10 minutes to set up · Cancel anytime") !== -1 && plans.indexOf("Simple pricing. No surprises.") === -1);
 check("pricing still discloses the trial", plans.indexOf("Free for 14 days · No credit card required") !== -1);
 check("how it works drops the homepage balance card", learn.indexOf("Balance outlook") === -1);

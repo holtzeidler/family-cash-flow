@@ -200,7 +200,7 @@ def test_sample_forecast_month_and_balances(page, guard):
     expect(page.locator("#previewNet")).to_have_text("$-4,250")
     expect(page.locator("#previewCashWarning")).to_have_count(0)
     expect(page.locator("#previewLowBalance")).to_have_text("$4,150")
-    expect(page.locator("#previewBufferGap")).to_have_text("$1,650 above your $2,500 cushion.")
+    expect(page.locator("#previewBufferGap")).to_have_text("$1,650 above your $2,500 buffer.")
     def cell(offset):
         return _cell(page, _iso(2026, 10, 15, offset))
 
@@ -235,7 +235,7 @@ def test_sample_forecast_month_and_balances(page, guard):
     page.locator("#calendarNextMonth").click()
     expect(page.locator("#previewMonthLabel")).to_have_text("November 2026")
     expect(page.locator("#previewLowBalance")).to_have_text("$4,030")
-    expect(page.locator("#previewBufferGap")).to_have_text("$1,530 above your $2,500 cushion.")
+    expect(page.locator("#previewBufferGap")).to_have_text("$1,530 above your $2,500 buffer.")
     expect(page.locator("#previewIncome")).to_have_text("$2,800")
     expect(page.locator("#previewExpenses")).to_have_text("$120")
     expect(_cell(page, "2026-11-01")).to_have_attribute("data-end", "4030")
@@ -302,7 +302,7 @@ def test_sample_forecast_hypothetical_and_reset(page, guard):
     expect(_cell(page, _iso(2026, 10, 15, 6))).to_have_attribute("data-end", "5950")
     expect(month_low).to_have_attribute("data-end", "2650")
     expect(page.locator("#previewLowBalance")).to_have_text("$2,650")
-    expect(page.locator("#previewBufferGap")).to_have_text("$150 above your $2,500 cushion.")
+    expect(page.locator("#previewBufferGap")).to_have_text("$150 above your $2,500 buffer.")
     expect(page.locator("#previewCashWarning")).to_have_count(0)
     expect(page.locator("#previewExpenses")).to_have_text("$8,550")
     expect(page.locator("#previewNet")).to_have_text("$-5,750")
@@ -315,7 +315,7 @@ def test_sample_forecast_hypothetical_and_reset(page, guard):
     expect(month_low).to_have_attribute("data-end", "1950")
     expect(month_low).to_have_class(re.compile(r"cal-cell--bal-warn"))
     expect(page.locator("#previewCashWarning")).to_contain_text(
-        "Your forecast drops to $1,950 on Oct 29 — $550 below your $2,500 safety cushion."
+        "Your forecast drops to $1,950 on Oct 29 — $550 below your $2,500 safety buffer."
     )
     page.locator("#previewReset").click()
     expect(page.locator("#previewExpenseAmount")).to_have_value("")
@@ -326,13 +326,13 @@ def test_sample_forecast_hypothetical_and_reset(page, guard):
     expect(month_low).to_have_attribute("data-end", "4150")
     expect(_cell(page, _iso(2026, 10, 15, 6))).to_have_attribute("data-end", "7450")
     expect(page.locator("#previewLowBalance")).to_have_text("$4,150")
-    expect(page.locator("#previewBufferGap")).to_have_text("$1,650 above your $2,500 cushion.")
+    expect(page.locator("#previewBufferGap")).to_have_text("$1,650 above your $2,500 buffer.")
     page.locator("#calendarNextMonth").click()
     expect(_cell(page, "2026-11-01")).to_have_attribute("data-end", "4030")
     _apply_hypothetical(page, "1500", "1")
     expect(_cell(page, "2026-11-01")).to_have_attribute("data-end", "2530")
     expect(page.locator("#previewLowBalance")).to_have_text("$2,530")
-    expect(page.locator("#previewBufferGap")).to_have_text("$30 above your $2,500 cushion.")
+    expect(page.locator("#previewBufferGap")).to_have_text("$30 above your $2,500 buffer.")
     expect(page.locator("#previewCashWarning")).to_have_count(0)
     page.locator("#previewReset").click()
     expect(_cell(page, "2026-11-01")).to_have_attribute("data-end", "4030")
@@ -389,7 +389,7 @@ def test_sample_forecast_reconciliation(page, guard):
     expect(cell(6)).to_have_attribute("data-end", "7300")
     expect(cell(14)).to_have_attribute("data-end", "4000")
     expect(page.locator("#previewLowBalance")).to_have_text("$4,000")
-    expect(page.locator("#previewBufferGap")).to_have_text("$1,500 above your $2,500 cushion.")
+    expect(page.locator("#previewBufferGap")).to_have_text("$1,500 above your $2,500 buffer.")
     expect(page.locator("#previewIncome")).to_have_text("$2,800")
     expect(page.locator("#previewExpenses")).to_have_text("$7,050")
     expect(page.locator("#previewNet")).to_have_text("$-4,250")
@@ -409,7 +409,7 @@ def test_sample_forecast_reconciliation(page, guard):
     expect(cell(14)).to_have_class(re.compile(r"cal-cell--bal-warn"))
     expect(cell(6)).to_have_attribute("data-end", "5100")
     expect(page.locator("#previewCashWarning")).to_contain_text(
-        "Your forecast drops to $1,800 on Oct 29 — $700 below your $2,500 safety cushion."
+        "Your forecast drops to $1,800 on Oct 29 — $700 below your $2,500 safety buffer."
     )
     expect(page.locator("#previewExpenses")).to_have_text("$9,250")
     expect(page.locator("#previewNet")).to_have_text("$-6,450")
@@ -598,7 +598,7 @@ def test_public_preview_mobile(page, guard):
     page.locator("#previewTourNext").click()
     expect(page.locator("#previewTourTitle")).to_have_text("See what's coming")
     expect(page.locator("#previewTourBody")).to_contain_text("planned $2,000 transfer to savings")
-    expect(page.locator("#previewTourBody")).to_contain_text("$2,500 cushion")
+    expect(page.locator("#previewTourBody")).to_contain_text("$2,500 buffer")
     _assert_sample_tour_placement(page)
     page.locator("#previewTourNext").click()
     expect(page.locator("#previewReconcile")).to_have_js_property("open", True)
@@ -640,7 +640,7 @@ def test_sample_forecast_rolls_across_new_year(page, guard):
     expect(page.locator("#previewMonthLabel")).to_have_text("January 2027")
     expect(page.locator("#previewCashWarning")).to_have_count(0)
     expect(page.locator("#previewLowBalance")).to_have_text("$4,030")
-    expect(page.locator("#previewBufferGap")).to_have_text("$1,530 above your $2,500 cushion.")
+    expect(page.locator("#previewBufferGap")).to_have_text("$1,530 above your $2,500 buffer.")
     expect(_cell(page, "2027-01-04")).to_have_attribute("data-end", "4650")
     expect(_cell(page, "2027-01-04")).to_contain_text("Transfer to savings")
     expect(_cell(page, "2027-01-16")).to_have_attribute("data-end", "4030")
