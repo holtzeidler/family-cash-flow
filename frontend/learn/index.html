@@ -6,13 +6,13 @@
     <script src="/ga.js?v=6"></script>
     <title>How It Works — BalanceWhiz</title>
     <!-- bw:seo-head -->
-    <meta name="description" content="Enter your checking balance, add the income and expenses you expect, and see the projected balance by day." />
+    <meta name="description" content="Get a clearer picture of your finances in three simple steps." />
     <link rel="canonical" href="https://balancewhiz.com/learn/" />
     <meta name="robots" content="index, follow" />
     <meta name="theme-color" content="#0B3D2E" />
     <meta property="og:site_name" content="BalanceWhiz" />
     <meta property="og:title" content="How It Works — BalanceWhiz" />
-    <meta property="og:description" content="Enter your checking balance, add the income and expenses you expect, and see the projected balance by day." />
+    <meta property="og:description" content="Get a clearer picture of your finances in three simple steps." />
     <meta property="og:url" content="https://balancewhiz.com/learn/" />
     <meta property="og:type" content="website" />
     <meta property="og:image" content="https://balancewhiz.com/assets/og-image.png" />
@@ -22,7 +22,7 @@
     <meta property="og:locale" content="en_US" />
     <meta name="twitter:card" content="summary_large_image" />
     <meta name="twitter:title" content="How It Works — BalanceWhiz" />
-    <meta name="twitter:description" content="Enter your checking balance, add the income and expenses you expect, and see the projected balance by day." />
+    <meta name="twitter:description" content="Get a clearer picture of your finances in three simple steps." />
     <meta name="twitter:image" content="https://balancewhiz.com/assets/og-image.png" />
     <meta name="twitter:image:alt" content="BalanceWhiz — know your future checking balance. Cash flow forecasting with no bank connection required." />
     <link rel="icon" href="../favicon.ico" sizes="any" />
@@ -45,7 +45,7 @@
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
     <link rel="stylesheet" href="../styles.css?v=962" />
-    <link rel="stylesheet" href="../landing-marketing.css?v=30" />
+    <link rel="stylesheet" href="../landing-marketing.css?v=36" />
     <script>window.API_BASE = "__API_BASE__";</script>
     <link rel="stylesheet" href="/public-auth.css?v=5" />
     <script src="/homepage-auth.js?v=4"></script>
@@ -89,118 +89,60 @@
       <main id="main-content" class="landing-main">
         <div class="landing-shell">
           <section class="how-works" aria-labelledby="howWorksTitle">
-            <p class="how-works__eyebrow">How it works.</p>
-            <h1 id="howWorksTitle" class="how-works__title">Your checking forecast, in three steps.</h1>
-            <p class="how-works__lede">Start with the balance you have today. Add what&rsquo;s coming in and going out. Then see the projected balance for each day.</p>
+            <p class="how-works__eyebrow">How it works</p>
+            <h1 id="howWorksTitle" class="how-works__title">See where your money is headed.</h1>
+            <p class="how-works__lede">Get a clearer picture of your finances in three simple steps.</p>
             <ol class="how-works__steps">
               <li class="how-works__step">
                 <span class="how-works__num" aria-hidden="true">1</span>
                 <div>
-                  <h2 class="how-works__stepTitle">Enter your checking balance</h2>
-                  <p class="how-works__stepBody">Start from the balance in checking right now.</p>
+                  <h2 class="how-works__stepTitle">Enter your starting balance</h2>
+                  <p class="how-works__stepBody">Start with what you have today.</p>
                 </div>
               </li>
               <li class="how-works__step">
                 <span class="how-works__num" aria-hidden="true">2</span>
                 <div>
-                  <h2 class="how-works__stepTitle">Add expected income and expenses</h2>
-                  <p class="how-works__stepBody">Paychecks, bills, transfers, and the larger costs you already know about.</p>
+                  <h2 class="how-works__stepTitle">Add income and expenses</h2>
+                  <p class="how-works__stepBody">Paychecks, bills, transfers and planned expenses.</p>
                 </div>
               </li>
               <li class="how-works__step">
                 <span class="how-works__num" aria-hidden="true">3</span>
                 <div>
-                  <h2 class="how-works__stepTitle">View your projected balance by day</h2>
-                  <p class="how-works__stepBody">See what will be in checking after each one lands.</p>
+                  <h2 class="how-works__stepTitle">See your forecast</h2>
+                  <p class="how-works__stepBody">View your projected balance for every day ahead.</p>
                 </div>
               </li>
             </ol>
           </section>
 
-          <div class="learn-sequence" aria-label="What BalanceWhiz helps you see">
-          <section
-            id="landingFutureSection"
-            class="learn-split landing-future landing-reveal"
-            aria-labelledby="learnPressureTitle"
-          >
-            <div class="learn-split__copy landing-future__intro">
-              <h2 id="learnPressureTitle" class="learn-split__title landing-future__title">Look further ahead</h2>
-              <p class="learn-split__lede landing-future__lede">See how larger expenses affect your checking balance weeks or months from now — and whether you&rsquo;re getting close to the cushion you want to keep.</p>
+          <section class="learn-motion landing-reveal" aria-labelledby="learnMotionTitle">
+            <div class="learn-motion__copy">
+              <h2 id="learnMotionTitle" class="learn-motion__title">See your money in motion.</h2>
+              <p class="learn-motion__lede">Know what to keep in checking and what you can put to work.</p>
             </div>
-            <div class="learn-split__visual landing-future__demo">
-              <div class="landing-future-viz landing-hero-viz" aria-label="Example 90-day balance outlook">
-                <div class="landing-hero-viz__hdr">
-                  <span class="landing-hero-viz__title">90-day outlook</span>
-                  <span class="landing-hero-viz__sub">Projected checking balance by month</span>
-                </div>
-                <div
-                  id="landingFutureMonths"
-                  class="landing-future-viz__months"
-                  role="list"
-                  aria-label="Monthly balance milestones"
-                ></div>
-                <div class="landing-future-viz__chartWrap">
-                  <svg
-                    class="landing-future-viz__svg"
-                    viewBox="0 0 500 140"
-                    preserveAspectRatio="xMidYMid meet"
-                    xmlns="http://www.w3.org/2000/svg"
-                    role="presentation"
-                  >
-                    <defs>
-                      <linearGradient id="landingFutureFillLearn" x1="0" y1="0" x2="0" y2="1">
-                        <stop offset="0%" stop-color="rgba(11, 61, 46, 0.09)" />
-                        <stop offset="100%" stop-color="rgba(11, 61, 46, 0)" />
-                      </linearGradient>
-                    </defs>
-                    <line class="landing-future-viz__bufferLine" x1="68" y1="102" x2="432" y2="102" />
-                    <text class="landing-future-viz__bufferLabel" x="458" y="114" text-anchor="end" dominant-baseline="middle">Your safety buffer</text>
-                    <path
-                      d="M84,36 L168,42 L252,76 L336,86 L424,44 L424,118 L84,118 Z"
-                      fill="url(#landingFutureFillLearn)"
-                    />
-                    <path
-                      class="landing-future-viz__line"
-                      d="M84,36 L168,42 L252,76 L336,86 L424,44"
-                      fill="none"
-                      stroke-linecap="round"
-                      stroke-linejoin="round"
-                    />
-                    <circle class="landing-future-viz__dot landing-future-viz__dot--start" cx="84" cy="36" r="3" />
-                    <circle class="landing-future-viz__dot landing-future-viz__dot--crunch" cx="336" cy="86" r="3.75" />
-                    <circle class="landing-future-viz__dot landing-future-viz__dot--end" cx="424" cy="44" r="3" />
-                    <text class="landing-future-viz__label landing-future-viz__label--start" x="92" y="14" text-anchor="start" dominant-baseline="middle">Today</text>
-                    <text
-                      id="landingFutureCrunchChartLabel"
-                      class="landing-future-viz__label landing-future-viz__label--crunch"
-                      x="328"
-                      y="64"
-                      text-anchor="end"
-                      dominant-baseline="middle"
-                    >
-                      Property tax
-                    </text>
-                    <text class="landing-future-viz__label landing-future-viz__label--end" x="458" y="30" text-anchor="end" dominant-baseline="middle">Sep</text>
-                  </svg>
-                </div>
-                <ul class="landing-hero-cal__markers landing-future-viz__markers" aria-label="Upcoming large expenses">
-                  <li class="landing-hero-cal__marker landing-hero-cal__marker--bill">
-                    <span class="landing-hero-cal__marker-dot" aria-hidden="true"></span>
-                    <span id="landingFutureCrunchLabel">Property tax payment due Nov 15</span>
-                  </li>
-                </ul>
-                <p class="landing-hero-cal__insight landing-future-viz__insight" role="note">
-                  <span id="landingFutureInsightCopy">Property taxes bring your balance within $140 of your safety buffer.</span>
-                </p>
-              </div>
-            </div>
+            <figure class="learn-motion__figure">
+              <picture>
+                <source media="(max-width: 640px)" srcset="../assets/how-it-works-sample-forecast-phone.png" width="764" height="2984" />
+                <img
+                  src="../assets/how-it-works-sample-forecast.png"
+                  width="2848"
+                  height="1392"
+                  alt="Sample BalanceWhiz monthly forecast showing daily checking balances, upcoming income and expenses, a planned $2,000 transfer to savings, and a balance that stays above the cushion."
+                  decoding="async"
+                />
+              </picture>
+              <p class="learn-motion__sample">
+                <a href="/preview/">Explore an interactive sample forecast <span class="learn-motion__arrow" aria-hidden="true">&rarr;</span></a>
+              </p>
+            </figure>
           </section>
-          </div>
 
           <section class="learn-rhythm learn-benefits landing-reveal" aria-labelledby="learnRhythmTitle">
             <div class="learn-rhythm__intro">
-              <h2 id="learnRhythmTitle" class="learn-rhythm__title">Enough detail to plan. Not another system to manage.</h2>
-              <p class="learn-rhythm__lede">Focus on the paychecks, bills, and larger expenses that change your checking balance.</p>
+              <h2 id="learnRhythmTitle" class="learn-rhythm__title">Easy to start. Easy to maintain.</h2>
+              <p class="learn-rhythm__lede">A clearer financial picture without another time-consuming routine.</p>
             </div>
             <ul class="learn-benefits__list">
               <li class="learn-benefits__item">
@@ -209,7 +151,7 @@
                 </span>
                 <div>
                   <h3 class="learn-benefits__title">Set it up once</h3>
-                  <p class="learn-benefits__body">Recurring income and bills carry forward automatically.</p>
+                  <p class="learn-benefits__body">Recurring income and expenses carry forward automatically.</p>
                 </div>
               </li>
               <li class="learn-benefits__item">
@@ -218,7 +160,7 @@
                 </span>
                 <div>
                   <h3 class="learn-benefits__title">Keep it current</h3>
-                  <p class="learn-benefits__body">Update your actual balance to keep your forecast grounded.</p>
+                  <p class="learn-benefits__body">Update your actual balance to keep your forecast accurate.</p>
                 </div>
               </li>
               <li class="learn-benefits__item">
@@ -226,19 +168,19 @@
                   <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="5" width="17" height="15.5" rx="2"/><path d="M3.5 10h17"/><path d="M8 3.5V7"/><path d="M16 3.5V7"/></svg>
                 </span>
                 <div>
-                  <h3 class="learn-benefits__title">Plan for upcoming expenses</h3>
-                  <p class="learn-benefits__body">Add vacations, home projects, and other one-time costs when you know they&rsquo;re coming.</p>
+                  <h3 class="learn-benefits__title">Adjust as life happens</h3>
+                  <p class="learn-benefits__body">Add upcoming expenses or adjust your plans as needed.</p>
                 </div>
               </li>
             </ul>
           </section>
 
           <section class="learn-deeper landing-reveal" aria-labelledby="learnDeeperTitle">
-            <h2 id="learnDeeperTitle" class="learn-deeper__title">Go deeper</h2>
+            <h2 id="learnDeeperTitle" class="learn-deeper__title">Explore more</h2>
             <ul class="learn-deeper__list">
-              <li><a href="/forecasting-vs-budgeting/">Forecast your cash flow without building a budget</a></li>
-              <li><a href="/safe-to-spend/">What cash is actually available?</a></li>
-              <li><a href="/recurring-and-irregular-expenses/">Forecast recurring and irregular expenses</a></li>
+              <li><a href="/forecasting-vs-budgeting/">Cash flow forecasting vs. budgeting <span class="learn-deeper__arrow" aria-hidden="true">&rarr;</span></a></li>
+              <li><a href="/safe-to-spend/">How much cash is actually available? <span class="learn-deeper__arrow" aria-hidden="true">&rarr;</span></a></li>
+              <li><a href="/recurring-and-irregular-expenses/">Planning for recurring and irregular expenses <span class="learn-deeper__arrow" aria-hidden="true">&rarr;</span></a></li>
             </ul>
           </section>
 
@@ -247,7 +189,6 @@
               <div class="landing-offer__main">
                 <div class="landing-offer__content">
                   <h2 class="landing-offer__heading">Ready to see what&rsquo;s ahead?</h2>
-                  <p class="landing-offer__subhead">Start with today&rsquo;s balance and what&rsquo;s coming up. See where your money is headed.</p>
                 </div>
                 <div class="landing-offer__action">
                   <a class="landing-offer__cta" href="/account-setup/?fresh=1">Start my free forecast</a>
@@ -274,7 +215,7 @@
                   decoding="async"
                 />
               </a>
-              <p class="app-footer__tagline">See your cash flow before it happens.</p>
+              <p class="app-footer__tagline">Make the most of your money. And your time.</p>
               <p class="app-footer__copyright">© 2026 BalanceWhiz</p>
               <p class="app-footer__madein">Built in Chicago</p>
             </div>
@@ -302,7 +243,6 @@
         </div>
       </footer>
     </div>
-    <script src="../landing-future-dates.js?v=3" defer></script>
     <script>
       (function () {
         var body = document.body;

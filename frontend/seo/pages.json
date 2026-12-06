@@ -27,7 +27,7 @@
     },
     "safe-to-spend/index.html": {
       "title": "What Cash Is Safe to Spend or Move — BalanceWhiz",
-      "description": "Today’s balance is not what you can spend or move. Separate money already spoken for, the cushion you want to keep, and what is actually available.",
+      "description": "Today’s balance is not what you can spend or move. Separate money already spoken for, the balance you want to keep, and what is actually available.",
       "canonicalPath": "/safe-to-spend/",
       "index": true
     },

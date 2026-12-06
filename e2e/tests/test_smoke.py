@@ -44,7 +44,7 @@ def _finish(page, guard, locator=None):
 def test_public_pages(page, guard):
     response = page.goto("/")
     assert_route_ok(response, "/")
-    expect(page.get_by_role("heading", name="Never get surprised by your checking account again.")).to_be_visible()
+    expect(page.get_by_role("heading", name="The right money. In the right place. At the right time.")).to_be_visible()
     cta = page.locator("a.landing-hero__cta").first
     assert_action_accessible(page, cta)
     assert_no_horizontal_overflow(page)
@@ -55,12 +55,12 @@ def test_public_pages(page, guard):
 
     learn = page.goto("/learn/")
     assert_route_ok(learn, "/learn/")
-    expect(page.get_by_role("heading", name="See your cash flow before it happens.")).to_be_visible()
+    expect(page.get_by_role("heading", name="See where your money is headed.")).to_be_visible()
     assert_no_horizontal_overflow(page)
 
     pricing = page.goto("/plans/")
     assert_route_ok(pricing, "/plans/")
-    expect(page.get_by_role("heading", name="Simple pricing. A clearer picture of your money.")).to_be_visible()
+    expect(page.get_by_role("heading", name="One plan. Everything you need.")).to_be_visible()
     assert_no_horizontal_overflow(page)
 
     origin = page.url.split("/plans/")[0]
