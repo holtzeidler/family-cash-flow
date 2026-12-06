@@ -7,17 +7,29 @@
   "twitterSite": "",
   "pages": {
     "index.html": {
-      "title": "BalanceWhiz — Checking Balance Forecast & Cash Flow Calendar",
-      "description": "See what’s coming in, what’s going out, and what you’ll have left—before you spend or move money. No bank connection required. Free for 14 days.",
+      "title": "BalanceWhiz | Personal Cash Flow Forecasting Made Simple",
+      "description": "Make the most of your money and your time. Forecast future balances, plan upcoming expenses and make smarter financial decisions without complicated spreadsheets.",
       "canonicalPath": "/",
       "index": true,
       "ogType": "website"
     },
     "learn/index.html": {
       "title": "How It Works — BalanceWhiz",
-      "description": "Enter your checking balance, add the income and expenses you expect, and see the projected balance by day.",
+      "description": "See how BalanceWhiz helps you forecast your personal cash flow, plan upcoming expenses and know how much money you can put to work.",
       "canonicalPath": "/learn/",
       "index": true
+    },
+    "preview/index.html": {
+      "title": "Sample forecast — BalanceWhiz",
+      "description": "A short fictional checking forecast. No account required, and nothing is saved.",
+      "canonicalPath": "/preview/",
+      "index": false
+    },
+    "preview/month/index.html": {
+      "title": "Sample forecast — BalanceWhiz",
+      "description": "Explore a fictional BalanceWhiz forecast for a full month. No account required, and nothing is saved.",
+      "canonicalPath": "/preview/month/",
+      "index": false
     },
     "forecasting-vs-budgeting/index.html": {
       "title": "Cash Flow Forecasting vs Budgeting — BalanceWhiz",
@@ -38,8 +50,8 @@
       "index": true
     },
     "about.html": {
-      "title": "About BalanceWhiz — Cash Flow Forecasting for Families",
-      "description": "Learn why BalanceWhiz focuses on projected checking balances and timing—not traditional budgeting—so you can avoid cash surprises.",
+      "title": "About BalanceWhiz | Smarter Personal Cash Flow Management",
+      "description": "Discover how BalanceWhiz brings business cash management principles to personal finance, helping households forecast cash flow, optimize available cash and make smarter financial decisions.",
       "canonicalPath": "/about.html",
       "index": true
     },
@@ -116,8 +128,8 @@
       "index": false
     },
     "invite/index.html": {
-      "title": "Family Invitation — BalanceWhiz",
-      "description": "Accept a BalanceWhiz family invitation to share your household cash flow forecast.",
+      "title": "Invitations — BalanceWhiz",
+      "description": "Invitations are not available in BalanceWhiz right now.",
       "canonicalPath": "/invite/",
       "index": false
     },
@@ -147,7 +159,7 @@
     },
     "settings/index.html": {
       "title": "Settings — BalanceWhiz",
-      "description": "BalanceWhiz account, category, and family settings.",
+      "description": "BalanceWhiz account, category, and forecast settings.",
       "canonicalPath": "/settings/",
       "index": false
     },
