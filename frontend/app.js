@@ -3952,7 +3952,7 @@ function finishBalanceThresholdSave({
   void refreshLowBalanceAlert();
   void refreshForecastConfidence();
   refreshCalendarCashInsights();
-  if (reportsViewPanel && !reportsViewPanel.hidden && lastProjectionDailyForReports?.length > 1 && projectionChartCanvas) {
+  if (reportsViewPanel && !reportsViewPanel.hidden && lastProjectionDailyForReports?.length >= 1 && projectionChartCanvas) {
     lastCashInsightsForReports = buildCashInsightsForSurface({
       daily: lastProjectionDailyForReports,
       startIso: chartStart?.value || String(lastProjectionDailyForReports[0]?.date || ""),
@@ -4392,8 +4392,9 @@ function isChartCustomRangeActive() {
 }
 
 function setReportsChartHorizonActive(btn) {
+  const key = btn ? String(btn.dataset.reportDays || "") : "";
   document.querySelectorAll(".reports-horizon__btn[data-report-days]").forEach((b) => {
-    b.classList.toggle("is-active", btn ? b === btn : false);
+    b.classList.toggle("is-active", !!key && String(b.dataset.reportDays || "") === key);
   });
 }
 
@@ -4489,6 +4490,10 @@ function onReportsChartDateInputChanged(changedEl) {
     if (ieEnd) ieEnd.value = chartEnd.value;
     if (tbEnd) tbEnd.value = chartEnd.value;
   }
+  if (isChartCustomRangeActive() && chartStart?.value && chartEnd?.value) {
+    reportsRangeUserChosen = true;
+    writeReportsRangePref({ kind: "custom", start: chartStart.value, end: chartEnd.value });
+  }
   applyReportsChartRange({ refreshBalance: true, refreshIncomeExpense: true, refreshTxnBreakdown: true }).catch((err) => {
     const msg = err.message || "Failed to update reports";
     show(chartErr, msg);
@@ -4507,6 +4512,7 @@ function wireReportsChartHorizon() {
       if (!btn || !toolbar.contains(btn)) return;
       const raw = String(btn.dataset.reportDays || "");
       if (raw === "custom") {
+        reportsRangeUserChosen = true;
         setReportsChartHorizonActive(btn);
         syncReportsChartCustomUi();
         ensureChartEndForCustom();
@@ -4522,7 +4528,9 @@ function wireReportsChartHorizon() {
       }
       const d = Number(raw);
       if (!Number.isFinite(d) || d < 1) return;
+      reportsRangeUserChosen = true;
       applyReportsHorizonPresetDays(d);
+      writeReportsRangePref({ kind: "rolling", days: d });
       setReportsChartHorizonActive(btn);
       syncReportsChartCustomUi();
       try {
@@ -5032,6 +5040,7 @@ function setActiveTopView(view) {
     navReimbursementsView.setAttribute("aria-selected", v === "reimbursements" ? "true" : "false");
   }
   if (v === "reports") {
+    ensureReportsOpeningRange();
     initReportsLeftNav();
     populateCatReportYearSelect();
     ensureCatReportDateDefaults();
@@ -5272,7 +5281,12 @@ function renderCategoryTotalsReport(data) {
 
   const lines = data.lines || [];
   if (lines.length === 0) {
-    catReportTableWrap.innerHTML = `${warningHtml}<p class="meta">No category activity in this range.</p>`;
+    const earliest = getFamilyEarliestStartingBalanceIso();
+    const beforeStart = !!(earliest && data.end_date && String(data.end_date) < earliest);
+    const emptyCopy = beforeStart
+      ? `No category activity in this range. This report looks at recorded activity, and the range ends before your starting balance on ${escapeHtml(formatChartRangeLongLabel(earliest))}.`
+      : "No category activity in this range.";
+    catReportTableWrap.innerHTML = `${warningHtml}<p class="meta">${emptyCopy}</p>`;
     return;
   }
 
@@ -5603,6 +5617,7 @@ if (calendarMode) {
 
 familySelect.addEventListener("change", async () => {
   state.activeFamilyId = Number(familySelect.value);
+  resetReportsOpeningRange();
   resetReconciledDateCache();
   invalidateCalendarMonthDaily();
   invalidateBillingStatusCache();
@@ -5627,6 +5642,7 @@ familySelect.addEventListener("change", async () => {
     } catch (_) {}
   }
   if (isReportsView()) {
+    ensureReportsOpeningRange();
     const reportsChart =
       state.activeFamilyId
         ? refreshProjectionChart().catch((e) => {
@@ -5639,6 +5655,7 @@ familySelect.addEventListener("change", async () => {
     await loadMonthAndCalendar();
     if (state.activeFamilyId) {
       try {
+        ensureReportsOpeningRange();
         await refreshProjectionChart();
       } catch (e) {
         show(chartErr, e.message || "Failed to load balance chart");
@@ -11480,6 +11497,116 @@ function applyReportsHorizonPresetDays(days) {
   syncReportsChartDateMirrors();
 }
 
+/** Days of forecast inside an inclusive range. Dates before the starting balance do not count. */
+function reportsPlottableDayCount(startIso, endIso, earliestStartIso) {
+  if (!startIso || !endIso || endIso < startIso || !earliestStartIso) return 0;
+  if (endIso < earliestStartIso) return 0;
+  const first = earliestStartIso > startIso ? earliestStartIso : startIso;
+  return daysInclusiveBetween(first, endIso);
+}
+
+function rollingPastRangeFrom(todayIso, days) {
+  const n = Number(days);
+  const count = Number.isFinite(n) && n >= 1 ? Math.floor(n) : 30;
+  return {
+    kind: "rolling",
+    start: isoAddDays(todayIso, -(count - 1)),
+    end: isoAddDays(todayIso, 0),
+    days: count,
+  };
+}
+
+/** Next N days starting today, or on the starting-balance date when that date is still ahead. */
+function forwardReportsRange(todayIso, earliestStartIso, days) {
+  const n = Number(days);
+  const count = Number.isFinite(n) && n >= 1 ? Math.floor(n) : 30;
+  const start = earliestStartIso && earliestStartIso > todayIso ? earliestStartIso : todayIso;
+  return {
+    kind: "forward",
+    start,
+    end: isoAddDays(start, count - 1),
+    days: count,
+  };
+}
+
+/**
+ * Opening range for Reports.
+ * A saved choice wins. Otherwise a customer with at least two weeks of forecast history
+ * keeps the historical 30-day window. A newer customer starts on the next 30 days.
+ */
+function chooseReportsOpeningRange(todayIso, earliestStartIso, savedPref) {
+  const saved = savedPref && typeof savedPref === "object" ? savedPref : null;
+  if (saved && saved.kind === "custom" && saved.start && saved.end && saved.end >= saved.start) {
+    return {
+      kind: "custom",
+      start: saved.start,
+      end: saved.end,
+      days: daysInclusiveBetween(saved.start, saved.end),
+    };
+  }
+  if (saved && saved.kind === "rolling") {
+    return rollingPastRangeFrom(todayIso, saved.days);
+  }
+  if (saved && saved.kind === "forward") {
+    return forwardReportsRange(todayIso, earliestStartIso, saved.days);
+  }
+  const past = rollingPastRangeFrom(todayIso, 30);
+  if (reportsPlottableDayCount(past.start, past.end, earliestStartIso) >= 14) return past;
+  return forwardReportsRange(todayIso, earliestStartIso, 30);
+}
+
+/**
+ * Calendar-month daily rows → trendline points.
+ * Days before the starting balance, and days with no end balance, are omitted.
+ * A real zero balance is kept. Missing balances are not replaced with zero.
+ */
+function reportsBalanceSeriesFromCalendarDays(days, startIso, endIso, earliestStartIso) {
+  const byDate = new Map();
+  for (const row of days || []) {
+    const iso = normalizeIsoDate(row?.date) || String(row?.date || "").slice(0, 10);
+    if (iso) byDate.set(iso, row);
+  }
+  const out = [];
+  let cursor = startIso;
+  for (let i = 0; i < 4000 && cursor && endIso && cursor <= endIso; i++) {
+    const beforeStart = !!(earliestStartIso && cursor < earliestStartIso);
+    const row = beforeStart ? null : byDate.get(cursor);
+    const rawEnd = row ? row.end : null;
+    if (!beforeStart && rawEnd != null && rawEnd !== "") {
+      const balance = Number(rawEnd);
+      if (Number.isFinite(balance)) {
+        const net = Number(row.tx_net);
+        out.push({
+          date: cursor,
+          total_balance: balance,
+          net_cashflow: Number.isFinite(net) ? net : 0,
+        });
+      }
+    }
+    cursor = isoAddDays(cursor, 1);
+  }
+  return out;
+}
+
+function reportsBalanceSeriesFromProjectionDaily(daily, startIso, endIso, earliestStartIso) {
+  const out = [];
+  for (const row of daily || []) {
+    const iso = normalizeIsoDate(row?.date) || String(row?.date || "").slice(0, 10);
+    if (!iso || !startIso || !endIso || iso < startIso || iso > endIso) continue;
+    if (earliestStartIso && iso < earliestStartIso) continue;
+    if (row?.total_balance == null || row.total_balance === "") continue;
+    const balance = Number(row.total_balance);
+    if (!Number.isFinite(balance)) continue;
+    const net = Number(row.net_cashflow);
+    out.push({
+      date: iso,
+      total_balance: balance,
+      net_cashflow: Number.isFinite(net) ? net : 0,
+    });
+  }
+  return out;
+}
+
 function formatChartRangeLongLabel(iso) {
   const d = isoAtNoon(iso);
   if (Number.isNaN(d.getTime())) return String(iso);
@@ -11690,8 +11817,11 @@ async function applyChartRangeFromPopover() {
     return;
   }
   show(chartErr, "");
+  reportsRangeUserChosen = true;
   chartStart.value = start;
   chartDaysRange.value = String(days);
+  if (chartEnd) chartEnd.value = chartRangeEndIso(start, days);
+  writeReportsRangePref({ kind: "custom", start, end: chartRangeEndIso(start, days) });
   if (chartDaysLabel) chartDaysLabel.textContent = `${days} days`;
   document.querySelectorAll(".chart-duration-btn").forEach((b) => b.classList.remove("is-active"));
   closeChartRangePopover();
@@ -15074,11 +15204,38 @@ async function refreshProjectionChart() {
   if (!Number.isFinite(daysVal) || daysVal < 1 || daysVal > 4000) {
     throw new Error("Horizon must be between 1 and 4000 days");
   }
-  const summary = await api(
-    `/api/families/${state.activeFamilyId}/projection?start=${encodeURIComponent(chartStart.value)}&days=${daysVal}&include_accounts=false`,
-    "GET"
-  );
-  lastProjectionDailyForReports = summary?.daily || [];
+  const endIso = chartRangeEndIso(chartStart.value, daysVal);
+  const earliest = getFamilyEarliestStartingBalanceIso();
+  const mode = calendarMode?.value || "both";
+  const months = monthsOverlappingIsoRange(chartStart.value, endIso);
+  let series = [];
+  let calendarLoaded = false;
+  try {
+    const payloads = [];
+    for (let i = 0; i < months.length; i += 8) {
+      const chunk = months.slice(i, i + 8);
+      const part = await Promise.all(
+        chunk.map((ym) => requestCalendarMonthDaily(state.activeFamilyId, mode, ym))
+      );
+      payloads.push(...part);
+    }
+    const days = [];
+    for (const data of payloads) {
+      for (const row of data?.days || []) days.push(row);
+    }
+    calendarLoaded = true;
+    series = reportsBalanceSeriesFromCalendarDays(days, chartStart.value, endIso, earliest);
+  } catch (_) {
+    calendarLoaded = false;
+  }
+  if (!calendarLoaded) {
+    const summary = await api(
+      `/api/families/${state.activeFamilyId}/projection?start=${encodeURIComponent(chartStart.value)}&days=${daysVal}&include_accounts=false`,
+      "GET"
+    );
+    series = reportsBalanceSeriesFromProjectionDaily(summary?.daily || [], chartStart.value, endIso, earliest);
+  }
+  lastProjectionDailyForReports = series;
   lastCashInsightsForReports = buildCashInsightsForSurface({
     daily: lastProjectionDailyForReports,
     startIso: chartStart.value,
@@ -15418,8 +15575,11 @@ async function refreshIncomeExpenseReport() {
       destroyIncomeExpenseChart();
       lastIncomeExpenseAggForChart = null;
       const mode = calendarMode?.value || "both";
-      const hint =
-        mode === "actual"
+      const earliest = getFamilyEarliestStartingBalanceIso();
+      const rangeEndsBeforeStart = !!(earliest && endIso && endIso < earliest);
+      const hint = rangeEndsBeforeStart
+        ? `This range is before your starting balance on ${formatChartRangeLongLabel(earliest)}. Income and expense timing starts with your forecast.`
+        : mode === "actual"
           ? "No posted transactions in this range. Switch Forecast to “Both” or “Expected” to include scheduled items."
           : "No income or expense activity in this range.";
       setIncomeExpenseEmpty(hint);
@@ -15472,6 +15632,12 @@ document.querySelector(".chart-duration-bar")?.addEventListener("click", async (
     const d = daysForPreset(preset);
     chartDaysRange.value = String(d);
     if (chartDaysLabel) chartDaysLabel.textContent = `${d} days`;
+    reportsRangeUserChosen = true;
+    if (chartStart?.value) {
+      const end = chartRangeEndIso(chartStart.value, d);
+      if (chartEnd) chartEnd.value = end;
+      writeReportsRangePref({ kind: "custom", start: chartStart.value, end });
+    }
     document.querySelectorAll(".chart-duration-btn").forEach((b) => b.classList.toggle("is-active", b === btn));
     await refreshProjectionChart();
   } catch (err) {
@@ -24820,7 +24986,12 @@ function drawTxnBreakdownChart(rows) {
     canvas.style.display = "none";
     if (emptyEl) {
       emptyEl.style.display = "block";
-      emptyEl.textContent = "No activity in this range for the selected view.";
+      const earliest = getFamilyEarliestStartingBalanceIso();
+      const range = readReportsDateRange();
+      emptyEl.textContent =
+        earliest && range.endIso && range.endIso < earliest
+          ? `No transactions in this range. It ends before your starting balance on ${formatChartRangeLongLabel(earliest)}.`
+          : "No activity in this range for the selected view.";
     }
     return;
   }
@@ -26200,7 +26371,14 @@ function drawReportsSafeTransferChart(daily) {
   if (items.length < 2) {
     if (emptyEl) {
       emptyEl.style.display = "flex";
-      emptyEl.textContent = items.length ? "Not enough projection days." : "No projection data.";
+      const earliest = getFamilyEarliestStartingBalanceIso();
+      const range = readReportsDateRange();
+      emptyEl.textContent =
+        !items.length && earliest && range.endIso && range.endIso < earliest
+          ? `This range ends before your starting balance on ${formatChartRangeLongLabel(earliest)}.`
+          : items.length
+            ? "Not enough projection days."
+            : "No projection data.";
     }
     if (statsEl) statsEl.innerHTML = "";
     renderReportsSafeTransferNarrative(null);
@@ -26985,7 +27163,13 @@ function renderReportsRiskHeatmap(daily, viewYm = riskCalendarViewYm || defaultR
   const hasAnyBalance = items.some((row) => riskHeatmapDayBalance(row) != null);
 
   if (!hasAnyBalance) {
-    setInsight(`No forecast data before your starting balance date in ${monthLabel}.`, false);
+    const earliest = getFamilyEarliestStartingBalanceIso();
+    setInsight(
+      earliest
+        ? `${monthLabel} is before your starting balance on ${formatChartRangeLongLabel(earliest)}.`
+        : `No forecast in ${monthLabel}.`,
+      false
+    );
   }
 
   let run = 0;
@@ -28103,6 +28287,93 @@ function renderReportsOperationalPanels() {
   });
 }
 
+function projectionChartUnavailableCopy() {
+  const earliest = getFamilyEarliestStartingBalanceIso();
+  if (earliest) {
+    return {
+      title: "No forecast in this range.",
+      detail: `Your balance forecast starts on ${formatChartRangeLongLabel(earliest)}.`,
+      actionLabel: "View next 30 days",
+    };
+  }
+  return {
+    title: "Your forecast will appear here once you add a starting balance.",
+    detail: "",
+    actionLabel: "",
+  };
+}
+
+function syncProjectionChartRangeNote(text) {
+  const anchor = document.querySelector(".projection-chart-wrap--reports");
+  if (!anchor) return;
+  let note = document.getElementById("projectionChartRangeNote");
+  if (!text) {
+    if (note) note.hidden = true;
+    return;
+  }
+  if (!note) {
+    note = document.createElement("p");
+    note.id = "projectionChartRangeNote";
+    note.className = "projection-chart-range-note";
+    anchor.before(note);
+  }
+  note.textContent = text;
+  note.hidden = false;
+}
+
+function clearProjectionChartAside() {
+  syncProjectionChartRangeNote("");
+  const leg = document.getElementById("reportsBalanceLegend");
+  if (leg) leg.innerHTML = "";
+  const take = document.getElementById("reportsBalanceTakeaway");
+  if (take) {
+    take.textContent = "";
+    take.hidden = true;
+  }
+}
+
+function hideProjectionChartEmpty() {
+  const emptyEl = document.getElementById("projectionChartEmpty");
+  const wrap = emptyEl?.closest(".projection-chart-wrap");
+  if (emptyEl) {
+    emptyEl.replaceChildren();
+    emptyEl.style.display = "none";
+  }
+  wrap?.classList.remove("projection-chart-wrap--compact-empty");
+  if (projectionChartCanvas) projectionChartCanvas.style.display = "";
+}
+
+function showProjectionChartEmpty(copy) {
+  const emptyEl = document.getElementById("projectionChartEmpty");
+  const wrap = emptyEl?.closest(".projection-chart-wrap");
+  syncProjectionChartRangeNote("");
+  if (!emptyEl) return;
+  emptyEl.replaceChildren();
+  emptyEl.style.display = "flex";
+  wrap?.classList.add("projection-chart-wrap--compact-empty");
+  if (projectionChartCanvas) projectionChartCanvas.style.display = "none";
+  const title = document.createElement("p");
+  title.className = "projection-chart-empty__title";
+  title.textContent = copy?.title || "No forecast in this range.";
+  emptyEl.appendChild(title);
+  if (copy?.detail) {
+    const detail = document.createElement("p");
+    detail.className = "projection-chart-empty__detail";
+    detail.textContent = copy.detail;
+    emptyEl.appendChild(detail);
+  }
+  if (copy?.actionLabel) {
+    const btn = document.createElement("button");
+    btn.type = "button";
+    btn.className = "projection-chart-empty__action";
+    btn.textContent = copy.actionLabel;
+    btn.addEventListener("click", () => {
+      void viewReportsNext30Days();
+    });
+    emptyEl.appendChild(btn);
+  }
+}
+
 function drawProjectionChart(daily) {
   const emptyEl = document.getElementById("projectionChartEmpty");
   if (!projectionChartCanvas) return;
@@ -28115,19 +28386,9 @@ function drawProjectionChart(daily) {
   }
 
   const items = daily || [];
-  if (items.length < 2) {
-    if (emptyEl) {
-      emptyEl.style.display = "flex";
-      emptyEl.textContent =
-        items.length === 0 ? "No data for this range." : "Not enough data points to draw the chart.";
-    }
-    const leg = document.getElementById("reportsBalanceLegend");
-    if (leg) leg.innerHTML = "";
-    const take = document.getElementById("reportsBalanceTakeaway");
-    if (take) {
-      take.textContent = "";
-      take.hidden = true;
-    }
+  if (!items.length) {
+    showProjectionChartEmpty(projectionChartUnavailableCopy());
+    clearProjectionChartAside();
     return;
   }
 
@@ -28144,32 +28405,35 @@ function drawProjectionChart(daily) {
     return;
   }
 
-  if (emptyEl) emptyEl.style.display = "none";
+  hideProjectionChartEmpty();
 
   ensureProjectionChartDefaults();
 
   const earliestStartIso = getFamilyEarliestStartingBalanceIso();
-  const chartItems = earliestStartIso
-    ? items.filter((d) => String(d?.date || "") >= earliestStartIso)
-    : items;
-  if (chartItems.length < 2) {
-    if (emptyEl) {
-      emptyEl.style.display = "flex";
-      emptyEl.textContent = earliestStartIso
-        ? "No forecast data before your starting balance for this range."
-        : "Not enough data points to draw the chart.";
-    }
-    const leg = document.getElementById("reportsBalanceLegend");
-    if (leg) leg.innerHTML = "";
-    const take = document.getElementById("reportsBalanceTakeaway");
-    if (take) {
-      take.textContent = "";
-      take.hidden = true;
-    }
+  const chartItems = items.filter((d) => {
+    const iso = String(d?.date || "");
+    if (!iso) return false;
+    if (earliestStartIso && iso < earliestStartIso) return false;
+    return Number.isFinite(Number(d?.total_balance));
+  });
+  if (!chartItems.length) {
+    showProjectionChartEmpty(projectionChartUnavailableCopy());
+    clearProjectionChartAside();
     return;
   }
+  const requested = readReportsDateRange();
+  const clipped =
+    !!earliestStartIso &&
+    !!requested.start &&
+    requested.start < earliestStartIso &&
+    String(chartItems[0].date) >= earliestStartIso;
+  syncProjectionChartRangeNote(
+    clipped
+      ? `Showing ${formatChartRangeLongLabel(chartItems[0].date)} – ${formatChartRangeLongLabel(chartItems[chartItems.length - 1].date)}. Earlier dates are before your starting balance.`
+      : ""
+  );
   const dateLabels = chartItems.map((d) => d.date);
-  const values = chartItems.map((d) => Number(d.total_balance ?? 0));
+  const values = chartItems.map((d) => Number(d.total_balance));
   const thr = readStoredMinBalanceThresholdForReports();
   const onReports = !!(reportsViewPanel && !reportsViewPanel.hidden);
 
@@ -28615,6 +28879,77 @@ function toISODate(d) {
 
 function setDefaultProjectionStart() {
   if (projectionStart) projectionStart.value = toISODate(new Date());
+}
+
+const REPORTS_RANGE_PREF_PREFIX = "bw_reports_range_v1_";
+let reportsRangeUserChosen = false;
+let reportsOpeningRangeApplied = false;
+
+function readReportsRangePref() {
+  if (!state.activeFamilyId) return null;
+  try {
+    const raw = localStorage.getItem(REPORTS_RANGE_PREF_PREFIX + String(state.activeFamilyId));
+    if (!raw) return null;
+    const parsed = JSON.parse(raw);
+    return parsed && typeof parsed === "object" ? parsed : null;
+  } catch (_) {
+    return null;
+  }
+}
+
+function writeReportsRangePref(pref) {
+  if (!state.activeFamilyId || !pref) return;
+  try {
+    localStorage.setItem(REPORTS_RANGE_PREF_PREFIX + String(state.activeFamilyId), JSON.stringify(pref));
+  } catch (_) {}
+}
+
+function applyReportsRangeChoice(choice) {
+  if (!choice || !chartStart) return;
+  if (choice.kind === "rolling") {
+    const match = document.querySelector(`.reports-horizon__btn[data-report-days="${choice.days}"]`);
+    setReportsChartHorizonActive(match || document.querySelector('.reports-horizon__btn[data-report-days="30"]'));
+    applyReportsHorizonPresetDays(choice.days);
+  } else {
+    const customBtn = document.querySelector('.reports-horizon__btn[data-report-days="custom"]');
+    setReportsChartHorizonActive(customBtn);
+    chartStart.value = choice.start;
+    if (chartEnd) chartEnd.value = choice.end;
+    if (chartDaysRange) chartDaysRange.value = String(choice.days);
+    if (chartDaysLabel) chartDaysLabel.textContent = `${choice.days} days`;
+  }
+  syncReportsChartCustomUi();
+  syncReportsChartDateMirrors();
+  syncChartRangeDisplay();
+}
+
+function ensureReportsOpeningRange() {
+  if (reportsOpeningRangeApplied || reportsRangeUserChosen || !chartStart) return;
+  if (Number(state.accountsLoadedFid || 0) !== Number(state.activeFamilyId || 0)) return;
+  reportsOpeningRangeApplied = true;
+  const choice = chooseReportsOpeningRange(
+    toISODate(new Date()),
+    getFamilyEarliestStartingBalanceIso(),
+    readReportsRangePref()
+  );
+  applyReportsRangeChoice(choice);
+}
+
+function resetReportsOpeningRange() {
+  reportsOpeningRangeApplied = false;
+  reportsRangeUserChosen = false;
+}
+
+async function viewReportsNext30Days() {
+  reportsRangeUserChosen = true;
+  const choice = forwardReportsRange(toISODate(new Date()), getFamilyEarliestStartingBalanceIso(), 30);
+  writeReportsRangePref({ kind: "forward", days: 30 });
+  applyReportsRangeChoice(choice);
+  try {
+    await applyReportsChartRange({ refreshBalance: true, refreshIncomeExpense: true, refreshTxnBreakdown: true });
+  } catch (err) {
+    show(chartErr, err.message || "Failed to update chart");
+  }
 }
 
 function setDefaultChartStart() {
@@ -29193,8 +29528,8 @@ async function main() {
     syncSidebarCashHealthCardVisibility();
   } catch (_) {}
   // Transactions and Reports start the list as soon as the family id exists.
-  // Transactions lets those rows render before Forecast. Reports charts use
-  // /projection, so they must not wait for Forecast calendar startup.
+  // Transactions lets those rows render before Forecast. The balance trendline
+  // reads calendar-month-daily itself, so it does not wait for Forecast startup.
   const landingOnReports = isReportsView();
   const landingOnTransactions = isTransactionsView();
   const txListPrefetch =
@@ -29223,6 +29558,7 @@ async function main() {
   const reportsChartPromise =
     landingOnReports && state.activeFamilyId
       ? accountsPromise.then(async () => {
+          ensureReportsOpeningRange();
           const tasks = [
             refreshProjectionChart().catch((e) => {
               show(chartErr, (e && e.message) || "Failed to load balance chart");
@@ -29307,6 +29643,7 @@ async function main() {
   } catch (_) {}
   if (state.activeFamilyId && !landingOnReports && !landingOnTransactions) {
     try {
+      ensureReportsOpeningRange();
       await refreshProjectionChart();
     } catch (e) {
       show(chartErr, e.message || "Failed to load balance chart");
