@@ -31,7 +31,7 @@ check("how it works keeps deeper reading as links", learn.indexOf('href="/foreca
 
 var plans = fs.readFileSync(path.join(root, "frontend/plans/index.html"), "utf8");
 check("pricing leads with one plan", plans.indexOf("One plan. Everything you need.") !== -1);
-check("pricing supporting line names time and cash", plans.indexOf("Spend less time managing your cash and make more of what you have.") !== -1);
+check("pricing supporting line names time and cash", plans.indexOf("Make your money work harder without spending more time managing it.") !== -1);
 check("pricing drops interest-account copy", plans.indexOf("interest") === -1);
 check("pricing keeps both prices", plans.indexOf(">5.99<") !== -1 && plans.indexOf(">59.99<") !== -1 && plans.indexOf("Save 17%") !== -1 && plans.indexOf("Equivalent to $5.00/month, billed annually") !== -1 && plans.indexOf("save $11.89") !== -1);
 check("pricing keeps the signup and sample actions", plans.indexOf('href="/account-setup/?fresh=1"') !== -1 && plans.indexOf('href="/preview/"') !== -1 && plans.indexOf("Start my free forecast") !== -1 && plans.indexOf("Try a sample forecast") !== -1);
