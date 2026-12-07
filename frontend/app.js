@@ -2517,6 +2517,10 @@ let lastIncomeExpenseAggForChart = null;
 /** Last projection series used by Reports operational panels (safe transfer, risk map, pressure). */
 let lastProjectionDailyForReports = [];
 let lastCashInsightsForReports = [];
+/** Reports balance loads. A newer range discards an older response so stale numbers are not shown as current. */
+let reportsBalanceLoadGen = 0;
+let reportsBalanceStatus = "idle";
+let riskCalendarLoadGen = 0;
 /** Risk Calendar month view (YYYY-MM) and pooled daily balances for that grid. */
 let riskCalendarViewYm = "";
 let lastRiskCalendarDaily = [];
@@ -4884,12 +4888,11 @@ function reflowReportChartFor(reportId) {
     return;
   }
   if (reportId === "reportSafeTransfer") {
+    if (reportsBalanceStatus === "loading") return;
     if (reportsSafeTransferChartInstance) {
       try { reportsSafeTransferChartInstance.resize(); } catch (_) {}
-      try { drawReportsSafeTransferChart(lastProjectionDailyForReports || []); } catch (_) {}
-    } else {
-      try { drawReportsSafeTransferChart(lastProjectionDailyForReports || []); } catch (_) {}
     }
+    try { drawReportsSafeTransferChart(lastProjectionDailyForReports || []); } catch (_) {}
     return;
   }
   if (reportId === "reportRiskHeatmap") {
@@ -4901,7 +4904,12 @@ function reflowReportChartFor(reportId) {
     return;
   }
   if (reportId === "reportCashPressure") {
-    try { renderReportsCashPressure(lastProjectionDailyForReports || []); } catch (_) {}
+    if (reportsBalanceStatus === "loading") return;
+    try {
+      renderReportsCashPressure(lastProjectionDailyForReports || [], {
+        balancesUnavailable: reportsBalanceStatus === "unavailable",
+      });
+    } catch (_) {}
   }
 }
 
@@ -11588,23 +11596,16 @@ function reportsBalanceSeriesFromCalendarDays(days, startIso, endIso, earliestSt
   return out;
 }
 
-function reportsBalanceSeriesFromProjectionDaily(daily, startIso, endIso, earliestStartIso) {
-  const out = [];
-  for (const row of daily || []) {
-    const iso = normalizeIsoDate(row?.date) || String(row?.date || "").slice(0, 10);
-    if (!iso || !startIso || !endIso || iso < startIso || iso > endIso) continue;
-    if (earliestStartIso && iso < earliestStartIso) continue;
-    if (row?.total_balance == null || row.total_balance === "") continue;
-    const balance = Number(row.total_balance);
-    if (!Number.isFinite(balance)) continue;
-    const net = Number(row.net_cashflow);
-    out.push({
-      date: iso,
-      total_balance: balance,
-      net_cashflow: Number.isFinite(net) ? net : 0,
-    });
-  }
-  return out;
+/** A calendar-month-daily body with a days array, including a genuine empty month. Any other shape is unusable. */
+function calendarMonthDailyDays(data) {
+  if (!data || typeof data !== "object" || Array.isArray(data)) return null;
+  if (!Array.isArray(data.days)) return null;
+  return data.days;
+}
+
+/** True only for the latest balance or risk-calendar load. Older responses are discarded. */
+function reportsLoadIsCurrent(token, current) {
+  return token === current;
 }
 
 function formatChartRangeLongLabel(iso) {
@@ -15227,6 +15228,79 @@ function formatChartMoneyShort(v) {
   return Math.round(n).toLocaleString();
 }
 
+/**
+ * Authoritative daily balances for Reports, from the same calendar-month-daily rows as Forecast.
+ * A missing or malformed payload fails the load. It is not replaced with /projection.
+ */
+async function loadReportsAuthoritativeBalanceSeries(fid, mode, startIso, endIso, earliest) {
+  const months = monthsOverlappingIsoRange(startIso, endIso);
+  const payloads = [];
+  for (let i = 0; i < months.length; i += 8) {
+    const chunk = months.slice(i, i + 8);
+    const part = await Promise.all(
+      chunk.map((ym) => requestCalendarMonthDaily(fid, mode, ym))
+    );
+    payloads.push(...part);
+  }
+  const days = [];
+  for (const data of payloads) {
+    const rows = calendarMonthDailyDays(data);
+    if (!rows) throw new Error("Forecast unavailable");
+    for (const row of rows) days.push(row);
+  }
+  return reportsBalanceSeriesFromCalendarDays(days, startIso, endIso, earliest);
+}
+
+/** Drop balance-derived Reports figures so a previous range is not shown while a new one loads. */
+function clearReportsAuthoritativeBalanceViews() {
+  lastProjectionDailyForReports = [];
+  lastCashInsightsForReports = null;
+  if (projectionChartInstance) {
+    try { projectionChartInstance.destroy(); } catch (_) {}
+    projectionChartInstance = null;
+  }
+  hideProjectionChartEmpty();
+  clearProjectionChartAside();
+  if (projectionChartCanvas) projectionChartCanvas.style.display = "none";
+  destroyReportsSafeTransferChart();
+  syncSafeToMoveHorizon(null);
+  syncSafeToMoveRangeNote("");
+  const safeStats = document.getElementById("reportsSafeTransferStats");
+  if (safeStats) safeStats.innerHTML = "";
+  renderReportsSafeTransferNarrative(null);
+  setSafeToMoveChartEmpty("");
+  const pressureBody = document.getElementById("reportsPressureBody");
+  if (pressureBody) pressureBody.innerHTML = "";
+  const pressureHint = document.getElementById("reportsPressureHint");
+  if (pressureHint) {
+    pressureHint.textContent = "";
+    pressureHint.hidden = true;
+  }
+  const pressureSummary = document.getElementById("reportsPressureSummary");
+  if (pressureSummary) pressureSummary.hidden = true;
+  const pressureNarrative = document.getElementById("reportsPressureNarrative");
+  if (pressureNarrative) pressureNarrative.hidden = true;
+}
+
+function showReportsAuthoritativeBalancesUnavailable() {
+  reportsBalanceStatus = "unavailable";
+  lastProjectionDailyForReports = [];
+  lastCashInsightsForReports = null;
+  if (projectionChartInstance) {
+    try { projectionChartInstance.destroy(); } catch (_) {}
+    projectionChartInstance = null;
+  }
+  showProjectionChartEmpty({
+    title: "Forecast unavailable",
+    detail: "Your forecast could not be loaded.",
+    actionLabel: "Try again",
+    action: "retry",
+  });
+  clearProjectionChartAside();
+  if (projectionChartCanvas) projectionChartCanvas.dataset.status = "unavailable";
+  renderReportsOperationalPanels();
+}
+
 async function refreshProjectionChart() {
   if (!projectionChartCanvas || !chartDaysRange || !chartStart) return;
   show(chartErr, "");
@@ -15237,47 +15311,37 @@ async function refreshProjectionChart() {
   if (!Number.isFinite(daysVal) || daysVal < 1 || daysVal > 4000) {
     throw new Error("Horizon must be between 1 and 4000 days");
   }
-  const endIso = chartRangeEndIso(chartStart.value, daysVal);
+  const token = ++reportsBalanceLoadGen;
+  const startIso = chartStart.value;
+  const endIso = chartRangeEndIso(startIso, daysVal);
   const earliest = getFamilyEarliestStartingBalanceIso();
   const mode = calendarMode?.value || "both";
-  const months = monthsOverlappingIsoRange(chartStart.value, endIso);
-  let series = [];
-  let calendarLoaded = false;
+  reportsBalanceStatus = "loading";
+  clearReportsAuthoritativeBalanceViews();
   try {
-    const payloads = [];
-    for (let i = 0; i < months.length; i += 8) {
-      const chunk = months.slice(i, i + 8);
-      const part = await Promise.all(
-        chunk.map((ym) => requestCalendarMonthDaily(state.activeFamilyId, mode, ym))
-      );
-      payloads.push(...part);
-    }
-    const days = [];
-    for (const data of payloads) {
-      for (const row of data?.days || []) days.push(row);
-    }
-    calendarLoaded = true;
-    series = reportsBalanceSeriesFromCalendarDays(days, chartStart.value, endIso, earliest);
-  } catch (_) {
-    calendarLoaded = false;
-  }
-  if (!calendarLoaded) {
-    const summary = await api(
-      `/api/families/${state.activeFamilyId}/projection?start=${encodeURIComponent(chartStart.value)}&days=${daysVal}&include_accounts=false`,
-      "GET"
+    const series = await loadReportsAuthoritativeBalanceSeries(
+      state.activeFamilyId,
+      mode,
+      startIso,
+      endIso,
+      earliest
     );
-    series = reportsBalanceSeriesFromProjectionDaily(summary?.daily || [], chartStart.value, endIso, earliest);
+    if (!reportsLoadIsCurrent(token, reportsBalanceLoadGen)) return;
+    reportsBalanceStatus = "ready";
+    lastProjectionDailyForReports = series;
+    lastCashInsightsForReports = buildCashInsightsForSurface({
+      daily: series,
+      startIso,
+      endIso,
+      surface: "reports",
+    });
+    drawProjectionChart(series);
+    syncChartRangeDisplay();
+    renderReportsOperationalPanels();
+  } catch (_) {
+    if (!reportsLoadIsCurrent(token, reportsBalanceLoadGen)) return;
+    showReportsAuthoritativeBalancesUnavailable();
   }
-  lastProjectionDailyForReports = series;
-  lastCashInsightsForReports = buildCashInsightsForSurface({
-    daily: lastProjectionDailyForReports,
-    startIso: chartStart.value,
-    endIso: chartRangeEndIso(chartStart.value, daysVal),
-    surface: "reports",
-  });
-  drawProjectionChart(lastProjectionDailyForReports);
-  syncChartRangeDisplay();
-  renderReportsOperationalPanels();
 }
 
 function setIncomeExpenseEmpty(msg) {
@@ -25704,6 +25768,7 @@ function pressureStatusColumnText(rec, thr) {
   }
   if (rec.state === "stale") return thr != null ? "Below min" : "Below zero";
   if (rec.state === "outside") return "Outside range";
+  if (rec.state === "unavailable") return "—";
   return String(rec.label);
 }
 
@@ -25716,6 +25781,9 @@ function pressureWhyItMatters(hit, floor, lowestHit) {
     String(lowestHit.iso || "") === String(hit?.iso || "") &&
     Number(lowestHit.after ?? NaN) === after;
 
+  if (recovery?.state === "unavailable") {
+    return "Projected balances could not be loaded.";
+  }
   if (!Number.isFinite(after)) {
     return "Outside the current forecast range, so recovery is not yet projected.";
   }
@@ -26420,6 +26488,65 @@ function buildReportsSafeTransferNarrative(items, series, floor, recoveryIncome)
   };
 }
 
+function safeToMoveHorizonNote(endIso) {
+  const label = formatChartRangeLongLabel(endIso);
+  if (!label) return "";
+  return `Expenses after ${label} are not included. Select a longer date range to account for upcoming expenses further out.`;
+}
+
+function syncSafeToMoveHorizon(range) {
+  const rangeEl = document.getElementById("reportsSafeTransferRange");
+  const noteEl = document.getElementById("reportsSafeTransferHorizonNote");
+  const start = range?.start || "";
+  const endIso = range?.endIso || "";
+  const hasRange = !!(start && endIso && endIso >= start);
+  if (rangeEl) {
+    rangeEl.textContent = hasRange
+      ? `${formatChartRangeLongLabel(start)} – ${formatChartRangeLongLabel(endIso)}`
+      : "";
+    rangeEl.hidden = !hasRange;
+  }
+  if (noteEl) {
+    const text = hasRange ? safeToMoveHorizonNote(endIso) : "";
+    noteEl.textContent = text;
+    noteEl.hidden = !text;
+  }
+}
+
+function showSafeToMoveUnavailable() {
+  destroyReportsSafeTransferChart();
+  syncSafeToMoveHorizon(null);
+  syncSafeToMoveRangeNote("");
+  const statsEl = document.getElementById("reportsSafeTransferStats");
+  if (statsEl) statsEl.innerHTML = "";
+  renderReportsSafeTransferNarrative(null);
+  const emptyEl = document.getElementById("reportsSafeTransferEmpty");
+  const canvas = document.getElementById("reportsSafeTransferCanvas");
+  const wrap = emptyEl?.closest(".projection-chart-wrap");
+  if (!emptyEl) return;
+  emptyEl.replaceChildren();
+  emptyEl.style.display = "flex";
+  wrap?.classList.add("projection-chart-wrap--compact-empty");
+  if (canvas) canvas.style.display = "none";
+  const title = document.createElement("p");
+  title.className = "projection-chart-empty__title";
+  title.textContent = "Forecast unavailable";
+  emptyEl.appendChild(title);
+  const detail = document.createElement("p");
+  detail.className = "projection-chart-empty__detail";
+  detail.textContent = "Safe to Move could not be loaded.";
+  emptyEl.appendChild(detail);
+  const btn = document.createElement("button");
+  btn.type = "button";
+  btn.id = "reportsSafeRetry";
+  btn.className = "projection-chart-empty__action";
+  btn.textContent = "Try again";
+  btn.addEventListener("click", () => {
+    void refreshProjectionChart();
+  });
+  emptyEl.appendChild(btn);
+}
+
 function syncSafeToMoveRangeNote(text) {
   const stats = document.getElementById("reportsSafeTransferStats");
   if (!stats) return;
@@ -26461,8 +26588,14 @@ function safeToMoveEmptyMessage() {
 }
 
 function drawReportsSafeTransferChart(daily) {
+  if (reportsBalanceStatus === "unavailable") {
+    showSafeToMoveUnavailable();
+    return;
+  }
+  if (reportsBalanceStatus === "loading") return;
   const canvas = document.getElementById("reportsSafeTransferCanvas");
   const statsEl = document.getElementById("reportsSafeTransferStats");
+  syncSafeToMoveHorizon(readReportsDateRange());
   if (!canvas || typeof Chart === "undefined") return;
   destroyReportsSafeTransferChart();
   const floor = readStoredMinBalanceThresholdForReports();
@@ -26885,46 +27018,35 @@ async function loadRiskCalendarDailyForMonth(ym) {
   const next = shiftMonthStr(ym, 1);
   const balanceByIso = new Map();
 
-  try {
-    const payloads = [await requestCalendarMonthDaily(state.activeFamilyId, mode, ym, { padMonths: 1 })];
-    const havePrev = !prev || (payloads[0]?.days || []).some((row) => String(row?.date || "").startsWith(`${prev}-`));
-    const haveNext = !next || (payloads[0]?.days || []).some((row) => String(row?.date || "").startsWith(`${next}-`));
-    if (!havePrev || !haveNext) {
-      const missing = [];
-      if (prev && !havePrev) missing.push(prev);
-      if (next && !haveNext) missing.push(next);
-      const extra = await Promise.all(
-        missing.map((month) => requestCalendarMonthDaily(state.activeFamilyId, mode, month)),
-      );
-      payloads.push(...extra);
-    }
-    for (const data of payloads) {
-      for (const row of data?.days || []) {
-        const iso = normalizeIsoDate(row.date);
-        if (!iso) continue;
-        if (row.end == null) {
-          balanceByIso.set(iso, null);
-          continue;
-        }
-        const end = Number(row.end);
-        balanceByIso.set(iso, Number.isFinite(end) ? end : null);
-      }
-    }
-  } catch (_) {
-    /* fall through to projection */
-  }
-
-  if (!balanceByIso.size) {
-    const earliest = getFamilyEarliestStartingBalanceIso();
-    const startIso = earliest && gridIsos[0] < earliest ? earliest : gridIsos[0];
-    const summary = await api(
-      `/api/families/${state.activeFamilyId}/projection?start=${encodeURIComponent(startIso)}&days=${gridIsos.length}&include_accounts=false`,
-      "GET",
+  const payloads = [await requestCalendarMonthDaily(state.activeFamilyId, mode, ym, { padMonths: 1 })];
+  const primaryDays = calendarMonthDailyDays(payloads[0]);
+  if (!primaryDays) throw new Error("Could not load risk calendar for this month.");
+  const havePrev = !prev || primaryDays.some((row) => String(row?.date || "").startsWith(`${prev}-`));
+  const haveNext = !next || primaryDays.some((row) => String(row?.date || "").startsWith(`${next}-`));
+  if (!havePrev || !haveNext) {
+    const missing = [];
+    if (prev && !havePrev) missing.push(prev);
+    if (next && !haveNext) missing.push(next);
+    const extra = await Promise.all(
+      missing.map((month) => requestCalendarMonthDaily(state.activeFamilyId, mode, month)),
     );
-    for (const row of summary?.daily || []) {
-      const iso = normalizeIsoDate(row.date);
-      if (!iso || isDateBeforeEarliestStartingBalance(iso)) continue;
-      balanceByIso.set(iso, Number(row.total_balance ?? 0));
+    for (const data of extra) {
+      if (!calendarMonthDailyDays(data)) throw new Error("Could not load risk calendar for this month.");
+    }
+    payloads.push(...extra);
+  }
+  for (const data of payloads) {
+    const rows = calendarMonthDailyDays(data);
+    if (!rows) throw new Error("Could not load risk calendar for this month.");
+    for (const row of rows) {
+      const iso = normalizeIsoDate(row?.date);
+      if (!iso || !row || typeof row !== "object") continue;
+      if (row.end == null || row.end === "") {
+        balanceByIso.set(iso, null);
+        continue;
+      }
+      const end = Number(row.end);
+      balanceByIso.set(iso, Number.isFinite(end) ? end : null);
     }
   }
 
@@ -26948,21 +27070,40 @@ async function refreshRiskCalendarMonth() {
     renderReportsRiskHeatmap([]);
     return;
   }
+  const token = ++riskCalendarLoadGen;
+  const ym = riskCalendarViewYm;
   setRiskCalendarNavBusy(true);
   try {
-    lastRiskCalendarDaily = await loadRiskCalendarDailyForMonth(riskCalendarViewYm);
-    renderReportsRiskHeatmap(lastRiskCalendarDaily, riskCalendarViewYm);
+    const daily = await loadRiskCalendarDailyForMonth(ym);
+    if (!reportsLoadIsCurrent(token, riskCalendarLoadGen) || ym !== riskCalendarViewYm) return;
+    lastRiskCalendarDaily = daily;
+    renderReportsRiskHeatmap(daily, ym);
   } catch (e) {
+    if (!reportsLoadIsCurrent(token, riskCalendarLoadGen)) return;
     lastRiskCalendarDaily = [];
-    const insightEl = document.getElementById("reportsRiskHeatmapInsight");
-    if (insightEl) {
-      insightEl.textContent = e.message || "Could not load risk calendar for this month.";
-      insightEl.hidden = false;
-    }
-    renderReportsRiskHeatmap([], riskCalendarViewYm);
+    renderReportsRiskHeatmap([], ym);
+    showReportsRiskUnavailable(e && e.message);
   } finally {
-    setRiskCalendarNavBusy(false);
+    if (reportsLoadIsCurrent(token, riskCalendarLoadGen)) setRiskCalendarNavBusy(false);
   }
+}
+
+function showReportsRiskUnavailable(message) {
+  const insightEl = document.getElementById("reportsRiskHeatmapInsight");
+  if (!insightEl) return;
+  insightEl.replaceChildren();
+  const text = document.createElement("span");
+  text.textContent = message || "Could not load risk calendar for this month.";
+  const retry = document.createElement("button");
+  retry.type = "button";
+  retry.id = "reportsRiskRetry";
+  retry.className = "secondary bw-inline-retry";
+  retry.textContent = "Try again";
+  retry.addEventListener("click", () => {
+    void refreshRiskCalendarMonth();
+  });
+  insightEl.append(text, document.createTextNode(" "), retry);
+  insightEl.hidden = false;
 }
 
 function shiftRiskCalendarMonth(delta) {
@@ -27110,8 +27251,8 @@ function renderRiskHeatmapActionPanel(items, occByIso, thr, todayIso, worstIso) 
   if (!items?.length) return;
 
   const anyTrouble = items.some((row) => {
-    const bal = Number(row.total_balance ?? 0);
-    return bal < 0 || (thr != null && bal < thr);
+    const bal = riskHeatmapDayBalance(row);
+    return bal != null && (bal < 0 || (thr != null && bal < thr));
   });
   if (!anyTrouble) return;
 
@@ -27137,8 +27278,8 @@ function renderRiskHeatmapActionPanel(items, occByIso, thr, todayIso, worstIso) 
 
   // First day below the minimum balance — find an income that lands within ~7 days before it.
   const troubleIdx = items.findIndex((row) => {
-    const bal = Number(row.total_balance ?? 0);
-    return bal < 0 || (thr != null && bal < thr);
+    const bal = riskHeatmapDayBalance(row);
+    return bal != null && (bal < 0 || (thr != null && bal < thr));
   });
   if (troubleIdx >= 0) {
     const troubleIso = String(items[troubleIdx].date || "");
@@ -28088,7 +28229,7 @@ function renderReportsObligations() {
  * Build a short narrative + recovery hint above the pressure table.
  * Returns true if any narrative is meaningful enough to show.
  */
-function renderPressureNarrative(hits, daily, floor) {
+function renderPressureNarrative(hits, daily, floor, options) {
   const wrap = document.getElementById("reportsPressureNarrative");
   const ledeEl = document.getElementById("reportsPressureNarrativeLede");
   const recEl = document.getElementById("reportsPressureNarrativeRec");
@@ -28102,7 +28243,7 @@ function renderPressureNarrative(hits, daily, floor) {
   ledeEl.textContent = "";
   recEl.textContent = "";
 
-  if (!hits.length) return;
+  if (!hits.length || (options && options.balancesUnavailable)) return;
 
   const byDate = hits.slice().sort((a, b) => String(a.iso).localeCompare(String(b.iso)));
   const flagged = byDate.filter((h) => {
@@ -28116,6 +28257,9 @@ function renderPressureNarrative(hits, daily, floor) {
     return acc;
   }, null);
   const largest = hits.reduce((acc, h) => (!acc || h.amt > acc.amt ? h : acc), null);
+
+  const anyBalance = byDate.some((h) => h.after != null && Number.isFinite(h.after));
+  if (!anyBalance) return;
 
   if (!flagged.length) {
     wrap.classList.add("reports-pressure-narrative--clear");
@@ -28150,7 +28294,8 @@ function renderPressureNarrative(hits, daily, floor) {
   wrap.hidden = false;
 }
 
-function renderReportsCashPressure(daily) {
+function renderReportsCashPressure(daily, options) {
+  const balancesUnavailable = !!(options && options.balancesUnavailable);
   const body = document.getElementById("reportsPressureBody");
   const hint = document.getElementById("reportsPressureHint");
   const summaryEl = document.getElementById("reportsPressureSummary");
@@ -28178,7 +28323,7 @@ function renderReportsCashPressure(daily) {
     if (!Number.isFinite(amt) || amt < 400) continue;
     const nextIso = nextOccurrenceIsoForRecurringList(tx, todayIso);
     if (!nextIso || nextIso > horizonIso) continue;
-    const rawAfter = balByDate.get(nextIso);
+    const rawAfter = balancesUnavailable ? null : balByDate.get(nextIso);
     const after = rawAfter != null && Number.isFinite(rawAfter) ? rawAfter : null;
     hits.push({
       iso: nextIso,
@@ -28186,7 +28331,9 @@ function renderReportsCashPressure(daily) {
       categoryLabel: pressureCategoryLabel(tx),
       amt,
       after,
-      recovery: computePressureRecoveryLabel(daily, nextIso, after),
+      recovery: balancesUnavailable
+        ? { label: "—", cls: "reports-pressure-rec--muted", state: "unavailable" }
+        : computePressureRecoveryLabel(daily, nextIso, after),
     });
   }
   hits.sort((a, b) => String(a.iso).localeCompare(String(b.iso)));
@@ -28198,7 +28345,10 @@ function renderReportsCashPressure(daily) {
   }, null);
 
   if (hint) {
-    if (!hits.length) {
+    if (balancesUnavailable) {
+      hint.textContent = "Projected balances could not be loaded.";
+      hint.hidden = false;
+    } else if (!hits.length) {
       hint.textContent = "No scheduled outflows of $400+ in the next 90 days.";
       hint.hidden = false;
     } else {
@@ -28207,7 +28357,7 @@ function renderReportsCashPressure(daily) {
     }
   }
 
-  renderPressureNarrative(hits, daily, floor);
+  renderPressureNarrative(hits, daily, floor, { balancesUnavailable });
 
   if (summaryEl) {
     for (const c of summaryEl.querySelectorAll(".reports-ob-card")) {
@@ -28231,7 +28381,11 @@ function renderReportsCashPressure(daily) {
       setReportsObligationStat(
         statLowBal,
         lowestHit && Number.isFinite(lowestHit.after) ? fmtMoney0SignedDollar(lowestHit.after) : "—",
-        lowestHit ? `${fmtMonthDay(lowestHit.iso)}` : "No projected low in range",
+        balancesUnavailable
+          ? "Balances unavailable"
+          : lowestHit
+            ? `${fmtMonthDay(lowestHit.iso)}`
+            : "No projected low in range",
       );
       statLargest?.closest(".reports-ob-card")?.classList.add("reports-ob-card--pressure-neutral");
       if (lowestHit && Number.isFinite(lowestHit.after) && floor != null && lowestHit.after < floor) {
@@ -28343,11 +28497,16 @@ function renderReportsCashPressure(daily) {
 }
 
 function renderReportsOperationalPanels() {
-  const daily = lastProjectionDailyForReports || [];
-  drawReportsSafeTransferChart(daily);
+  if (reportsBalanceStatus === "unavailable") {
+    showSafeToMoveUnavailable();
+    renderReportsCashPressure([], { balancesUnavailable: true });
+  } else if (reportsBalanceStatus !== "loading") {
+    const daily = lastProjectionDailyForReports || [];
+    drawReportsSafeTransferChart(daily);
+    renderReportsCashPressure(daily);
+  }
   void refreshRiskCalendarMonth();
   renderReportsObligations();
-  renderReportsCashPressure(daily);
   requestAnimationFrame(() => {
     try {
       reportsSafeTransferChartInstance?.resize();
@@ -28435,8 +28594,10 @@ function showProjectionChartEmpty(copy) {
     btn.type = "button";
     btn.className = "projection-chart-empty__action";
     btn.textContent = copy.actionLabel;
+    if (copy.action === "retry") btn.id = "reportsBalanceRetry";
     btn.addEventListener("click", () => {
-      void viewReportsNext30Days();
+      if (copy.action === "retry") void refreshProjectionChart();
+      else void viewReportsNext30Days();
     });
     emptyEl.appendChild(btn);
   }
