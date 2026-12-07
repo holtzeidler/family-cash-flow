@@ -372,9 +372,20 @@
       .preview-page .preview-demo input[aria-invalid="true"] {
         border-color: rgba(180, 83, 9, 0.55);
       }
-      .preview-page #previewExpenseAmount {
+      .preview-page #previewExpenseAmount,
+      .preview-page #previewReconcileBank {
         width: 100%;
+        max-width: 100%;
+      }
+      .preview-page #previewExpenseAmount,
+      .preview-page #previewReconcileBank {
         min-width: 8.5rem;
+      }
+      .preview-page #previewReconcileForm {
+        margin: 0;
+      }
+      .preview-page #previewReconcileForm .preview-modal__row {
+        margin: 0 0 8px;
       }
       .preview-page .preview-demo__error {
         margin: 0 0 8px;
@@ -766,20 +777,26 @@
                     <path d="M6 9l6 6 6-6" />
                   </svg>
                 </summary>
-                <div class="preview-demo__body">
-                  <p>See how entering an actual checking balance updates future projections.</p>
-                  <p id="previewReconcileLead">Fictional example. This is not your bank balance.</p>
+                <form id="previewReconcileForm" class="preview-demo__body" autocomplete="off" novalidate>
+                  <p id="previewReconcileLead">Example for this date. Not your bank balance.</p>
                   <dl class="preview-demo__rows">
                     <div><dt>Forecast</dt><dd id="previewReconcileForecast">$8,400</dd></div>
-                    <div><dt>Fictional bank balance</dt><dd id="previewReconcileBank">$8,250</dd></div>
-                    <div><dt>Difference</dt><dd id="previewReconcileDiff">−$150</dd></div>
                   </dl>
-                  <p class="preview-demo__note">Future days continue from the bank balance. Earlier days stay the same. Nothing is saved.</p>
+                  <div class="preview-modal__row">
+                    <label>
+                      Bank balance
+                      <input id="previewReconcileBank" name="balance" type="text" inputmode="decimal" autocomplete="off" enterkeyhint="done" spellcheck="false" placeholder="e.g., 8,250" value="8,250" aria-describedby="previewReconcileLead" />
+                    </label>
+                  </div>
+                  <dl class="preview-demo__rows">
+                    <div><dt>Difference</dt><dd id="previewReconcileDiff" aria-live="polite">−$150</dd></div>
+                  </dl>
+                  <p id="previewReconcileErr" class="preview-demo__error" hidden role="alert"></p>
                   <div class="preview-demo__actions">
-                    <button type="button" class="preview-demo__apply" id="previewApplyReconcile">Apply this balance</button>
+                    <button type="submit" class="preview-demo__apply" id="previewApplyReconcile">Apply this balance</button>
                     <button type="button" class="preview-demo__reset" id="previewResetReconcile">Reset</button>
                   </div>
-                </div>
+                </form>
               </details>
               <details class="preview-demo" id="previewExplore">
                 <summary>
@@ -934,6 +951,6 @@
 
     <script src="../sample-scenario.js?v=2"></script>
     <script src="../sample-forecast-cta.js?v=2"></script>
-    <script src="../preview.js?v=25"></script>
+    <script src="../preview.js?v=26"></script>
   </body>
 </html>

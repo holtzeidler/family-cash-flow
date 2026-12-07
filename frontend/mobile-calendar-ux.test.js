@@ -472,5 +472,24 @@ assert.ok(
   "hypothetical expenses stay in the browser"
 );
 assert.ok(preview.indexOf("previewExploreState") < 0, "preview JS no longer toggles an Added state label");
+assert.ok(previewHtml.indexOf('id="previewReconcileBank"') >= 0, "sample bank balance is an editable field");
+assert.ok(previewHtml.indexOf('placeholder="e.g., 8,250"') >= 0, "bank balance reuses the example amount placeholder");
+assert.ok(previewHtml.indexOf("See how entering an actual checking balance") < 0, "bank balance copy stays short");
+assert.ok(previewHtml.indexOf("Future days continue from the bank balance") < 0, "bank balance note stays out of the sidebar");
+assert.ok(preview.indexOf("applyReconcileBalance") >= 0, "bank balance has an explicit apply path");
+assert.ok(
+  preview.indexOf("When your actual checking balance differs from the forecast") >= 0,
+  "guided tour keeps the bank balance example"
+);
+var bankInputHandler = preview.slice(
+  preview.indexOf('previewReconcileBank").addEventListener("input"'),
+  preview.indexOf('previewReconcileBank").addEventListener("input"') + 280
+);
+assert.ok(bankInputHandler.indexOf("applyReconcileBalance") < 0, "typing a bank balance does not apply it");
+var bankSubmitHandler = preview.slice(
+  preview.indexOf('previewReconcileForm").addEventListener("submit"'),
+  preview.indexOf('previewReconcileForm").addEventListener("submit"') + 160
+);
+assert.ok(bankSubmitHandler.indexOf("applyReconcileBalance") >= 0, "the bank balance applies from the form submit");
 
 console.log("mobile-calendar-ux.test.js ok");

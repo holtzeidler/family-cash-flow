@@ -67,6 +67,8 @@
   var monthIndex = focusDate.getMonth();
   var extra = null;
   var reconciled = false;
+  var appliedBank = null;
+  var reconcileBeforeTour = null;
   var rangeMode = "agenda";
   var selectedIso = "";
   var selectedTxn = null;
@@ -162,6 +164,33 @@
     return Math.round(n * 100) / 100;
   }
 
+  function formatAmountInput(amount) {
+    var rounded = Math.round(Number(amount) * 100) / 100;
+    var fraction = Math.round(Math.abs(rounded) * 100) % 100;
+    return rounded.toLocaleString("en-US", {
+      minimumFractionDigits: fraction ? 2 : 0,
+      maximumFractionDigits: fraction ? 2 : 0,
+    });
+  }
+
+  function reconcileInput() {
+    return document.getElementById("previewReconcileBank");
+  }
+
+  function showReconcileError(message) {
+    var err = document.getElementById("previewReconcileErr");
+    var amount = reconcileInput();
+    var text = String(message || "").trim();
+    if (err) {
+      err.hidden = !text;
+      err.textContent = text;
+    }
+    if (amount) {
+      if (text) amount.setAttribute("aria-invalid", "true");
+      else amount.removeAttribute("aria-invalid");
+    }
+  }
+
   function eventsByIso() {
     var map = {};
     SERIES.forEach(function (item) {
@@ -210,7 +239,7 @@
       var sampleVerified = iso === adjustedIso;
       var demoVerified = reconciled && iso === demoIso;
       var verified = sampleVerified || demoVerified;
-      var end = sampleVerified ? ADJUSTED_BANK : demoVerified ? DEMO_BANK : projected;
+      var end = sampleVerified ? ADJUSTED_BANK : demoVerified && appliedBank != null ? appliedBank : projected;
       days.push({
         day: cursor.getDate(),
         date: cursor,
@@ -590,6 +619,34 @@
     document.documentElement.style.setProperty("--preview-stick-top", Math.ceil(navH + bannerSpace) + "px");
   }
 
+  function draftBankAmount() {
+    if (reconcileBeforeTour) return DEMO_BANK;
+    return parseAmount(reconcileInput() ? reconcileInput().value : "");
+  }
+
+  function syncReconcileControls(projected) {
+    var input = reconcileInput();
+    var draft = draftBankAmount();
+    var diff = document.getElementById("previewReconcileDiff");
+    if (diff) diff.textContent = draft > 0 ? signedMoney(draft - projected) : "—";
+    if (input) {
+      input.readOnly = !!reconcileBeforeTour;
+      if (reconcileBeforeTour && input.value !== formatAmountInput(DEMO_BANK)) {
+        input.value = formatAmountInput(DEMO_BANK);
+      }
+    }
+    var apply = document.getElementById("previewApplyReconcile");
+    if (!apply) return;
+    var appliedNow =
+      !reconcileBeforeTour &&
+      reconciled &&
+      appliedBank != null &&
+      draft > 0 &&
+      Math.abs(appliedBank - draft) < 0.001;
+    apply.disabled = !!reconcileBeforeTour || appliedNow;
+    apply.textContent = appliedNow ? "Balance applied" : "Apply this balance";
+  }
+
   function renderReconcile() {
     var anchor = demoDay();
     var projected = anchor ? anchor.projected : DEMO_BANK;
@@ -597,16 +654,66 @@
       month: "long",
       day: "numeric",
     });
-    document.getElementById("previewReconcileLead").textContent =
-      "Fictional example for " + when + ". This is not your bank balance.";
+    var lead = document.getElementById("previewReconcileLead");
+    if (lead) lead.textContent = "Example for " + when + ". Not your bank balance.";
     document.getElementById("previewReconcileForecast").textContent = wholeMoney(projected);
-    document.getElementById("previewReconcileBank").textContent = wholeMoney(DEMO_BANK);
-    document.getElementById("previewReconcileDiff").textContent = signedMoney(DEMO_BANK - projected);
-    var apply = document.getElementById("previewApplyReconcile");
-    apply.disabled = reconciled;
-    apply.textContent = reconciled ? "Balance applied" : "Apply this balance";
-    document.getElementById("previewReconcileState").hidden = !reconciled;
+    syncReconcileControls(projected);
+    document.getElementById("previewReconcileState").hidden = !reconciled || !!reconcileBeforeTour;
     syncExploreUi();
+  }
+
+  function applyReconcileBalance() {
+    if (reconcileBeforeTour) return false;
+    var amount = parseAmount(reconcileInput() ? reconcileInput().value : "");
+    if (amount <= 0) {
+      showReconcileError("Enter an amount greater than zero.");
+      return false;
+    }
+    if (reconciled && appliedBank != null && Math.abs(appliedBank - amount) < 0.001) return false;
+    showReconcileError("");
+    appliedBank = amount;
+    reconciled = true;
+    renderAll();
+    return true;
+  }
+
+  function resetReconcileBalance() {
+    reconciled = false;
+    appliedBank = null;
+    var input = reconcileInput();
+    if (input) input.value = formatAmountInput(DEMO_BANK);
+    showReconcileError("");
+    renderAll();
+  }
+
+  function rememberReconcileExample() {
+    if (reconcileBeforeTour) return;
+    var input = reconcileInput();
+    reconcileBeforeTour = {
+      reconciled: reconciled,
+      appliedBank: appliedBank,
+      value: input ? input.value : formatAmountInput(DEMO_BANK),
+    };
+    reconciled = false;
+    appliedBank = null;
+    if (input) input.value = formatAmountInput(DEMO_BANK);
+    showReconcileError("");
+    renderAll();
+  }
+
+  function restoreReconcileExample() {
+    if (!reconcileBeforeTour) return;
+    var saved = reconcileBeforeTour;
+    reconcileBeforeTour = null;
+    reconciled = saved.reconciled;
+    appliedBank = saved.appliedBank;
+    var input = reconcileInput();
+    if (input) {
+      input.readOnly = false;
+      input.value = saved.value;
+    }
+    showReconcileError("");
+    renderAll();
   }
 
   function renderAll() {
@@ -990,6 +1097,7 @@
     open = false;
     clearSpot();
     restorePanels();
+    restoreReconcileExample();
     if (dialog) {
       dialog.classList.remove("bw-tour-tooltip--open");
       dialog.style.display = "none";
@@ -1001,6 +1109,7 @@
   function openTour() {
     lastFocus = document.activeElement;
     ensureDialog();
+    rememberReconcileExample();
     if (backdrop) backdrop.classList.add("bw-tour-backdrop--open");
     dialog.style.display = "";
     showStep(0);
@@ -1088,13 +1197,27 @@
   document.getElementById("previewExpenseAmount").addEventListener("input", function () {
     showExpenseError("");
   });
-  document.getElementById("previewApplyReconcile").addEventListener("click", function () {
-    reconciled = true;
-    renderAll();
+  document.getElementById("previewReconcileForm").addEventListener("submit", function (event) {
+    event.preventDefault();
+    applyReconcileBalance();
+  });
+  document.getElementById("previewReconcileBank").addEventListener("input", function () {
+    if (reconcileBeforeTour) {
+      this.value = formatAmountInput(DEMO_BANK);
+      return;
+    }
+    showReconcileError("");
+    var anchor = demoDay();
+    syncReconcileControls(anchor ? anchor.projected : DEMO_BANK);
   });
   document.getElementById("previewResetReconcile").addEventListener("click", function () {
-    reconciled = false;
-    renderAll();
+    if (reconcileBeforeTour) {
+      reconcileBeforeTour.reconciled = false;
+      reconcileBeforeTour.appliedBank = null;
+      reconcileBeforeTour.value = formatAmountInput(DEMO_BANK);
+      return;
+    }
+    resetReconcileBalance();
   });
   document.getElementById("previewReset").addEventListener("click", function () {
     resetHypotheticalForm();
@@ -1137,6 +1260,8 @@
     yearSelect.appendChild(opt);
   });
   fillDaySelect();
+  var bankInput = reconcileInput();
+  if (bankInput) bankInput.value = formatAmountInput(DEMO_BANK);
   renderAll();
   applySampleSignupLinks();
   new MutationObserver(applySampleSignupLinks).observe(document.documentElement, {

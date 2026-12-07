@@ -358,14 +358,9 @@ def test_sample_forecast_reconciliation(page, guard):
     expect(cell(-4)).to_have_attribute("data-end", "8400")
     expect(cell(-4)).not_to_have_class(re.compile(r"cal-cell--adjusted-balance"))
     page.locator("#previewReconcile summary").click()
-    expect(page.locator("#previewReconcile")).to_contain_text(
-        "See how entering an actual checking balance updates future projections."
-    )
-    expect(page.locator("#previewReconcileLead")).to_contain_text("Fictional example")
-    expect(page.locator("#previewReconcileLead")).to_contain_text("October 11")
-    expect(page.locator("#previewReconcileLead")).to_contain_text("not your bank balance")
+    expect(page.locator("#previewReconcileLead")).to_have_text("Example for October 11. Not your bank balance.")
     expect(page.locator("#previewReconcileForecast")).to_have_text("$8,400")
-    expect(page.locator("#previewReconcileBank")).to_have_text("$8,250")
+    expect(page.locator("#previewReconcileBank")).to_have_value("8,250")
     expect(page.locator("#previewReconcileDiff")).to_have_text("−$150")
     page.locator("#previewApplyReconcile").click()
     demo = cell(-4)
@@ -443,6 +438,160 @@ def test_sample_forecast_reconciliation(page, guard):
     expect(cell(-4)).to_have_attribute("data-end", "8250")
     page.locator("#previewResetReconcile").click()
     expect(cell(-4)).to_have_attribute("data-end", "8400")
+    _assert_forecast_untouched(api_calls, writes)
+    guard.assert_clean()
+
+
+@pytest.mark.smoke_title("Sample bank balance edits before it is applied")
+def test_sample_forecast_reconcile_amount(page, guard):
+    api_calls, writes = _track_api(page)
+    _freeze(page, 2026, 10, 15)
+    response = page.goto("/preview/month/")
+    assert_route_ok(response, "/preview/")
+
+    def cell(offset):
+        return _cell(page, _iso(2026, 10, 15, offset))
+
+    bank = page.locator("#previewReconcileBank")
+    diff = page.locator("#previewReconcileDiff")
+    apply = page.locator("#previewApplyReconcile")
+    page.locator("#previewReconcile summary").click()
+    expect(bank).to_have_value("8,250")
+    expect(bank).to_have_attribute("placeholder", "e.g., 8,250")
+    expect(bank).to_have_attribute("inputmode", "decimal")
+    expect(diff).to_have_text("−$150")
+    expect(page.locator("#previewReconcileForecast")).to_have_text("$8,400")
+    expect(apply).to_have_text("Apply this balance")
+    expect(apply).to_be_enabled()
+
+    bank.fill("9000")
+    expect(diff).to_have_text("+$600")
+    expect(page.locator("#previewReconcileForecast")).to_have_text("$8,400")
+    expect(cell(-4)).to_have_attribute("data-end", "8400")
+    expect(cell(-4)).not_to_have_class(re.compile(r"cal-cell--adjusted-balance"))
+    expect(cell(-5)).to_have_attribute("data-end", "8400")
+    bank.press("Enter")
+    expect(cell(-4)).to_have_attribute("data-end", "9000")
+    expect(cell(-4)).to_have_attribute("data-projected", "8400")
+    expect(cell(-5)).to_have_attribute("data-end", "8400")
+    expect(cell(4)).to_have_attribute("data-end", "7250")
+    expect(apply).to_be_disabled()
+    expect(apply).to_have_text("Balance applied")
+
+    bank.fill("8000")
+    expect(diff).to_have_text("−$400")
+    expect(cell(-4)).to_have_attribute("data-end", "9000")
+    apply.click()
+    expect(cell(-4)).to_have_attribute("data-end", "8000")
+    expect(cell(-3)).to_have_attribute("data-end", "8000")
+    expect(cell(-5)).to_have_attribute("data-end", "8400")
+    expect(cell(4)).to_have_attribute("data-end", "6250")
+
+    bank.fill("8400")
+    expect(diff).to_have_text("$0")
+    expect(cell(-4)).to_have_attribute("data-end", "8000")
+    apply.click()
+    expect(cell(-4)).to_have_attribute("data-end", "8400")
+    expect(cell(-4)).to_have_attribute("data-projected", "8400")
+    expect(cell(-4)).to_have_class(re.compile(r"cal-cell--adjusted-balance"))
+    expect(cell(4)).to_have_attribute("data-end", "6650")
+    expect(cell(14)).to_have_attribute("data-end", "4150")
+
+    for invalid in ("abc", "0", "-25", "", "$", "12.3.4"):
+        bank.fill(invalid)
+        expect(diff).to_have_text("—")
+        apply.click()
+        expect(page.locator("#previewReconcileErr")).to_have_text("Enter an amount greater than zero.")
+        expect(bank).to_have_attribute("aria-invalid", "true")
+        expect(cell(-4)).to_have_attribute("data-end", "8400")
+        expect(cell(4)).to_have_attribute("data-end", "6650")
+
+    bank.fill("8600")
+    expect(page.locator("#previewReconcileErr")).to_be_hidden()
+    expect(bank).not_to_have_attribute("aria-invalid", "true")
+    expect(diff).to_have_text("+$200")
+    expect(cell(-4)).to_have_attribute("data-end", "8400")
+    apply.click()
+    expect(cell(-4)).to_have_attribute("data-end", "8600")
+    expect(cell(4)).to_have_attribute("data-end", "6850")
+    bank.fill("8700")
+    apply.click()
+    expect(cell(-4)).to_have_attribute("data-end", "8700")
+    expect(cell(4)).to_have_attribute("data-end", "6950")
+    expect(apply).to_be_disabled()
+    bank.fill("$8,700")
+    expect(apply).to_be_disabled()
+    expect(cell(-4)).to_have_attribute("data-end", "8700")
+
+    page.locator("#previewResetReconcile").click()
+    expect(bank).to_have_value("8,250")
+    expect(diff).to_have_text("−$150")
+    expect(page.locator("#previewReconcileErr")).to_be_hidden()
+    expect(apply).to_be_enabled()
+    expect(apply).to_have_text("Apply this balance")
+    expect(cell(-4)).to_have_attribute("data-end", "8400")
+    expect(cell(-4)).not_to_have_class(re.compile(r"cal-cell--adjusted-balance"))
+    expect(cell(4)).to_have_attribute("data-end", "6650")
+
+    bank.fill("9100")
+    apply.click()
+    expect(cell(-4)).to_have_attribute("data-end", "9100")
+    expect(diff).to_have_text("+$700")
+    page.locator("#previewReplay").click()
+    page.locator("#previewTourNext").click()
+    page.locator("#previewTourNext").click()
+    expect(page.get_by_role("heading", name="Keep your forecast accurate")).to_be_visible()
+    expect(page.locator("#previewReconcile")).to_have_js_property("open", True)
+    expect(bank).to_have_value("8,250")
+    expect(bank).to_have_js_property("readOnly", True)
+    expect(diff).to_have_text("−$150")
+    expect(page.locator("#previewReconcileForecast")).to_have_text("$8,400")
+    expect(page.locator("#previewReconcileLead")).to_have_text("Example for October 11. Not your bank balance.")
+    expect(apply).to_be_disabled()
+    expect(cell(-4)).to_have_attribute("data-end", "8400")
+    expect(cell(-4)).not_to_have_class(re.compile(r"cal-cell--adjusted-balance"))
+    expect(cell(4)).to_have_attribute("data-end", "6650")
+    page.keyboard.press("Escape")
+    expect(page.get_by_role("dialog")).to_be_hidden()
+    expect(bank).to_have_value("9100")
+    expect(bank).to_have_js_property("readOnly", False)
+    expect(diff).to_have_text("+$700")
+    expect(cell(-4)).to_have_attribute("data-end", "9100")
+    expect(cell(4)).to_have_attribute("data-end", "7350")
+
+    for width, height in ((390, 844), (320, 700)):
+        page.set_viewport_size({"width": width, "height": height})
+        if not page.locator("#previewExplore").evaluate("el => el.open"):
+            page.locator("#previewExplore summary").click()
+        metrics = page.locator("#previewReconcileBank").evaluate(
+            """(el) => {
+              const field = getComputedStyle(el);
+              const expense = getComputedStyle(document.getElementById("previewExpenseAmount"));
+              const box = el.getBoundingClientRect();
+              return {
+                fontSize: field.fontSize,
+                fontWeight: field.fontWeight,
+                radius: field.borderTopLeftRadius,
+                expenseFontSize: expense.fontSize,
+                expenseWeight: expense.fontWeight,
+                expenseRadius: expense.borderTopLeftRadius,
+                right: box.right,
+                left: box.left,
+                width: box.width,
+              };
+            }"""
+        )
+        assert metrics["fontSize"] == "16px"
+        assert metrics["fontSize"] == metrics["expenseFontSize"]
+        assert metrics["fontWeight"] == metrics["expenseWeight"]
+        assert metrics["radius"] == metrics["expenseRadius"]
+        assert metrics["left"] >= -1
+        assert metrics["right"] <= width + 1
+        assert metrics["width"] >= 80
+        assert_action_accessible(page, bank)
+        assert_action_accessible(page, apply)
+        assert_no_horizontal_overflow(page)
+
     _assert_forecast_untouched(api_calls, writes)
     guard.assert_clean()
 
