@@ -103,6 +103,11 @@ function makeHarness(opts = {}) {
      let cffRefreshInflight = null;
      let cffInflightRangeKey = null;
      let cffHasPainted = false;
+     let cffHasForecast = false;
+     let cffCustomRange = null;
+     let cffHighlightKey = null;
+     let cffPendingRetry = null;
+     let cffCloseFormOnSuccess = false;
      const cffPeriodResultCache = new Map();
      function cffPanelEl() { return document.getElementById("cffChartPanel"); }
      function cffIsCollapsed() { return false; }
@@ -222,6 +227,26 @@ function makeHarness(opts = {}) {
     assert.strictEqual(h.calls.loadRows, 2, "retry refetches the forecast");
     assert.strictEqual(h.calls.reload, 0, "retry with a household does not reload the page");
     assert.strictEqual(h.doc.getElementById("cffChartErr").hidden, true, "retry clears the error");
+  }
+
+  // A failed range switch keeps the forecast already on screen and can be retried.
+  {
+    const h = makeHarness({ status: "authenticated", familyId: 9 });
+    await h.api.refresh();
+    assert.strictEqual(h.doc.getElementById("cffMetricEnding").textContent, "—");
+    h.env.failRows = true;
+    await h.api.refresh({ key: "90d" });
+    assert.strictEqual(h.doc.getElementById("cffMetricEnding").textContent, "—");
+    assert.notStrictEqual(h.doc.getElementById("cffChartEmpty").textContent, "Forecast unavailable");
+    const err = h.doc.getElementById("cffChartErr");
+    assert.strictEqual(err.hidden, false);
+    assert.ok(err.children[0].textContent.includes("Couldn't update this forecast."));
+    h.env.failRows = false;
+    const before = h.calls.loadRows;
+    err.children[1].listeners.click();
+    await new Promise((r) => setTimeout(r, 0));
+    assert.ok(h.calls.loadRows > before, "retry loads the failed range");
+    assert.strictEqual(h.doc.getElementById("cffChartErr").hidden, true);
   }
 
   console.log("cash-flow-forecast-chart-auth-state.test.js: ok");

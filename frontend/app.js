@@ -1912,6 +1912,16 @@ let cffRefreshGen = 0;
 let cffRefreshInflight = null;
 let cffInflightRangeKey = null;
 let cffHasPainted = false;
+/** True after any successful forecast load, including a one-day range. Failures keep that result. */
+let cffHasForecast = false;
+/** Applied custom window. Null while a preset is the applied range. */
+let cffCustomRange = null;
+/** Chip highlighted while the custom form is open or another range is loading. */
+let cffHighlightKey = null;
+/** Failed range kept for Try again. Does not replace the visible forecast. */
+let cffPendingRetry = null;
+/** Close the date form only after the apply that opened this load succeeds. */
+let cffCloseFormOnSuccess = false;
 /** Period results keyed by family|mode|range|today — cleared on financial data change. */
 const cffPeriodResultCache = new Map();
 
@@ -2000,7 +2010,7 @@ function paintCffChartPayload(points, summary) {
     return false;
   }
   cffApi.cffDrawChart(ChartCtor, canvas, points, summary, cffChartInstanceRef);
-  cffHasPainted = !!(points && points.length >= 2);
+  cffHasPainted = !!(points && points.length >= 1);
   return true;
 }
 
@@ -2023,13 +2033,107 @@ function applyCffCollapsed(collapsed) {
 }
 
 function syncCffRangeButtons() {
+  if (typeof document.querySelectorAll !== "function") return;
+  const shown = cffHighlightKey || cffRangeKey;
   const buttons = document.querySelectorAll("[data-cff-range]");
   for (const btn of buttons) {
     const key = btn.getAttribute("data-cff-range");
-    const on = key === cffRangeKey;
+    const on = key === shown;
     btn.classList.toggle("is-active", on);
     btn.setAttribute("aria-selected", on ? "true" : "false");
   }
+}
+
+function cffTodayIso() {
+  return typeof toISODate === "function" ? toISODate(new Date()) : new Date().toISOString().slice(0, 10);
+}
+
+function paintCffAppliedRange(rangeKey, startIso, endIso) {
+  const el = document.getElementById("cffAppliedRange");
+  if (!el) return;
+  if (rangeKey !== "custom" || !startIso || !endIso) {
+    el.hidden = true;
+    el.textContent = "";
+    el.removeAttribute("aria-label");
+    return;
+  }
+  const label =
+    cffApi && typeof cffApi.cffFormatAppliedRange === "function"
+      ? cffApi.cffFormatAppliedRange(startIso, endIso)
+      : `${startIso} – ${endIso}`;
+  el.hidden = false;
+  el.textContent = label;
+  el.setAttribute("aria-label", `Showing ${label}`);
+}
+
+function cffSetCustomFormError(message) {
+  const err = document.getElementById("cffCustomFormErr");
+  if (!err) return;
+  if (!message) {
+    err.hidden = true;
+    err.textContent = "";
+    return;
+  }
+  err.hidden = false;
+  err.textContent = message;
+}
+
+function cffSetCustomFormOpen(open) {
+  const panel = document.getElementById("cffChartCustom");
+  if (panel) panel.hidden = !open;
+  if (!open) cffSetCustomFormError("");
+}
+
+function cffSyncCustomInputLimits(todayIso) {
+  if (!cffApi || typeof cffApi.cffRangeForPreset !== "function") return null;
+  const horizon = cffApi.cffRangeForPreset(todayIso, "1y");
+  const start = document.getElementById("cffCustomStart");
+  const end = document.getElementById("cffCustomEnd");
+  if (start && horizon && horizon.startIso) {
+    start.min = horizon.startIso;
+    start.max = horizon.endIso;
+  }
+  if (end && horizon && horizon.startIso) {
+    end.min = horizon.startIso;
+    end.max = horizon.endIso;
+  }
+  return horizon;
+}
+
+/** Dates shown in the form. Uses the applied range and does not fetch. */
+function cffDraftWindow(todayIso) {
+  if (cffRangeKey === "custom" && cffCustomRange && cffCustomRange.startIso && cffCustomRange.endIso) {
+    return { startIso: cffCustomRange.startIso, endIso: cffCustomRange.endIso };
+  }
+  if (cffRangeKey !== "custom" && cffApi && typeof cffApi.cffRangeForPreset === "function") {
+    const range = cffApi.cffRangeForPreset(todayIso, cffRangeKey);
+    if (range && range.key !== "custom" && range.startIso && range.endIso) {
+      return { startIso: range.startIso, endIso: range.endIso };
+    }
+  }
+  return { startIso: todayIso, endIso: todayIso };
+}
+
+function cffRequestWindow(todayIso, request) {
+  const key = request && request.key ? String(request.key) : cffRangeKey;
+  if (key === "custom") {
+    const startIso = request && request.startIso ? request.startIso : cffCustomRange && cffCustomRange.startIso;
+    const endIso = request && request.endIso ? request.endIso : cffCustomRange && cffCustomRange.endIso;
+    if (!cffApi || typeof cffApi.cffValidateCustomRange !== "function") {
+      return { ok: false, key: "custom", message: "Custom range is unavailable." };
+    }
+    const valid = cffApi.cffValidateCustomRange(todayIso, startIso, endIso);
+    if (!valid.ok) return { ok: false, key: "custom", message: valid.message };
+    return { ok: true, key: "custom", startIso: valid.startIso, endIso: valid.endIso };
+  }
+  const presetKey =
+    cffApi && typeof cffApi.cffNormalizeRangeKey === "function" ? cffApi.cffNormalizeRangeKey(key) : key;
+  if (presetKey === "custom") return { ok: false, key: "custom", message: "Custom range is unavailable." };
+  const range = cffApi.cffRangeForPreset(todayIso, presetKey);
+  if (!range || !range.startIso || !range.endIso) {
+    return { ok: false, key: presetKey, message: "Forecast dates are unavailable." };
+  }
+  return { ok: true, key: range.key || presetKey, startIso: range.startIso, endIso: range.endIso };
 }
 
 function paintCffMetrics(summary) {
@@ -2106,6 +2210,44 @@ function showCffChartUnavailable() {
   err.hidden = false;
 }
 
+/** A later range failed. Keep the forecast already on screen and offer another try. */
+function showCffUpdateFailed(request) {
+  cffPendingRetry = request || null;
+  cffHighlightKey = null;
+  cffCloseFormOnSuccess = false;
+  const sameApplied =
+    request &&
+    request.key === cffRangeKey &&
+    (request.key !== "custom" ||
+      (cffCustomRange &&
+        request.startIso === cffCustomRange.startIso &&
+        request.endIso === cffCustomRange.endIso));
+  if (sameApplied) cffNeedsRefresh = true;
+  syncCffRangeButtons();
+  setCffLoading(false);
+  const err = document.getElementById("cffChartErr");
+  if (!err) return;
+  err.textContent = "";
+  const text = document.createElement("span");
+  text.textContent = "Couldn't update this forecast.";
+  const retry = document.createElement("button");
+  retry.type = "button";
+  retry.id = "cffChartRetry";
+  retry.className = "secondary bw-inline-retry";
+  retry.textContent = "Try again";
+  retry.addEventListener("click", () => {
+    if (!state.activeFamilyId) {
+      window.location.reload();
+      return;
+    }
+    if (cffPendingRetry && cffPendingRetry.key === "custom") cffCloseFormOnSuccess = true;
+    void refreshCashFlowForecastChart(cffPendingRetry);
+  });
+  err.appendChild(text);
+  err.appendChild(retry);
+  err.hidden = false;
+}
+
 function requestCashFlowForecastChartRefresh() {
   cffNeedsRefresh = true;
   clearCffPeriodResultCache();
@@ -2113,7 +2255,21 @@ function requestCashFlowForecastChartRefresh() {
   void refreshCashFlowForecastChart();
 }
 
-async function refreshCashFlowForecastChart() {
+function cffCommitForecast(windowRange, points, summary) {
+  cffRangeKey = windowRange.key;
+  cffCustomRange =
+    windowRange.key === "custom" ? { startIso: windowRange.startIso, endIso: windowRange.endIso } : null;
+  cffHighlightKey = null;
+  cffPendingRetry = null;
+  if (cffCloseFormOnSuccess) cffSetCustomFormOpen(false);
+  cffCloseFormOnSuccess = false;
+  syncCffRangeButtons();
+  paintCffAppliedRange(windowRange.key, windowRange.startIso, windowRange.endIso);
+  paintCffChartPayload(points, summary);
+  cffHasForecast = true;
+}
+
+async function refreshCashFlowForecastChart(request) {
   const panel = cffPanelEl();
   if (!panel || !cffApi) return;
   if (cffIsCollapsed()) {
@@ -2134,45 +2290,61 @@ async function refreshCashFlowForecastChart() {
     return;
   }
   const mode = calendarMode?.value || "both";
-  const todayIso = typeof toISODate === "function" ? toISODate(new Date()) : new Date().toISOString().slice(0, 10);
-  const rangeKeyAtStart = cffRangeKey;
-  const cacheKey = cffPeriodCacheKey(state.activeFamilyId, mode, rangeKeyAtStart, todayIso);
-  const cached = cffPeriodResultCache.get(cacheKey);
-  if (cached && !cffNeedsRefresh) {
-    setCffChartStatus("", false);
-    paintCffChartPayload(cached.points, cached.summary);
-    setCffLoading(false);
+  const todayIso = cffTodayIso();
+  const windowRange = cffRequestWindow(todayIso, request);
+  if (!windowRange.ok) {
+    cffCloseFormOnSuccess = false;
+    if (windowRange.key === "custom") cffSetCustomFormError(windowRange.message);
+    else if (cffHasForecast) showCffUpdateFailed(request || null);
+    else showCffChartUnavailable();
     return;
   }
-  // Deduplicate identical in-flight period requests (rapid re-clicks / expand).
-  if (
-    cffRefreshInflight &&
-    cffInflightRangeKey === rangeKeyAtStart &&
-    cffNeedsRefresh === false
-  ) {
+  const token =
+    cffApi && typeof cffApi.cffCacheRangeToken === "function"
+      ? cffApi.cffCacheRangeToken(windowRange.key, windowRange.startIso, windowRange.endIso)
+      : windowRange.key;
+  const cacheKey = cffPeriodCacheKey(state.activeFamilyId, mode, token, todayIso);
+  const cached = cffPeriodResultCache.get(cacheKey);
+  if (cached && !cffNeedsRefresh) {
+    cffRefreshGen += 1;
+    cffRefreshInflight = null;
+    cffInflightRangeKey = null;
+    setCffChartStatus("", false);
+    cffCommitForecast(windowRange, cached.points, cached.summary);
+    setCffLoading(false);
+    cffNeedsRefresh = false;
+    return;
+  }
+  const inflightToken = token;
+  if (cffRefreshInflight && cffInflightRangeKey === inflightToken && cffNeedsRefresh === false) {
     await cffRefreshInflight;
     return;
   }
   const gen = ++cffRefreshGen;
-  cffInflightRangeKey = rangeKeyAtStart;
-  const range = cffApi.cffRangeForPreset(todayIso, rangeKeyAtStart);
-  setCffLoading(true, rangeKeyAtStart);
+  cffInflightRangeKey = inflightToken;
+  setCffLoading(true, windowRange.key);
   const run = (async () => {
     try {
       setCffChartStatus("", false);
-      const rows = await loadCashHealthWindowRows(state.activeFamilyId, mode, range.startIso, range.endIso);
+      const rows = await loadCashHealthWindowRows(
+        state.activeFamilyId,
+        mode,
+        windowRange.startIso,
+        windowRange.endIso
+      );
       if (gen !== cffRefreshGen) return;
-      const points = cffApi.cffPointsFromRows(rows, range.startIso, range.endIso);
+      const points = cffApi.cffPointsFromRows(rows, windowRange.startIso, windowRange.endIso);
       const summary = cffApi.cffSummarizePoints(points);
-      // Paint metrics + chart together once data is ready.
-      paintCffChartPayload(points, summary);
-      cffPeriodResultCache.set(cacheKey, { points, summary });
+      cffCommitForecast(windowRange, points, summary);
+      cffPeriodResultCache.set(cacheKey, { points, summary, startIso: windowRange.startIso, endIso: windowRange.endIso });
       cffNeedsRefresh = false;
       setCffLoading(false);
     } catch (e) {
       if (gen !== cffRefreshGen) return;
       setCffLoading(false);
-      showCffChartUnavailable();
+      cffHighlightKey = null;
+      if (cffHasForecast) showCffUpdateFailed(windowRange);
+      else showCffChartUnavailable();
     }
   })();
   cffRefreshInflight = run;
@@ -2209,35 +2381,80 @@ async function refreshCashFlowForecastChart() {
     });
   }
 
+  function openCffCustomForm() {
+    const todayIso = cffTodayIso();
+    cffSyncCustomInputLimits(todayIso);
+    const panel = document.getElementById("cffChartCustom");
+    const opening = !panel || panel.hidden;
+    if (opening) {
+      const draft = cffDraftWindow(todayIso);
+      const start = document.getElementById("cffCustomStart");
+      const end = document.getElementById("cffCustomEnd");
+      if (start) start.value = draft.startIso || "";
+      if (end) end.value = draft.endIso || "";
+      cffSetCustomFormError("");
+    }
+    cffHighlightKey = "custom";
+    cffSetCustomFormOpen(true);
+    syncCffRangeButtons();
+  }
+
+  function applyCffCustomForm() {
+    const todayIso = cffTodayIso();
+    cffSyncCustomInputLimits(todayIso);
+    const start = document.getElementById("cffCustomStart");
+    const end = document.getElementById("cffCustomEnd");
+    if (!cffApi || typeof cffApi.cffValidateCustomRange !== "function") {
+      cffSetCustomFormError("Custom range is unavailable.");
+      return;
+    }
+    const valid = cffApi.cffValidateCustomRange(todayIso, start && start.value, end && end.value);
+    if (!valid.ok) {
+      cffSetCustomFormError(valid.message);
+      return;
+    }
+    cffSetCustomFormError("");
+    cffHighlightKey = "custom";
+    cffCloseFormOnSuccess = true;
+    syncCffRangeButtons();
+    setCffLoading(true, "custom");
+    void refreshCashFlowForecastChart({ key: "custom", startIso: valid.startIso, endIso: valid.endIso });
+  }
+
+  function cancelCffCustomForm() {
+    cffHighlightKey = null;
+    cffCloseFormOnSuccess = false;
+    cffSetCustomFormOpen(false);
+    syncCffRangeButtons();
+  }
+
+  const customApply = document.getElementById("cffCustomApply");
+  const customCancel = document.getElementById("cffCustomCancel");
+  if (customApply) customApply.addEventListener("click", applyCffCustomForm);
+  if (customCancel) customCancel.addEventListener("click", cancelCffCustomForm);
+
   for (const btn of document.querySelectorAll("[data-cff-range]")) {
     btn.addEventListener("click", () => {
       const key = btn.getAttribute("data-cff-range");
-      const next = cffApi.cffNormalizeRangeKey(key);
-      if (next === cffRangeKey) return;
-      cffRangeKey = next;
-      syncCffRangeButtons();
-      // Immediate feedback; keep prior chart/metrics until the new payload paints.
-      const mode = calendarMode?.value || "both";
-      const todayIso = typeof toISODate === "function" ? toISODate(new Date()) : new Date().toISOString().slice(0, 10);
-      const cacheKey =
-        state.activeFamilyId != null
-          ? cffPeriodCacheKey(state.activeFamilyId, mode, next, todayIso)
-          : null;
-      const cached = cacheKey ? cffPeriodResultCache.get(cacheKey) : null;
-      if (cached) {
-        // Invalidate any in-flight fetch for another period so it cannot overwrite this paint.
-        cffRefreshGen += 1;
-        cffRefreshInflight = null;
-        cffInflightRangeKey = null;
-        setCffChartStatus("", false);
-        paintCffChartPayload(cached.points, cached.summary);
-        setCffLoading(false);
-        cffNeedsRefresh = false;
+      if (key === "custom") {
+        openCffCustomForm();
         return;
       }
+      const next = cffApi.cffNormalizeRangeKey(key);
+      if (next === "custom") return;
+      if (next === cffRangeKey) {
+        cffHighlightKey = null;
+        cffCloseFormOnSuccess = false;
+        cffSetCustomFormOpen(false);
+        syncCffRangeButtons();
+        return;
+      }
+      cffHighlightKey = next;
+      cffCloseFormOnSuccess = false;
+      cffSetCustomFormOpen(false);
+      syncCffRangeButtons();
       setCffLoading(true, next);
-      cffNeedsRefresh = true;
-      void refreshCashFlowForecastChart();
+      void refreshCashFlowForecastChart({ key: next });
     });
   }
 })();

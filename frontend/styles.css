@@ -36948,6 +36948,90 @@ body[data-bw-view="calendar"] .cff-chart{
 .cff-chart--collapsed .cff-chart__ranges{
   display: none;
 }
+.cff-chart--collapsed .cff-chart__custom{
+  display: none !important;
+}
+.cff-chart__custom{
+  margin-top: 8px;
+}
+.cff-chart__custom[hidden]{
+  display: none !important;
+}
+.cff-chart__custom-fields{
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 8px;
+}
+.cff-chart__custom-field{
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+  font-size: 12px;
+  font-weight: 650;
+  color: var(--muted);
+  line-height: 1.2;
+}
+.cff-chart__custom-field input{
+  box-sizing: border-box;
+  min-width: 0;
+  height: 36px;
+  padding: 4px 8px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: rgba(255,255,255,0.7);
+  color: var(--text);
+  font: inherit;
+  font-size: 16px;
+  font-weight: 500;
+}
+.cff-chart__custom-actions{
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.cff-chart__custom-apply,
+.cff-chart__custom-cancel{
+  appearance: none;
+  border-radius: 8px;
+  min-height: 36px;
+  padding: 6px 12px;
+  font: inherit;
+  font-size: 12px;
+  font-weight: 650;
+  line-height: 1.2;
+  cursor: pointer;
+}
+.cff-chart__custom-apply{
+  border: 1px solid rgba(11, 61, 46, 0.28);
+  background: rgba(11, 61, 46, 0.08);
+  color: var(--text);
+}
+.cff-chart__custom-cancel{
+  border: 1px solid var(--border);
+  background: rgba(255,255,255,0.7);
+  color: var(--muted);
+}
+.cff-chart__custom-err{
+  margin: 6px 0 0;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--danger, #b91c1c);
+}
+.cff-chart__custom-err[hidden]{
+  display: none !important;
+}
+.cff-chart__applied{
+  margin: 0;
+  font-size: 12px;
+  font-weight: 650;
+  color: var(--muted);
+  line-height: 1.3;
+}
+.cff-chart__applied[hidden]{
+  display: none !important;
+}
 .cff-chart__title{
   grid-column: 1;
   grid-row: 1;
@@ -37181,6 +37265,28 @@ body[data-bw-view="calendar"] .cff-chart{
   }
   .cff-chart__range{
     padding: 5px 8px;
+    min-height: 44px;
+  }
+  .cff-chart__custom-fields{
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    align-items: stretch;
+  }
+  .cff-chart__custom-field{
+    font-size: 13px;
+  }
+  .cff-chart__custom-field input{
+    width: 100%;
+    min-height: 44px;
+    height: 44px;
+  }
+  .cff-chart__custom-actions{
+    grid-column: 1 / -1;
+  }
+  .cff-chart__custom-apply,
+  .cff-chart__custom-cancel{
+    flex: 1 1 0;
+    min-height: 44px;
   }
 }
 

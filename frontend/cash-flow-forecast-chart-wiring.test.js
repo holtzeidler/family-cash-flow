@@ -14,12 +14,18 @@ assert.ok(app.includes("cffRefreshGen"), "generation token guards stale response
 assert.ok(!/api\/families\/\$\{state\.activeFamilyId\}\/projection/.test(
   app.slice(app.indexOf("async function refreshCashFlowForecastChart"), app.indexOf("async function refreshCashFlowForecastChart") + 2200)
 ), "forecast chart refresh must not call /projection");
-// A failed refresh must not leave an older chart or its numbers on screen as if they were current.
+// The first load still clears a blank chart. A later failure keeps the forecast already on screen.
 const refreshFn = app.slice(
   app.indexOf("async function refreshCashFlowForecastChart"),
   app.indexOf("(function bindCashFlowForecastChart")
 );
-assert.ok(refreshFn.includes("showCffChartUnavailable()"), "errors show the forecast as unavailable");
+assert.ok(refreshFn.includes("showCffChartUnavailable()"), "a first-load error shows the forecast as unavailable");
+assert.ok(refreshFn.includes("showCffUpdateFailed"), "a later error keeps the previous forecast");
+assert.ok(refreshFn.includes("cffHasForecast"), "update failures are distinct from the first load");
+assert.ok(refreshFn.includes("cffCacheRangeToken"), "custom dates join the cache key");
+assert.ok(refreshFn.includes("windowRange.startIso"), "the chart loads only the requested window");
+assert.ok(refreshFn.includes("gen !== cffRefreshGen"), "stale responses are dropped");
+assert.ok(!refreshFn.includes("/projection"), "forecast chart refresh must not call /projection");
 const unavailableFn = app.slice(
   app.indexOf("function showCffChartUnavailable"),
   app.indexOf("function requestCashFlowForecastChartRefresh")
@@ -44,8 +50,28 @@ for (const shell of ["calendar", "transactions", "settings", "reports", "reimbur
   const head = html.slice(headStart, headEnd)
   assert.ok(head.includes('cff-chart__ranges'), `${shell}: ranges live in header`)
   assert.ok(head.includes('cffChartCollapseBtn'), `${shell}: collapse in header`)
+  assert.ok(html.includes('data-cff-range="custom"'), `${shell}: custom follows the presets`)
+  assert.ok(html.indexOf('data-cff-range="1y"') < html.indexOf('data-cff-range="custom"'), `${shell}: custom is after 1 year`)
+  const customAt = html.indexOf('id="cffChartCustom"')
+  const collapseAt = html.indexOf('cffChartCollapseBtn')
+  const bodyAt = html.indexOf('id="cffChartBody"')
+  const appliedAt = html.indexOf('id="cffAppliedRange"')
+  const metricsAt = html.indexOf('id="cffChartMetrics"')
+  assert.ok(collapseAt > 0 && customAt > collapseAt && bodyAt > customAt, `${shell}: date form sits below the header`)
+  assert.ok(appliedAt > bodyAt && metricsAt > appliedAt, `${shell}: applied range is above the metrics`)
+  assert.ok(html.includes('id="cffCustomStart"') && html.includes('id="cffCustomEnd"'), `${shell}: from and to fields`)
+  assert.ok(html.includes('id="cffCustomApply"') && html.includes('id="cffCustomCancel"'), `${shell}: apply and cancel`)
   assert.ok(html.includes('cff-chart__metric-value-row'), `${shell}: lowest value row for date beside amount`)
 }
+
+const bindSrc = app.slice(app.indexOf("(function bindCashFlowForecastChart"), app.indexOf("\n// Chart\n"));
+const clickSrc = bindSrc.slice(bindSrc.indexOf('for (const btn of document.querySelectorAll("[data-cff-range]")'));
+assert.ok(clickSrc.indexOf('key === "custom"') < clickSrc.indexOf("refreshCashFlowForecastChart"), "choosing Custom does not fetch");
+assert.ok(clickSrc.includes("openCffCustomForm()"), "Custom opens the date form");
+assert.ok(bindSrc.indexOf("cffValidateCustomRange") < bindSrc.indexOf("refreshCashFlowForecastChart({ key: \"custom\""), "Apply validates before fetching");
+assert.ok(!/cffCustom(Start|End)"\)\.addEventListener\(\s*"(input|change)"/.test(bindSrc), "editing dates does not fetch");
+assert.ok(app.includes("invalidateLowBalanceAlertCache"), "financial edits still invalidate the forecast cache");
+assert.ok(app.slice(app.indexOf("function invalidateLowBalanceAlertCache"), app.indexOf("function invalidateLowBalanceAlertCache") + 180).includes("clearCashHealthData"), "invalidation clears daily balances");
 
 const css = fs.readFileSync(path.join(root, "styles.css"), "utf8");
 assert.ok(css.includes(".cff-chart--loading"), "styles cover loading state");

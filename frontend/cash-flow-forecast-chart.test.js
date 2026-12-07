@@ -6,6 +6,9 @@ const {
   cffAddMonths,
   cffNormalizeRangeKey,
   cffLoadingMessage,
+  cffCacheRangeToken,
+  cffValidateCustomRange,
+  cffFormatAppliedRange,
   cffRangeForPreset,
   cffPointsFromRows,
   cffSummarizePoints,
@@ -23,6 +26,52 @@ assert.strictEqual(cffAddMonths("2026-01-31", 1), "2026-02-28");
 assert.strictEqual(cffAddMonths("2024-01-31", 1), "2024-02-29");
 assert.strictEqual(cffNormalizeRangeKey("nope"), CFF_DEFAULT_RANGE);
 assert.strictEqual(cffNormalizeRangeKey("1y"), "1y");
+assert.strictEqual(cffNormalizeRangeKey("custom"), "custom");
+assert.strictEqual(cffRangeForPreset("2026-12-07", "custom").key, "custom");
+assert.strictEqual(cffRangeForPreset("2026-12-07", "custom").startIso, "");
+assert.notStrictEqual(cffLoadingMessage("custom"), cffLoadingMessage("30d"));
+assert.strictEqual(cffLoadingMessage("custom"), "Updating forecast…");
+assert.strictEqual(cffCacheRangeToken("nope"), "30d");
+assert.strictEqual(cffCacheRangeToken("custom", "2026-12-07", "2026-12-07"), "custom|2026-12-07|2026-12-07");
+assert.notStrictEqual(
+  cffCacheRangeToken("custom", "2026-12-07", "2026-12-08"),
+  cffCacheRangeToken("custom", "2026-12-07", "2027-01-05")
+);
+
+const horizonToday = "2026-12-07";
+const horizon = cffRangeForPreset(horizonToday, "1y");
+assert.strictEqual(horizon.endIso, "2027-12-06");
+assert.deepStrictEqual(cffValidateCustomRange(horizonToday, horizonToday, horizonToday), {
+  ok: true,
+  startIso: horizonToday,
+  endIso: horizonToday,
+  horizonStart: horizonToday,
+  horizonEnd: horizon.endIso,
+});
+assert.strictEqual(cffValidateCustomRange(horizonToday, "2026-12-31", "2027-01-02").ok, true);
+assert.strictEqual(cffValidateCustomRange(horizonToday, "2027-02-28", "2027-03-01").ok, true);
+assert.strictEqual(cffValidateCustomRange(horizonToday, horizon.endIso, horizon.endIso).ok, true);
+assert.strictEqual(cffValidateCustomRange(horizonToday, "2026-12-06", horizonToday).ok, false);
+assert.strictEqual(cffValidateCustomRange(horizonToday, horizonToday, "2027-12-07").ok, false);
+assert.strictEqual(cffValidateCustomRange(horizonToday, "2027-01-05", "2027-01-04").ok, false);
+assert.strictEqual(cffValidateCustomRange(horizonToday, "", horizonToday).ok, false);
+assert.strictEqual(cffFormatAppliedRange(horizonToday, horizonToday), "Dec 7, 2026");
+assert.strictEqual(cffFormatAppliedRange("2026-12-31", "2027-01-01"), "Dec 31, 2026 – Jan 1, 2027");
+
+const yearRows = new Map();
+for (let i = 0; i < 365; i++) {
+  const iso = cffAddDays(horizonToday, i);
+  yearRows.set(iso, { end: i === 10 ? 50 : 2000 - i });
+}
+const full = cffSummarizePoints(cffPointsFromRows(yearRows, horizonToday, horizon.endIso));
+const oneDay = cffSummarizePoints(cffPointsFromRows(yearRows, "2027-03-01", "2027-03-01"));
+const slice = cffSummarizePoints(cffPointsFromRows(yearRows, "2027-03-01", "2027-03-15"));
+assert.strictEqual(oneDay.ending, oneDay.lowest);
+assert.strictEqual(oneDay.endingDate, "2027-03-01");
+assert.strictEqual(full.lowestDate, "2026-12-17");
+assert.strictEqual(slice.endingDate, "2027-03-15");
+assert.notStrictEqual(slice.lowestDate, full.lowestDate);
+assert.ok(slice.lowestDate >= "2027-03-01" && slice.lowestDate <= "2027-03-15");
 assert.strictEqual(cffLoadingMessage("6m"), "Loading 6-month forecast…");
 assert.strictEqual(cffLoadingMessage("1y"), "Loading 1-year forecast…");
 assert.strictEqual(cffLoadingMessage("30d"), "Loading 30-day forecast…");
