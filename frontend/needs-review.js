@@ -193,6 +193,42 @@ function visibleNeedsReviewRows(rows, { expanded = false, limit = NEEDS_REVIEW_I
   return list.slice(0, cap);
 }
 
+function needsReviewSuppressedOccurrences(expectedItems, actualItems) {
+  const counts = new Map();
+  for (const tx of actualItems || []) {
+    const key = needsReviewFlowKey(tx);
+    counts.set(key, (counts.get(key) || 0) + 1);
+  }
+  const sorted = [...(expectedItems || [])].filter(Boolean).sort((a, b) => {
+    const ida = Number(a.expected_transaction_id ?? a.id) || 0;
+    const idb = Number(b.expected_transaction_id ?? b.id) || 0;
+    if (ida !== idb) return ida - idb;
+    const oa = needsReviewNormalizeIso(a.occurrence_date || a.date) || "";
+    const ob = needsReviewNormalizeIso(b.occurrence_date || b.date) || "";
+    if (oa < ob) return -1;
+    if (oa > ob) return 1;
+    return 0;
+  });
+  const suppressed = new Set();
+  const seen = new Set();
+  for (const it of sorted) {
+    const occKey = needsReviewOccurrenceKey(it);
+    if (!occKey || seen.has(occKey)) continue;
+    seen.add(occKey);
+    const flow = needsReviewFlowKey({
+      date: needsReviewNormalizeIso(it.date) || "",
+      category_id: it.category_id,
+      kind: it.kind,
+      amount: it.amount,
+    });
+    const left = counts.get(flow) || 0;
+    if (left <= 0) continue;
+    counts.set(flow, left - 1);
+    suppressed.add(occKey);
+  }
+  return suppressed;
+}
+
 function collectNeedsReviewRows({
   expectedItems,
   actualItems,
@@ -200,10 +236,7 @@ function collectNeedsReviewRows({
   monthYm,
   seriesById,
 } = {}) {
-  const actualKeys = new Set();
-  for (const tx of actualItems || []) {
-    actualKeys.add(needsReviewFlowKey(tx));
-  }
+  const suppressed = needsReviewSuppressedOccurrences(expectedItems, actualItems);
   const seenOcc = new Set();
   const rows = [];
   let hadVariableEstimates = false;
@@ -218,13 +251,7 @@ function collectNeedsReviewRows({
     if (!it.variable) continue;
     const occKey = needsReviewOccurrenceKey(it);
     if (!occKey || seenOcc.has(occKey)) continue;
-    const flow = needsReviewFlowKey({
-      date: iso,
-      category_id: it.category_id,
-      kind: it.kind,
-      amount: it.amount,
-    });
-    if (actualKeys.has(flow)) continue;
+    if (suppressed.has(occKey)) continue;
     seenOcc.add(occKey);
     rows.push({
       iso,

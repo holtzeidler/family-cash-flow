@@ -340,7 +340,14 @@ assert.strictEqual(cashHealthAddDays("2028-02-28", 1), "2028-02-29");
   const ctx = {};
   vm.createContext(ctx);
   vm.runInContext(
-    [extract("normalizeIsoDate"), extract("txnBreakdownDedupeKey"), extract("dedupeCalendarDayTransactions")].join("\n") +
+    [
+      extract("normalizeIsoDate"),
+      extract("txnBreakdownDedupeKey"),
+      extract("expectedOccurrenceIdentity"),
+      extract("suppressedExpectedOccurrenceIds"),
+      extract("expectedItemsForForecast"),
+      extract("dedupeCalendarDayTransactions"),
+    ].join("\n") +
       "\nthis.dedupe = dedupeCalendarDayTransactions;",
     ctx
   );
@@ -355,12 +362,12 @@ assert.strictEqual(cashHealthAddDays("2028-02-28", 1), "2028-02-29");
   const both = groupCashHealthDayItems({
     actuals, expected, mode: "both", startIso: "2026-11-20", endIso: "2026-11-21", dedupe: ctx.dedupe, labelFor,
   });
-  assert.deepStrictEqual(both.get("2026-11-20").map((it) => it.ref), ["tx:7", "exp:9|2026-11-20"]);
+  assert.deepStrictEqual(both.get("2026-11-20").map((it) => it.ref), ["tx:7", "exp:9|2026-11-20", "exp:10|2026-11-20"]);
   assert.deepStrictEqual(both.get("2026-11-21").map((it) => [it.ref, it.variable]), [["exp:11|2026-11-14", true]]);
   const expectedOnly = groupCashHealthDayItems({
     actuals, expected, mode: "expected", startIso: "2026-11-20", endIso: "2026-11-21", dedupe: ctx.dedupe, labelFor,
   });
-  assert.deepStrictEqual(expectedOnly.get("2026-11-20").map((it) => it.ref), ["exp:3|2026-11-20", "exp:9|2026-11-20"]);
+  assert.deepStrictEqual(expectedOnly.get("2026-11-20").map((it) => it.ref), ["exp:3|2026-11-20", "exp:9|2026-11-20", "exp:10|2026-11-20"]);
   const actualOnly = groupCashHealthDayItems({
     actuals, expected, mode: "actual", startIso: "2026-11-20", endIso: "2026-11-21", dedupe: ctx.dedupe, labelFor,
   });
@@ -369,9 +376,9 @@ assert.strictEqual(cashHealthAddDays("2028-02-28", 1), "2028-02-29");
   // The deduped items reconcile with a forecast day that counted each flow once.
   const rows = new Map([
     ["2026-11-19", { start: 2000, txNet: 0, end: 2000 }],
-    ["2026-11-20", { start: 2000, txNet: -360, end: 1640 }],
+    ["2026-11-20", { start: 2000, txNet: -400, end: 1600 }],
   ]);
-  const expl = explainCashHealthRunUp({ startIso: "2026-11-20", endIso: "2026-11-20", drop: 360 }, both, rows);
+  const expl = explainCashHealthRunUp({ startIso: "2026-11-20", endIso: "2026-11-20", drop: 400 }, both, rows);
   assert.strictEqual(expl.kind, "named");
 }
 
