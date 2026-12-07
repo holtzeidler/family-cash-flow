@@ -8146,6 +8146,10 @@ body[data-bw-view="reports"] .reports-card--hero .projection-chart-wrap--reports
 .projection-chart-wrap--short{
   height: 236px;
 }
+.projection-chart-wrap--short.projection-chart-wrap--compact-empty{
+  height: auto;
+  min-height: 0;
+}
 .income-expense-chart-wrap--reports{
   height: 184px;
   position: relative;
@@ -8784,16 +8788,8 @@ body[data-bw-view="reports"] .reports-card--hero .projection-chart-wrap--reports
   background: rgba(255, 255, 255, 0.9);
   box-shadow: 0 1px 0 rgba(17, 24, 39, 0.03);
 }
-.reports-safe-stats__tile--high{
-  border-color: rgba(167, 243, 208, 0.45);
-  background: linear-gradient(165deg, rgba(236, 253, 245, 0.92), rgba(255, 255, 255, 0.94));
-}
-.reports-safe-stats__tile--atfloor{
-  border-color: rgba(254, 202, 202, 0.6);
-  background: linear-gradient(165deg, rgba(254, 242, 242, 0.92), rgba(255, 255, 255, 0.96));
-  box-shadow:
-    inset 0 0 0 1px rgba(254, 202, 202, 0.08),
-    0 1px 0 rgba(17, 24, 39, 0.03);
+.reports-safe-stats__tile--below .reports-safe-stats__amount{
+  color: #9f1239;
 }
 .reports-safe-stats__label{
   display: block;
@@ -8813,12 +8809,6 @@ body[data-bw-view="reports"] .reports-card--hero .projection-chart-wrap--reports
   font-variant-numeric: tabular-nums;
   line-height: 1.05;
   color: rgba(15, 23, 42, 0.94);
-}
-.reports-safe-stats__tile--high .reports-safe-stats__amount{
-  color: rgba(6, 95, 70, 0.97);
-}
-.reports-safe-stats__tile--atfloor .reports-safe-stats__amount{
-  color: rgba(153, 27, 27, 0.96);
 }
 .reports-mini-stats__row{
   display: flex;
@@ -8863,14 +8853,10 @@ body[data-bw-view="reports"] .reports-card--hero .projection-chart-wrap--reports
 }
 .reports-safe-transfer-insight__recovery{
   margin: 0;
-  padding: 7px 9px;
-  border-radius: 8px;
-  border: 1px solid rgba(167, 243, 208, 0.5);
-  background: rgba(236, 253, 245, 0.45);
   font-size: 0.795rem;
   line-height: 1.43;
   font-weight: 600;
-  color: rgba(6, 78, 59, 0.94);
+  color: rgba(30, 41, 59, 0.9);
 }
 .reports-safe-transfer-insight__text{
   margin: 0;
