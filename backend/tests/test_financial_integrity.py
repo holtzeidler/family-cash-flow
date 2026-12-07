@@ -263,12 +263,9 @@ def test_only_this_occurrence_amount_edit_never_leaves_old_and_new_amounts():
 
 
 def test_only_this_occurrence_amount_edit_does_not_reveal_a_hidden_moved_copy():
-    """A paycheck already parked on this day must not reappear when this date's amount changes.
+    """Editing November's paycheck leaves the October occurrence that was moved onto that day.
 
-    This is the stacked-copy path that looked like create-instead-of-update on production:
-    move an earlier occurrence onto the same day (amounts match → one visible row), then edit
-    Only this occurrence's amount. Without absorbing the moved copy, both old and new amounts
-    appear on that date.
+    Both stay individually addressable by occurrence date. A second read returns the same amounts.
     """
     with TestClient(app) as client:
         family_id, account_id = _family(client, "bw-smoke-integrity-stacked@example.com")
@@ -293,7 +290,7 @@ def test_only_this_occurrence_amount_edit_does_not_reveal_a_hidden_moved_copy():
             moved_to_date="2026-11-15",
         )
         before_items, _before_days = _forecast(client, family_id, "2026-11")
-        assert _amounts(before_items, "2026-11-15", "Holt Paycheck") == [Decimal("4805.35")]
+        assert _amounts(before_items, "2026-11-15", "Holt Paycheck") == [Decimal("4805.35"), Decimal("4805.35")]
 
         _override(
             client,
@@ -308,10 +305,14 @@ def test_only_this_occurrence_amount_edit_does_not_reveal_a_hidden_moved_copy():
 
         items, days = _refetch_matches(client, family_id, "2026-11")
         on_day = _on(items, "2026-11-15", "Holt Paycheck")
-        assert len(on_day) == 1, on_day
-        assert _amounts(items, "2026-11-15", "Holt Paycheck") == [Decimal("5005.35")]
-        assert Decimal("4805.35") not in _amounts(items, "2026-11-15", "Holt Paycheck")
-        assert _money(days["2026-11-15"]["tx_net"]) == Decimal("5005.35")
+        assert sorted((it["occurrence_date"], _money(it["amount"])) for it in on_day) == [
+            ("2026-10-15", Decimal("4805.35")),
+            ("2026-11-15", Decimal("5005.35")),
+        ], on_day
+        assert _money(days["2026-11-15"]["tx_net"]) == Decimal("9810.70")
+        again, again_days = _refetch_matches(client, family_id, "2026-11")
+        assert _amounts(again, "2026-11-15", "Holt Paycheck") == _amounts(items, "2026-11-15", "Holt Paycheck")
+        assert _money(again_days["2026-11-15"]["tx_net"]) == Decimal("9810.70")
         october_items, _october_days = _refetch_matches(client, family_id, "2026-10")
         assert _on(october_items, "2026-10-15", "Holt Paycheck") == []
         later_items, _later_days = _refetch_matches(client, family_id, "2026-12")
@@ -319,12 +320,7 @@ def test_only_this_occurrence_amount_edit_does_not_reveal_a_hidden_moved_copy():
 
 
 def test_only_this_occurrence_heals_pre_damaged_same_day_twin():
-    """A later Only-this edit must clear a leftover series-template twin on that day.
-
-    Pre-fix damage: Nov 15 already overridden to $5,000 while a moved Nov 30→15
-    copy still sits at the series $4,800. A further Only-this amount edit used to
-    keep both rows because absorb only matched the edited row's previous identity.
-    """
+    """Editing November 15 leaves the November 30 occurrence that was moved onto that day."""
     with TestClient(app) as client:
         family_id, account_id = _family(client, "bw-smoke-integrity-heal-twin@example.com")
         series_id = _series(
@@ -386,10 +382,11 @@ def test_only_this_occurrence_heals_pre_damaged_same_day_twin():
 
         items, days = _refetch_matches(client, family_id, "2026-11")
         on_day = _on(items, "2026-11-15", "Mortgage")
-        assert len(on_day) == 1, on_day
-        assert _amounts(items, "2026-11-15", "Mortgage") == [Decimal("5100.00")]
-        assert Decimal("4800.00") not in _amounts(items, "2026-11-15", "Mortgage")
-        assert _money(days["2026-11-15"]["tx_net"]) == Decimal("-5100.00")
+        assert sorted((it["occurrence_date"], _money(it["amount"])) for it in on_day) == [
+            ("2026-11-15", Decimal("5100.00")),
+            ("2026-11-30", Decimal("4800.00")),
+        ], on_day
+        assert _money(days["2026-11-15"]["tx_net"]) == Decimal("-9900.00")
         assert _on(items, "2026-11-30", "Mortgage") == []
 
 
@@ -768,3 +765,165 @@ def test_failed_edit_back_keeps_the_existing_anchor_and_flag(monkeypatch):
         )
         assert failed.status_code == 500
         assert _balance_state(client, family_id) == before
+
+
+def test_same_occurrence_represented_twice_counts_once():
+    from app.main import ExpectedCalendarItemOut, _dedupe_expected_calendar_items
+
+    row = ExpectedCalendarItemOut(
+        expected_transaction_id=4,
+        date=date(2026, 12, 15),
+        occurrence_date=date(2026, 12, 15),
+        account_id=1,
+        account="Checking",
+        kind=TransactionKind.expense,
+        amount=Decimal("55.00"),
+        description="Rent",
+    )
+    other = row.model_copy(update={"expected_transaction_id": 9, "description": "Other rent"})
+    kept = _dedupe_expected_calendar_items([row, row, other])
+    assert [(it.expected_transaction_id, it.description) for it in kept] == [(4, "Rent"), (9, "Other rent")]
+
+
+def test_distinct_series_and_one_time_items_with_the_same_attributes_both_count():
+    with TestClient(app) as client:
+        family_id, account_id = _family(client, "bw-smoke-identity-twins@example.com")
+        for kind, description, day in (
+            ("expense", "Twin Bill", "2026-12-15"),
+            ("income", "Twin Pay", "2026-12-16"),
+        ):
+            _series(client, family_id, account_id, kind=kind, amount="55.00", description=description, start=day)
+            _series(client, family_id, account_id, kind=kind, amount="55.00", description=description, start=day)
+            _series(
+                client,
+                family_id,
+                account_id,
+                kind=kind,
+                amount="55.00",
+                description=description,
+                start="2026-12-20" if kind == "expense" else "2026-12-21",
+                recurrence="once",
+                end_date="2026-12-20" if kind == "expense" else "2026-12-21",
+            )
+            _series(
+                client,
+                family_id,
+                account_id,
+                kind=kind,
+                amount="55.00",
+                description=description,
+                start="2026-12-20" if kind == "expense" else "2026-12-21",
+                recurrence="once",
+                end_date="2026-12-20" if kind == "expense" else "2026-12-21",
+            )
+        items, days = _refetch_matches(client, family_id, "2026-12")
+        assert _amounts(items, "2026-12-15", "Twin Bill") == [Decimal("55.00"), Decimal("55.00")]
+        assert _amounts(items, "2026-12-16", "Twin Pay") == [Decimal("55.00"), Decimal("55.00")]
+        assert _amounts(items, "2026-12-20", "Twin Bill") == [Decimal("55.00"), Decimal("55.00")]
+        assert _amounts(items, "2026-12-21", "Twin Pay") == [Decimal("55.00"), Decimal("55.00")]
+        assert _money(days["2026-12-15"]["tx_net"]) == Decimal("-110.00")
+        assert _money(days["2026-12-16"]["tx_net"]) == Decimal("110.00")
+
+
+def test_one_posted_transaction_suppresses_one_matching_expected_occurrence():
+    app_main._reset_verification_rate_limits()
+    with TestClient(app) as client:
+        family_id, account_id = _family(client, "bw-smoke-identity-posted@example.com")
+        first = _series(
+            client, family_id, account_id, kind="expense", amount="55.00", description="Twin Bill", start="2026-12-15"
+        )
+        second = _series(
+            client, family_id, account_id, kind="expense", amount="55.00", description="Twin Bill", start="2026-12-15"
+        )
+        _series(
+            client, family_id, account_id, kind="income", amount="80.00", description="Twin Pay", start="2026-12-16"
+        )
+        _series(
+            client, family_id, account_id, kind="income", amount="80.00", description="Twin Pay", start="2026-12-16"
+        )
+        assert first < second
+        posted = client.post(
+            f"/api/families/{family_id}/transactions",
+            json={"date": "2026-12-15", "kind": "expense", "amount": "55.00", "description": "Twin Bill"},
+        )
+        assert posted.status_code == 200, posted.text
+        income_post = client.post(
+            f"/api/families/{family_id}/transactions",
+            json={"date": "2026-12-16", "kind": "income", "amount": "80.00", "description": "Twin Pay"},
+        )
+        assert income_post.status_code == 200, income_post.text
+
+        items, days = _refetch_matches(client, family_id, "2026-12")
+        assert len(_on(items, "2026-12-15", "Twin Bill")) == 2
+        assert len(_on(items, "2026-12-16", "Twin Pay")) == 2
+        assert _money(days["2026-12-15"]["tx_net"]) == Decimal("-110.00")
+        assert _money(days["2026-12-16"]["tx_net"]) == Decimal("160.00")
+
+        ledger = client.get(
+            f"/api/families/{family_id}/transaction-ledger",
+            params={"q": "Twin Bill", "when": "all", "limit": 20},
+        )
+        assert ledger.status_code == 200, ledger.text
+        december = [row for row in ledger.json()["items"] if row["date"] == "2026-12-15"]
+        assert sorted(row["row_type"] for row in december) == ["actual", "expected"]
+        assert december[[row["row_type"] for row in december].index("expected")]["expected_transaction_id"] == second
+
+
+def test_editing_one_occurrence_leaves_the_other_and_a_cancelled_occurrence_cancelled():
+    from sqlalchemy import select
+
+    app_main._reset_verification_rate_limits()
+
+    with TestClient(app) as client:
+        family_id, account_id = _family(client, "bw-smoke-identity-edit@example.com")
+        first = _series(
+            client, family_id, account_id, kind="expense", amount="55.00", description="Twin Bill", start="2026-12-15"
+        )
+        second = _series(
+            client, family_id, account_id, kind="expense", amount="55.00", description="Twin Bill", start="2026-12-15"
+        )
+        with SessionLocal() as db:
+            db.add(
+                ExpectedTransactionOverride(
+                    expected_transaction_id=first,
+                    occurrence_date=date(2027, 1, 15),
+                    cancelled=True,
+                )
+            )
+            db.commit()
+
+        _override(
+            client,
+            family_id,
+            second,
+            "2026-12-15",
+            account_id=account_id,
+            kind="expense",
+            amount="70.00",
+            description="Twin Bill",
+            moved_to_date="2026-12-18",
+        )
+        cancelled = client.post(
+            f"/api/families/{family_id}/expected-transactions/{first}/instances/2026-12-15",
+            json={"action": "cancel"},
+        )
+        assert cancelled.status_code == 200, cancelled.text
+
+        items, days = _refetch_matches(client, family_id, "2026-12")
+        assert _on(items, "2026-12-15", "Twin Bill") == []
+        moved = _on(items, "2026-12-18", "Twin Bill")
+        assert [(it["expected_transaction_id"], it["occurrence_date"]) for it in moved] == [
+            (second, "2026-12-15")
+        ]
+        assert _money(days["2026-12-15"]["tx_net"]) == Decimal("0.00")
+        assert _money(days["2026-12-18"]["tx_net"]) == Decimal("-70.00")
+        january, _january_days = _refetch_matches(client, family_id, "2027-01")
+        assert [it["expected_transaction_id"] for it in _on(january, "2027-01-15", "Twin Bill")] == [second]
+        with SessionLocal() as db:
+            row = db.execute(
+                select(ExpectedTransactionOverride).where(
+                    ExpectedTransactionOverride.expected_transaction_id == first,
+                    ExpectedTransactionOverride.occurrence_date == date(2027, 1, 15),
+                )
+            ).scalar_one()
+            assert row.cancelled is True

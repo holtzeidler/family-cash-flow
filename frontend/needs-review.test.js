@@ -223,4 +223,28 @@ function exp(extra) {
   assert.strictEqual(dec.rows[0].item.date, "2026-12-09");
 }
 
+{
+  const expected = [
+    { expected_transaction_id: 2, date: "2026-12-15", occurrence_date: "2026-12-15", kind: "expense", amount: 55, category_id: 4, variable: true },
+    { expected_transaction_id: 8, date: "2026-12-15", occurrence_date: "2026-12-15", kind: "expense", amount: 55, category_id: 4, variable: true },
+    { expected_transaction_id: 3, date: "2026-12-16", occurrence_date: "2026-12-16", kind: "income", amount: 80, category_id: 1, variable: true },
+    { expected_transaction_id: 9, date: "2026-12-16", occurrence_date: "2026-12-16", kind: "income", amount: 80, category_id: 1, variable: true },
+  ];
+  const actuals = [
+    { id: 1, date: "2026-12-15", kind: "expense", amount: 55, category_id: 4 },
+    { id: 2, date: "2026-12-16", kind: "income", amount: 80, category_id: 1 },
+  ];
+  const review = collectNeedsReviewRows({
+    todayIso: "2026-12-01",
+    monthYm: "2026-12",
+    expectedItems: expected,
+    actualItems: actuals,
+    seriesById: new Map(expected.map((it) => [it.expected_transaction_id, { id: it.expected_transaction_id, variable: true }])),
+  });
+  assert.deepStrictEqual(
+    review.rows.map((row) => row.item.expected_transaction_id),
+    [8, 9]
+  );
+}
+
 console.log("needs-review.test.js: ok");

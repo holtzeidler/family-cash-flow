@@ -270,10 +270,10 @@ def test_moved_expected_occurrence_updates_earlier_month_balance():
 
 
 def test_identical_taxes_on_the_same_day_are_not_counted_twice():
-    """Moving September's Taxes onto October 3 must not stack a second Taxes line.
+    """Moving September's Taxes onto October 3 keeps both occurrences.
 
-    October 3 already has that bill. The day should keep one payment, and the
-    balance should subtract it once.
+    They share a day, category, kind, and amount, and they are still two
+    scheduled payments. The day subtracts each one.
     """
     with TestClient(app) as client:
         created = signup_verified(
@@ -335,7 +335,7 @@ def test_identical_taxes_on_the_same_day_are_not_counted_twice():
         )
         assert october.status_code == 200, october.text
         taxes = [it for it in october.json()["items"] if it["date"] == "2026-10-03" and it["description"] == "Taxes"]
-        assert len(taxes) == 1, taxes
+        assert sorted(it["occurrence_date"] for it in taxes) == ["2026-09-03", "2026-10-03"], taxes
 
         daily = client.get(
             f"/api/families/{family_id}/calendar-month-daily",
@@ -343,7 +343,7 @@ def test_identical_taxes_on_the_same_day_are_not_counted_twice():
         )
         assert daily.status_code == 200, daily.text
         days = {row["date"]: row for row in daily.json()["days"]}
-        assert _money(days["2026-10-03"]["tx_net"]) == Decimal("-10662.97")
+        assert _money(days["2026-10-03"]["tx_net"]) == Decimal("-21325.94")
 
 
 def _taxes_series(client, email: str):
@@ -410,12 +410,7 @@ def _october_taxes(client, family_id):
 
 
 def test_moving_the_visible_stacked_taxes_row_does_not_leave_the_hidden_copy():
-    """A Taxes row already stacked on October 3 must move as the one payment the calendar shows.
-
-    Older saves left both occurrences in place and only hid the second line.
-    Moving the line the calendar returns — October's own Taxes — to October 7
-    must cancel the September payment that was parked on October 3.
-    """
+    """Moving October's Taxes leaves the September occurrence that was parked on that day."""
     with TestClient(app) as client:
         family_id, account_id, expected_id = _taxes_series(client, "bw-smoke-taxes-hidden@example.com")
         with SessionLocal() as db:
@@ -430,13 +425,13 @@ def test_moving_the_visible_stacked_taxes_row_does_not_leave_the_hidden_copy():
             db.commit()
 
         stacked = _october_taxes(client, family_id)
-        assert [it["date"] for it in stacked] == ["2026-10-03"], stacked
-        assert stacked[0]["occurrence_date"] == "2026-10-03"
+        assert sorted(it["occurrence_date"] for it in stacked) == ["2026-09-03", "2026-10-03"], stacked
 
         _move_taxes(client, family_id, account_id, expected_id, "2026-10-03", "2026-10-07")
 
         moved = _october_taxes(client, family_id)
-        assert [it["date"] for it in moved] == ["2026-10-07"], moved
+        by_occ = {it["occurrence_date"]: it["date"] for it in moved}
+        assert by_occ == {"2026-09-03": "2026-10-03", "2026-10-03": "2026-10-07"}, moved
 
         daily = client.get(
             f"/api/families/{family_id}/calendar-month-daily",
@@ -444,36 +439,24 @@ def test_moving_the_visible_stacked_taxes_row_does_not_leave_the_hidden_copy():
         )
         assert daily.status_code == 200, daily.text
         days = {row["date"]: row for row in daily.json()["days"]}
-        assert _money(days["2026-10-03"]["tx_net"]) == Decimal("0.00")
+        assert _money(days["2026-10-03"]["tx_net"]) == Decimal("-10662.97")
         assert _money(days["2026-10-07"]["tx_net"]) == Decimal("-10662.97")
 
 
 def test_moving_stacked_taxes_to_a_new_day_does_not_leave_a_copy():
-    """The one Taxes row on October 3 must move as one payment.
-
-    September's Taxes was parked on October 3, which already had Taxes, so the
-    calendar draws a single row. Moving that row to October 7 must not leave
-    the hidden copy on October 3.
-    """
+    """Moving September's parked Taxes to October 7 leaves October's own Taxes on October 3."""
     with TestClient(app) as client:
         family_id, account_id, expected_id = _taxes_series(client, "bw-smoke-taxes-move@example.com")
         _move_taxes(client, family_id, account_id, expected_id, "2026-09-03", "2026-10-03")
 
         stacked = _october_taxes(client, family_id)
-        assert [it["date"] for it in stacked] == ["2026-10-03"], stacked
-        visible = stacked[0]
+        assert sorted(it["occurrence_date"] for it in stacked) == ["2026-09-03", "2026-10-03"], stacked
 
-        _move_taxes(
-            client,
-            family_id,
-            account_id,
-            expected_id,
-            visible["occurrence_date"],
-            "2026-10-07",
-        )
+        _move_taxes(client, family_id, account_id, expected_id, "2026-09-03", "2026-10-07")
 
         moved = _october_taxes(client, family_id)
-        assert [it["date"] for it in moved] == ["2026-10-07"], moved
+        by_occ = {it["occurrence_date"]: it["date"] for it in moved}
+        assert by_occ == {"2026-09-03": "2026-10-07", "2026-10-03": "2026-10-03"}, moved
 
         daily = client.get(
             f"/api/families/{family_id}/calendar-month-daily",
@@ -481,7 +464,7 @@ def test_moving_stacked_taxes_to_a_new_day_does_not_leave_a_copy():
         )
         assert daily.status_code == 200, daily.text
         days = {row["date"]: row for row in daily.json()["days"]}
-        assert _money(days["2026-10-03"]["tx_net"]) == Decimal("0.00")
+        assert _money(days["2026-10-03"]["tx_net"]) == Decimal("-10662.97")
         assert _money(days["2026-10-07"]["tx_net"]) == Decimal("-10662.97")
 
 
@@ -514,18 +497,21 @@ def test_rescheduling_hidden_stacked_taxes_this_and_future_does_not_leave_a_copy
         assert applied.status_code == 200, applied.text
 
         moved = _october_taxes(client, family_id)
-        assert [it["date"] for it in moved] == ["2026-10-07"], moved
+        by_date: dict[str, list[str]] = {}
+        for it in moved:
+            by_date.setdefault(it["date"], []).append(it["occurrence_date"])
+        assert by_date["2026-10-03"] == ["2026-09-03"], moved
+        assert by_date["2026-10-07"] == ["2026-10-07"], moved
 
 
 def test_rescheduling_stacked_taxes_this_and_future_does_not_leave_a_copy():
-    """Changing October 3 to October 7 for this and future dates must not create a second Taxes."""
+    """This and future from October's Taxes leaves September's parked occurrence alone."""
     with TestClient(app) as client:
         family_id, account_id, expected_id = _taxes_series(client, "bw-smoke-taxes-future@example.com")
         _move_taxes(client, family_id, account_id, expected_id, "2026-09-03", "2026-10-03")
-        visible = _october_taxes(client, family_id)[0]
 
         applied = client.post(
-            f"/api/families/{family_id}/expected-transactions/{expected_id}/apply-from-occurrence/{visible['occurrence_date']}",
+            f"/api/families/{family_id}/expected-transactions/{expected_id}/apply-from-occurrence/2026-10-03",
             json={
                 "account_id": account_id,
                 "kind": "expense",
@@ -538,7 +524,11 @@ def test_rescheduling_stacked_taxes_this_and_future_does_not_leave_a_copy():
         assert applied.status_code == 200, applied.text
 
         moved = _october_taxes(client, family_id)
-        assert [it["date"] for it in moved] == ["2026-10-07"], moved
+        by_date: dict[str, list[str]] = {}
+        for it in moved:
+            by_date.setdefault(it["date"], []).append(it["occurrence_date"])
+        assert by_date["2026-10-03"] == ["2026-09-03"], moved
+        assert by_date["2026-10-07"] == ["2026-10-07"], moved
 
 
 def _calendar_descriptions_by_date(client, family_id, month):
@@ -875,7 +865,8 @@ def test_one_date_amount_edit_does_not_reveal_a_hidden_copy_on_that_day():
             },
         )
         assert moved.status_code == 200, moved.text
-        assert len(_paychecks_on(client, family_id, "2026-11-15")) == 1
+        parked = _paychecks_on(client, family_id, "2026-11-15")
+        assert sorted(it["occurrence_date"] for it in parked) == ["2026-10-15", "2026-11-15"], parked
 
         updated = client.post(
             f"/api/families/{family_id}/expected-transactions/{expected_id}/instances/2026-11-15",
@@ -891,7 +882,10 @@ def test_one_date_amount_edit_does_not_reveal_a_hidden_copy_on_that_day():
         assert updated.status_code == 200, updated.text
 
         november = _paychecks_on(client, family_id, "2026-11-15")
-        assert [it["amount"] for it in november] == ["4805.35"], november
+        assert sorted((it["occurrence_date"], it["amount"]) for it in november) == [
+            ("2026-10-15", "5456.75"),
+            ("2026-11-15", "4805.35"),
+        ], november
         december = _paychecks_on(client, family_id, "2026-12-15")
         assert [it["amount"] for it in december] == ["5456.75"]
         october = _paychecks_on(client, family_id, "2026-10-15")
@@ -903,7 +897,7 @@ def test_one_date_amount_edit_does_not_reveal_a_hidden_copy_on_that_day():
         )
         assert daily.status_code == 200, daily.text
         days = {row["date"]: row for row in daily.json()["days"]}
-        assert _money(days["2026-11-15"]["tx_net"]) == Decimal("4805.35")
+        assert _money(days["2026-11-15"]["tx_net"]) == Decimal("10262.10")
 
         series = client.get(f"/api/families/{family_id}/expected-transactions")
         assert series.status_code == 200, series.text

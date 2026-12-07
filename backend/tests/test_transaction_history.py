@@ -200,29 +200,20 @@ def test_occurrence_skip_move_override_and_restore():
         move_history = _history(client, family_id, "expected_occurrence", series["id"], "2026-09-10")
         moved_to = _change(move_history.json()["occurrence_events"], "moved_to_date", "updated")
         assert moved_to["after"] == "2026-10-10"
-        automatic = _history(client, family_id, "expected_occurrence", series["id"], "2026-10-10")
-        assert automatic.status_code == 200, automatic.text
-        auto_events = automatic.json()["occurrence_events"]
-        assert auto_events[0]["action"] == "skipped"
-        assert auto_events[0]["actor_kind"] == "system"
-        assert auto_events[0]["actor_label"] == "Automatic"
-
-        db = SessionLocal()
-        try:
-            rows = list(
-                db.execute(
-                    select(TransactionHistory).where(
-                        TransactionHistory.family_id == family_id,
-                        TransactionHistory.subject_id == series["id"],
-                        TransactionHistory.action.in_(("updated", "skipped")),
-                        TransactionHistory.occurrence_date.in_((date(2026, 9, 10), date(2026, 10, 10))),
-                    )
-                ).scalars()
-            )
-            batches = {row.occurrence_date: row.batch_id for row in rows}
-            assert batches[date(2026, 9, 10)] == batches[date(2026, 10, 10)]
-        finally:
-            db.close()
+        october_history = _history(client, family_id, "expected_occurrence", series["id"], "2026-10-10")
+        assert october_history.status_code == 200, october_history.text
+        assert october_history.json()["occurrence_events"] == []
+        calendar = client.get(
+            f"/api/families/{family_id}/expected-calendar",
+            params={"month": "2026-10"},
+        )
+        assert calendar.status_code == 200, calendar.text
+        october = [
+            it
+            for it in calendar.json()["items"]
+            if it["date"] == "2026-10-10" and it["expected_transaction_id"] == series["id"]
+        ]
+        assert sorted(it["occurrence_date"] for it in october) == ["2026-09-10", "2026-10-10"]
 
 
 def test_this_and_future_split_shares_lineage_and_end_records_history():

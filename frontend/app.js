@@ -20654,7 +20654,12 @@ function computeMonthSummaryTotalsFromState() {
   }
 
   if (includeExpected) {
-    for (const tx of state.monthExpectedItems || []) {
+    const keptExpected = expectedItemsForForecast(
+      state.monthExpectedItems || [],
+      includeActual && mode === "both" ? state.monthActualItems || [] : [],
+      mode
+    );
+    for (const tx of keptExpected) {
       const amt = toNum(tx.amount);
       if (!Number.isFinite(amt)) continue;
       if (String(tx.kind) === "income") income += amt;
@@ -23006,21 +23011,19 @@ function clientDayTxNetForIso(iso, mode) {
   const expectedItems = [...(state.monthExpectedItems || []), ...(state.calendarExtraExpectedItems || [])];
   let actual = 0;
   let expected = 0;
-  const actualDedupeKeys = new Set();
+  const keptExpected = includeExpected ? expectedItemsForForecast(expectedItems, includeActual && mode === "both" ? actualItems : [], mode) : [];
   if (includeActual) {
     for (const tx of actualItems) {
       const dk = normalizeIsoDate(tx.date) || tx.date;
       if (dk !== iso) continue;
       const amt = Number(tx.amount || 0);
       actual += tx.kind === "income" ? amt : -amt;
-      if (mode === "both") actualDedupeKeys.add(txnBreakdownDedupeKey(tx));
     }
   }
   if (includeExpected) {
-    for (const tx of expectedItems) {
+    for (const tx of keptExpected) {
       const dk = normalizeIsoDate(tx.date) || tx.date;
       if (dk !== iso) continue;
-      if (mode === "both" && actualDedupeKeys.has(txnBreakdownDedupeKey(tx))) continue;
       const amt = Number(tx.amount || 0);
       expected += tx.kind === "income" ? amt : -amt;
     }
@@ -23156,7 +23159,6 @@ function computeCalendarVisibleDailyBalancesClient() {
 
   const actualItems = [...(state.monthActualItems || []), ...(state.calendarExtraActualItems || [])];
   const expectedItems = [...(state.monthExpectedItems || []), ...(state.calendarExtraExpectedItems || [])];
-  const actualDedupeKeys = new Set();
   if (includeActual) {
     for (const tx of actualItems) {
       const amt = Number(tx.amount || 0);
@@ -23164,12 +23166,11 @@ function computeCalendarVisibleDailyBalancesClient() {
       const dk = normalizeIsoDate(tx.date) || tx.date;
       if (!actualByDate.has(dk)) actualByDate.set(dk, 0);
       actualByDate.set(dk, (actualByDate.get(dk) || 0) + signed);
-      if (mode === "both") actualDedupeKeys.add(txnBreakdownDedupeKey(tx));
     }
   }
   if (includeExpected) {
-    for (const tx of expectedItems) {
-      if (mode === "both" && actualDedupeKeys.has(txnBreakdownDedupeKey(tx))) continue;
+    const keptExpected = expectedItemsForForecast(expectedItems, includeActual && mode === "both" ? actualItems : [], mode);
+    for (const tx of keptExpected) {
       const amt = Number(tx.amount || 0);
       const signed = tx.kind === "income" ? amt : -amt;
       const dk = normalizeIsoDate(tx.date) || tx.date;
@@ -23739,9 +23740,69 @@ function selectExpectedInstance(item) {
   show(txEditErr, "");
 }
 
+function expectedOccurrenceIdentity(item) {
+  const id = Number(item && item.expected_transaction_id);
+  const occ = normalizeIsoDate(item && (item.occurrence_date || item.date)) || String((item && item.date) || "");
+  if (!Number.isFinite(id) || id <= 0 || !occ) return "";
+  return `${id}|${occ}`;
+}
+
+function suppressedExpectedOccurrenceIds(expectedItems, actualItems) {
+  const counts = new Map();
+  for (const tx of actualItems || []) {
+    const key = txnBreakdownDedupeKey(tx);
+    counts.set(key, (counts.get(key) || 0) + 1);
+  }
+  const sorted = [...(expectedItems || [])].sort((a, b) => {
+    const ida = Number(a && a.expected_transaction_id) || 0;
+    const idb = Number(b && b.expected_transaction_id) || 0;
+    if (ida !== idb) return ida - idb;
+    const occa = normalizeIsoDate(a && (a.occurrence_date || a.date)) || "";
+    const occb = normalizeIsoDate(b && (b.occurrence_date || b.date)) || "";
+    if (occa < occb) return -1;
+    if (occa > occb) return 1;
+    return 0;
+  });
+  const suppressed = new Set();
+  const seen = new Set();
+  for (const item of sorted) {
+    const ident = expectedOccurrenceIdentity(item);
+    if (!ident || seen.has(ident)) continue;
+    seen.add(ident);
+    const flow = txnBreakdownDedupeKey({
+      date: normalizeIsoDate(item.date) || item.date,
+      category_id: item.category_id,
+      kind: item.kind,
+      amount: item.amount,
+    });
+    const left = counts.get(flow) || 0;
+    if (left <= 0) continue;
+    counts.set(flow, left - 1);
+    suppressed.add(ident);
+  }
+  return suppressed;
+}
+
+/** Expected rows that count: one copy of each occurrence, minus one-to-one posted matches. */
+function expectedItemsForForecast(expectedItems, actualItems, mode) {
+  const suppressed = mode === "both" ? suppressedExpectedOccurrenceIds(expectedItems, actualItems) : new Set();
+  const seen = new Set();
+  const out = [];
+  for (const item of expectedItems || []) {
+    const ident = expectedOccurrenceIdentity(item);
+    if (ident) {
+      if (seen.has(ident)) continue;
+      seen.add(ident);
+      if (suppressed.has(ident)) continue;
+    }
+    out.push(item);
+  }
+  return out;
+}
+
 /**
- * One line per posted transaction, and one scheduled line per date/category/kind/amount.
- * The balance already ignores a second identical Taxes row. The day cell has to as well.
+ * One line per posted transaction, and one line per expected occurrence.
+ * A posted transaction hides one matching expected occurrence, not every match.
  */
 function dedupeCalendarDayTransactions(expectedItems, actualTxs) {
   const seenIds = new Set();
@@ -23754,24 +23815,7 @@ function dedupeCalendarDayTransactions(expectedItems, actualTxs) {
     }
     actuals.push(tx);
   }
-  const flowKeys = new Set(actuals.map((tx) => txnBreakdownDedupeKey(tx)));
-  const seenOcc = new Set();
-  const expected = [];
-  for (const item of expectedItems || []) {
-    const occ = normalizeIsoDate(item.occurrence_date || item.date) || String(item.date || "");
-    const occKey = `${item.expected_transaction_id}|${occ}`;
-    if (seenOcc.has(occKey)) continue;
-    const flow = txnBreakdownDedupeKey({
-      date: normalizeIsoDate(item.date) || item.date,
-      category_id: item.category_id,
-      kind: item.kind,
-      amount: item.amount,
-    });
-    if (flowKeys.has(flow)) continue;
-    seenOcc.add(occKey);
-    flowKeys.add(flow);
-    expected.push(item);
-  }
+  const expected = expectedItemsForForecast(expectedItems, actuals, actuals.length ? "both" : "expected");
   return { actuals, expected };
 }
 
@@ -24782,7 +24826,9 @@ function enrichExpectedTxnBreakdownRow(it, catMap) {
   const iso = normalizeIsoDate(it?.date) || "";
   const meta = it.category_id != null ? catMap.get(Number(it.category_id)) : null;
   return {
-    id: `exp-${it.expected_transaction_id}-${iso}`,
+    id: `exp-${it.expected_transaction_id}-${normalizeIsoDate(it.occurrence_date || it.date) || iso}`,
+    expected_transaction_id: it.expected_transaction_id,
+    occurrence_date: normalizeIsoDate(it.occurrence_date || it.date) || iso,
     date: iso,
     description: String(it.description || ""),
     notes: it.notes ? String(it.notes) : "",
@@ -24816,16 +24862,17 @@ function isTxnBreakdownExpectedRow(row) {
   return String(row.id || "").startsWith("exp-");
 }
 
-/** Drop scheduled rows when the same date/category/amount was already posted as an actual txn. */
+/** Hide one scheduled row per posted transaction with the same day, category, kind, and amount. */
 function dedupeTxnBreakdownActualAndExpected(rows) {
-  const actualKeys = new Set();
-  for (const r of rows) {
-    if (!isTxnBreakdownExpectedRow(r)) actualKeys.add(txnBreakdownDedupeKey(r));
+  const actuals = [];
+  const expected = [];
+  for (const r of rows || []) {
+    if (isTxnBreakdownExpectedRow(r)) expected.push(r);
+    else actuals.push(r);
   }
-  return rows.filter((r) => {
-    if (!isTxnBreakdownExpectedRow(r)) return true;
-    return !actualKeys.has(txnBreakdownDedupeKey(r));
-  });
+  const kept = expectedItemsForForecast(expected, actuals, "both");
+  const keptIds = new Set(kept.map((r) => r.id));
+  return (rows || []).filter((r) => !isTxnBreakdownExpectedRow(r) || keptIds.has(r.id));
 }
 
 async function fetchTxnBreakdownTransactions(startIso, endIso) {

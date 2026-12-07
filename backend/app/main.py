@@ -8368,76 +8368,6 @@ def _cancel_expected_occurrence(
     }
 
 
-def _absorb_identical_occurrences_on_date(
-    db,
-    tx: ExpectedTransaction,
-    *,
-    display_date: date,
-    keep_occurrence: date,
-    identity: tuple[Optional[int], TransactionKind, int],
-    include_natural: bool = True,
-) -> list[dict]:
-    """Cancel other occurrences of this series that show as the same payment on one day.
-
-    September's Taxes moved onto October 3 is drawn once, on top of October's
-    own Taxes. Moving that row must not leave the hidden copy behind.
-
-    `include_natural=False` only cancels moved-in copies. Used when healing
-    series-template twins so an intentional different amount on a moved row
-    does not wipe the natural occurrence on that day.
-    """
-    overrides = list(
-        db.execute(
-            select(ExpectedTransactionOverride).where(
-                ExpectedTransactionOverride.expected_transaction_id == tx.id,
-            )
-        )
-        .scalars()
-        .all()
-    )
-    by_occ = {o.occurrence_date: o for o in overrides}
-    cancel_on: list[date] = []
-
-    for ovr in overrides:
-        if ovr.occurrence_date == keep_occurrence or ovr.cancelled:
-            continue
-        if ovr.moved_to_date != display_date:
-            continue
-        if _occurrence_payment_identity(tx, ovr) != identity:
-            continue
-        cancel_on.append(ovr.occurrence_date)
-
-    if include_natural:
-        hits = _expected_occurrences_in_range(
-            start_date=tx.start_date,
-            end_date=tx.end_date,
-            end_count=getattr(tx, "end_count", None),
-            recurrence=tx.recurrence,
-            range_start=display_date,
-            range_end_exclusive=display_date + timedelta(days=1),
-            second_day_of_month=tx.second_day_of_month,
-            second_occurrence_month=getattr(tx, "second_occurrence_month", None),
-            day_of_month=tx.day_of_month,
-        )
-        if display_date in hits and display_date != keep_occurrence:
-            ovr = by_occ.get(display_date)
-            if ovr is None or not ovr.cancelled:
-                effective = display_date if ovr is None or ovr.moved_to_date is None else ovr.moved_to_date
-                if effective == display_date and _occurrence_payment_identity(tx, ovr) == identity:
-                    cancel_on.append(display_date)
-
-    seen: set[date] = set()
-    recorded: list[dict] = []
-    for occ in cancel_on:
-        if occ in seen or occ == keep_occurrence:
-            continue
-        seen.add(occ)
-        change = _cancel_expected_occurrence(db, tx.id, occ, by_occ.get(occ))
-        if change is not None:
-            recorded.append(change)
-    return recorded
-
-
 def _absorb_collapsed_copies_when_date_changes(
     db,
     tx: ExpectedTransaction,
@@ -8448,58 +8378,14 @@ def _absorb_collapsed_copies_when_date_changes(
     previous_identity: tuple[Optional[int], TransactionKind, int],
     new_identity: tuple[Optional[int], TransactionKind, int],
 ) -> list[dict]:
-    """Remove other copies of this series that were the same payment on the edited day.
+    """Leave every other occurrence scheduled.
 
-    Changing only this date's amount used to leave the hidden copy in place.
-    The calendar then drew it as a second paycheck, because the amounts no longer matched.
-    Later dates in the series are left alone.
-
-    Also heals pre-damaged twins: a moved copy still at the series template amount
-    on this day is cancelled even when the edited row's previous amount already diverged.
+    Two occurrences that share a day, category, kind, and amount are still two
+    obligations. Editing, moving, or splitting one must not cancel the other.
+    Occurrences that were already cancelled stay cancelled.
     """
-    if new_display_date is None:
-        return []
-    recorded = _absorb_identical_occurrences_on_date(
-        db,
-        tx,
-        display_date=previous_display_date,
-        keep_occurrence=occurrence_date,
-        identity=previous_identity,
-    )
-    series_identity = _occurrence_payment_identity(tx, None)
-    if series_identity != previous_identity:
-        recorded.extend(
-            _absorb_identical_occurrences_on_date(
-                db,
-                tx,
-                display_date=previous_display_date,
-                keep_occurrence=occurrence_date,
-                identity=series_identity,
-                include_natural=False,
-            )
-        )
-    if new_display_date != previous_display_date:
-        recorded.extend(
-            _absorb_identical_occurrences_on_date(
-                db,
-                tx,
-                display_date=new_display_date,
-                keep_occurrence=occurrence_date,
-                identity=new_identity,
-            )
-        )
-        if series_identity != new_identity:
-            recorded.extend(
-                _absorb_identical_occurrences_on_date(
-                    db,
-                    tx,
-                    display_date=new_display_date,
-                    keep_occurrence=occurrence_date,
-                    identity=series_identity,
-                    include_natural=False,
-                )
-            )
-    return recorded
+    del db, tx, occurrence_date, previous_display_date, new_display_date, previous_identity, new_identity
+    return []
 
 
 @app.post("/api/families/{family_id}/expected-transactions/{expected_id}/instances/{occurrence_date}")
@@ -9175,23 +9061,19 @@ def _build_expected_calendar_items(
 
 
 def _dedupe_expected_calendar_items(items: list[ExpectedCalendarItemOut]) -> list[ExpectedCalendarItemOut]:
-    """Drop a second copy of the same occurrence, or a second identical bill that day.
+    """Drop a second representation of the same occurrence.
 
-    Moving September's Taxes onto October 3 must not draw Taxes twice when
-    October 3 already has that same amount, category, and kind.
+    Identity is the series id plus the occurrence date. Another series, another
+    one-time item, or another date in this series stays even when the effective
+    day, category, kind, and amount match.
     """
     seen_occ: set[tuple[int, date]] = set()
-    seen_flow: set[tuple[date, Optional[int], TransactionKind, int]] = set()
     unique: list[ExpectedCalendarItemOut] = []
     for it in items:
         occ_key = (int(it.expected_transaction_id), it.occurrence_date)
         if occ_key in seen_occ:
             continue
-        flow_key = _pooled_forecast_dedupe_key(it.date, it.category_id, it.kind, it.amount)
-        if flow_key in seen_flow:
-            continue
         seen_occ.add(occ_key)
-        seen_flow.add(flow_key)
         unique.append(it)
     return unique
 
@@ -9619,28 +9501,40 @@ def _ledger_rows_for_inclusive_range(
     expected_items: list[TransactionLedgerItemOut] = []
     if source in ("all", "recurring"):
         cal_items = _expected_calendar_for_range(db, family_id, range_start, range_end_exclusive)
-        # Flow-key dedupe against actuals in this chunk (same rule as Forecast calendar).
-        flow_keys = {
-            _pooled_forecast_dedupe_key(it.date, it.category_id, it.kind, it.amount) for it in actual_items
-        }
-        # Also claim keys for actuals that did not match text filters but still occupy the day,
-        # so we do not show a planned twin the calendar would hide.
+        # One posted transaction hides one expected occurrence with the same
+        # day, category, kind, and amount. Lowest series id, then earliest
+        # occurrence date, is paired first. A second distinct occurrence stays.
+        posted_slots: dict[tuple[date, Optional[int], TransactionKind, int], int] = defaultdict(int)
+        slot_rows = actual_items
         if source == "all":
-            all_actual_rows = db.execute(
+            slot_rows = db.execute(
                 select(Transaction).where(
                     Transaction.family_id == family_id,
                     Transaction.date >= range_start,
                     Transaction.date < range_end_exclusive,
                 )
             ).scalars().all()
-            for tx in all_actual_rows:
-                flow_keys.add(_pooled_forecast_dedupe_key(tx.date, tx.category_id, tx.kind, tx.amount))
+        for tx in slot_rows:
+            posted_slots[_pooled_forecast_dedupe_key(tx.date, tx.category_id, tx.kind, tx.amount)] += 1
+        ordered_expected = sorted(
+            cal_items,
+            key=lambda it: (int(it.expected_transaction_id), it.occurrence_date, it.date),
+        )
+        suppressed_occ: set[tuple[int, date]] = set()
+        for it in ordered_expected:
+            occ_key = (int(it.expected_transaction_id), it.occurrence_date)
+            if occ_key in suppressed_occ:
+                continue
+            flow = _pooled_forecast_dedupe_key(it.date, it.category_id, it.kind, it.amount)
+            if posted_slots.get(flow, 0) <= 0:
+                continue
+            posted_slots[flow] -= 1
+            suppressed_occ.add(occ_key)
 
         for it in cal_items:
-            flow = _pooled_forecast_dedupe_key(it.date, it.category_id, it.kind, it.amount)
-            if flow in flow_keys:
+            occ_key = (int(it.expected_transaction_id), it.occurrence_date)
+            if occ_key in suppressed_occ:
                 continue
-            flow_keys.add(flow)
             series = series_by_id.get(int(it.expected_transaction_id))
             if recurrence and (series is None or str(series.recurrence.value) != recurrence):
                 continue
@@ -10606,7 +10500,7 @@ def _build_pooled_forecast_flow_maps(
     account_rows = list(db.execute(select(Account).where(Account.family_id == family_id)).scalars().all())
 
     actual_by_date: dict[date, Decimal] = defaultdict(lambda: Decimal("0"))
-    actual_dedupe_keys: dict[date, set[tuple[date, Optional[int], TransactionKind, int]]] = defaultdict(set)
+    posted_match_slots: dict[tuple[date, Optional[int], TransactionKind, int], int] = defaultdict(int)
     if mode in ("both", "actual"):
         tx_rows = db.execute(
             select(Transaction).where(
@@ -10619,11 +10513,12 @@ def _build_pooled_forecast_flow_maps(
             signed = tx.amount if tx.kind == TransactionKind.income else -tx.amount
             actual_by_date[tx.date] += signed
             if mode == "both":
-                actual_dedupe_keys[tx.date].add(
+                posted_match_slots[
                     _pooled_forecast_dedupe_key(tx.date, tx.category_id, tx.kind, tx.amount)
-                )
+                ] += 1
 
     expected_by_date: dict[date, Decimal] = defaultdict(lambda: Decimal("0"))
+    expected_candidates: list[tuple[int, date, tuple[date, Optional[int], TransactionKind, int], date, Decimal]] = []
     if mode in ("both", "expected"):
         accounts_by_id: dict[int, Account] = {a.id: a for a in account_rows}
         expected_rows = db.execute(select(ExpectedTransaction).where(ExpectedTransaction.family_id == family_id)).scalars().all()
@@ -10667,18 +10562,9 @@ def _build_pooled_forecast_flow_maps(
             eff_date = ovr.moved_to_date if (ovr is not None and getattr(ovr, "moved_to_date", None) is not None) else occ
             if eff_date < balance_start or eff_date > last_day:
                 return
-            # One cashflow per day, category, kind, and amount. A second identical
-            # Taxes row — or the scheduled copy of a bill already posted — is not
-            # another payment.
             dedupe_key = _pooled_forecast_dedupe_key(eff_date, eff_category_id, eff_kind, eff_amount)
-            if dedupe_key in seen_expected_keys:
-                return
-            if mode == "both" and dedupe_key in actual_dedupe_keys.get(eff_date, set()):
-                return
-            seen_expected_keys.add(dedupe_key)
-            expected_by_date[eff_date] += signed
+            expected_candidates.append((int(tx.id), occ, dedupe_key, eff_date, signed))
 
-        seen_expected_keys: set[tuple[date, Optional[int], TransactionKind, int]] = set()
         for tx in expected_rows:
             occ_dates = _expected_occurrences_in_range(
                 start_date=tx.start_date,
@@ -10712,6 +10598,20 @@ def _build_pooled_forecast_flow_maps(
             if tx is None:
                 continue
             _add_expected_on_effective_date(tx, ovr.occurrence_date, ovr)
+
+    # One posted transaction suppresses one expected occurrence. Lowest series
+    # id, then earliest occurrence date, is paired first. A second copy of the
+    # same occurrence is not a second payment.
+    seen_expected_occ: set[tuple[int, date]] = set()
+    for series_id, occ, dedupe_key, eff_date, signed in sorted(expected_candidates, key=lambda row: (row[0], row[1])):
+        occ_key = (series_id, occ)
+        if occ_key in seen_expected_occ:
+            continue
+        seen_expected_occ.add(occ_key)
+        if mode == "both" and posted_match_slots.get(dedupe_key, 0) > 0:
+            posted_match_slots[dedupe_key] -= 1
+            continue
+        expected_by_date[eff_date] += signed
 
     start_adds: dict[date, Decimal] = defaultdict(lambda: Decimal("0"))
     for a in account_rows:
