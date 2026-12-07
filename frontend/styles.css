@@ -37488,3 +37488,142 @@ body[data-bw-view="calendar"] .cff-chart{
     width: 100%;
   }
 }
+
+/* Desktop forecast sidebar: quieter type, a 280–300px column, lowest balance under its label. */
+body[data-bw-view] .sidebar-reconcile__heading{
+  display: none;
+}
+@media (min-width: 1100px){
+  body[data-bw-view="calendar"] .sidebar{
+    --sb-heading-size: 12px;
+    --sb-heading-weight: 600;
+    --sb-body-size: 13px;
+    --sb-support-size: 12px;
+    --sb-amount-size: 14px;
+    --sb-amount-weight: 600;
+  }
+  body[data-bw-view="calendar"] .sidebar-reconcile__heading{
+    display: block;
+    margin: 0 0 2px;
+    width: 100%;
+    text-align: left;
+    font-size: var(--sb-heading-size);
+    font-weight: 600;
+    letter-spacing: var(--sb-heading-tracking);
+    text-transform: uppercase;
+    color: var(--sb-heading-color);
+    line-height: 1.2;
+  }
+  body[data-bw-view="calendar"] .sidebar-reconcile__status{
+    flex-direction: row;
+    flex-wrap: wrap;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 4px 12px;
+  }
+  body[data-bw-view="calendar"] .sidebar-reconcile__label{
+    text-transform: none;
+    letter-spacing: 0;
+    font-size: var(--sb-body-size);
+    font-weight: var(--sb-body-weight);
+    color: var(--sb-body-color);
+  }
+  body[data-bw-view="calendar"] .sidebar-reconcile__date{
+    display: inline;
+    margin: 0 0 0 auto;
+    text-align: right;
+    font-size: var(--sb-support-size);
+    font-weight: 600;
+  }
+  body[data-bw-view="calendar"] .cash-health-card__amount{
+    font-size: 24px;
+    font-weight: 600;
+    letter-spacing: -0.03em;
+    line-height: 1.05;
+  }
+  body[data-bw-view="calendar"] .cash-health-card__when,
+  body[data-bw-view="calendar"] .cash-health-card__desc{
+    font-size: var(--sb-support-size);
+    font-weight: var(--sb-support-weight);
+    line-height: 1.35;
+  }
+  body[data-bw-view="calendar"] .cash-health-month-low{
+    flex-direction: column;
+    align-items: flex-start;
+    justify-content: flex-start;
+    gap: 2px;
+    margin: 2px 0 0;
+    padding: 0;
+    border: 0;
+    border-radius: 0;
+    background: none;
+  }
+  body[data-bw-view="calendar"] .cash-health-month-low__label{
+    flex: 0 0 auto;
+    font-size: var(--sb-body-size);
+    font-weight: var(--sb-body-weight);
+    color: var(--sb-body-color);
+  }
+  body[data-bw-view="calendar"] .cash-health-month-low__value{
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    justify-content: flex-start;
+    gap: 0.15em 0.35em;
+    margin-left: 0;
+    text-align: left;
+    font-size: var(--sb-amount-size);
+    font-weight: var(--sb-amount-weight);
+    color: var(--sb-body-color);
+  }
+  body[data-bw-view="calendar"] .cash-health-month-low__amount{
+    font-size: var(--sb-amount-size);
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+    letter-spacing: -0.02em;
+  }
+  body[data-bw-view="calendar"] .cash-health-month-low__when{
+    font-size: var(--sb-support-size);
+    font-weight: var(--sb-support-weight);
+    color: var(--sb-support-color);
+  }
+  body[data-bw-view="calendar"] .cash-health-month-low.is-negative .cash-health-month-low__amount{
+    color: var(--danger);
+  }
+  body[data-bw-view="calendar"] #sidebarBodyMonth .total{
+    padding: 6px 0;
+  }
+  body[data-bw-view="calendar"] #sidebarBodyMonth .total .k,
+  body[data-bw-view="calendar"] #sidebarBodyMonth .totals-compact__k{
+    font-size: var(--sb-body-size);
+    font-weight: var(--sb-body-weight);
+    letter-spacing: 0;
+    text-transform: none;
+    color: var(--sb-body-color);
+  }
+  body[data-bw-view="calendar"] #sidebarBodyMonth .total .v,
+  body[data-bw-view="calendar"] #sidebarBodyMonth .total--net .v,
+  body[data-bw-view="calendar"] #sidebarBodyMonth .totals-compact__v,
+  body[data-bw-view="calendar"] #sidebarBodyMonth .totals-compact__row--net .totals-compact__v{
+    font-size: var(--sb-amount-size);
+    font-weight: var(--sb-amount-weight);
+  }
+  body[data-bw-view="calendar"] #sidebarBodyMonth .total--net,
+  body[data-bw-view="calendar"] #sidebarBodyMonth .totals-compact__row--net{
+    margin-top: 2px;
+    padding-top: 8px;
+  }
+  body[data-bw-view="calendar"] #sidebarBodyMonth .sidebar-forecast-hints{
+    margin-top: 8px;
+  }
+  body[data-bw-view="calendar"] .sidebar-fqh__v{
+    font-size: var(--sb-support-size);
+    font-weight: 600;
+    color: var(--sb-body-color);
+  }
+}
+@media (min-width: 1241px){
+  body[data-bw-view="calendar"] .app-layout{
+    grid-template-columns: clamp(280px, 18vw, 300px) minmax(0, 1fr);
+  }
+}
