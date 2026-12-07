@@ -15,16 +15,16 @@
     <meta property="og:description" content="Explore a fictional BalanceWhiz forecast for a full month. No account required, and nothing is saved." />
     <meta property="og:url" content="https://balancewhiz.com/preview/month/" />
     <meta property="og:type" content="website" />
-    <meta property="og:image" content="https://balancewhiz.com/assets/og-image.png" />
+    <meta property="og:image" content="https://balancewhiz.com/assets/og-image-v2.png" />
     <meta property="og:image:width" content="1200" />
     <meta property="og:image:height" content="630" />
-    <meta property="og:image:alt" content="BalanceWhiz — know your future checking balance. Cash flow forecasting with no bank connection required." />
+    <meta property="og:image:alt" content="BalanceWhiz — The right money. In the right place. At the right time." />
     <meta property="og:locale" content="en_US" />
     <meta name="twitter:card" content="summary_large_image" />
     <meta name="twitter:title" content="Sample forecast — BalanceWhiz" />
     <meta name="twitter:description" content="Explore a fictional BalanceWhiz forecast for a full month. No account required, and nothing is saved." />
-    <meta name="twitter:image" content="https://balancewhiz.com/assets/og-image.png" />
-    <meta name="twitter:image:alt" content="BalanceWhiz — know your future checking balance. Cash flow forecasting with no bank connection required." />
+    <meta name="twitter:image" content="https://balancewhiz.com/assets/og-image-v2.png" />
+    <meta name="twitter:image:alt" content="BalanceWhiz — The right money. In the right place. At the right time." />
     <!-- /bw:seo-head -->
     <link rel="icon" href="../../favicon.ico" sizes="any" />
     <link rel="icon" href="../../favicon-32.png" type="image/png" sizes="32x32" />
@@ -33,7 +33,7 @@
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
-    <link rel="stylesheet" href="../../styles.css?v=967" />
+    <link rel="stylesheet" href="../../styles.css?v=970" />
     <style>
       html:has(body.preview-page),
       body.preview-page {
@@ -372,20 +372,9 @@
       .preview-page .preview-demo input[aria-invalid="true"] {
         border-color: rgba(180, 83, 9, 0.55);
       }
-      .preview-page #previewExpenseAmount,
-      .preview-page #previewReconcileBank {
+      .preview-page #previewExpenseAmount {
         width: 100%;
-        max-width: 100%;
-      }
-      .preview-page #previewExpenseAmount,
-      .preview-page #previewReconcileBank {
         min-width: 8.5rem;
-      }
-      .preview-page #previewReconcileForm {
-        margin: 0;
-      }
-      .preview-page #previewReconcileForm .preview-modal__row {
-        margin: 0 0 8px;
       }
       .preview-page .preview-demo__error {
         margin: 0 0 8px;
@@ -698,9 +687,438 @@
           overflow: auto;
         }
       }
+      @media (max-width: 900px) and (max-height: 790px) {
+        body.preview-page:has(#previewTourDialog.bw-tour-tooltip--open) .preview-mode {
+          position: static;
+        }
+      }
+      @media (max-width: 900px) {
+        body.preview-page .preview-mode {
+          margin: 4px 0 8px;
+          padding: 10px 14px;
+          gap: 8px;
+        }
+        body.preview-page .preview-mode__title {
+          font-size: 1.15rem;
+          font-weight: 600;
+          letter-spacing: -0.015em;
+          line-height: 1.28;
+        }
+        body.preview-page .preview-mode__text {
+          margin: 2px 0 0;
+          color: rgba(71, 85, 105, 0.78);
+          font-size: 0.75rem;
+          font-weight: 400;
+          line-height: 1.4;
+        }
+        body.preview-page .preview-signup {
+          width: 100%;
+          min-height: 44px;
+          padding: 0 1.1rem;
+          border-radius: 11px;
+          font-size: 0.98rem;
+          font-weight: 600;
+          letter-spacing: 0.01em;
+          line-height: 1.2;
+        }
+        body.preview-page .sidebar-stack {
+          gap: 8px;
+        }
+        body.preview-page #sidebarCashHealthCard,
+        body.preview-page #previewDemos {
+          padding: 12px 14px 10px;
+          text-align: left;
+        }
+        body.preview-page[data-bw-view="calendar"] #sidebarCashHealthCard .sidebar-section-head,
+        body.preview-page #previewDemos .sidebar-section-head {
+          margin: 0 0 4px;
+          justify-content: flex-start;
+          text-align: left;
+        }
+        body.preview-page #sidebarCashHealthCard .sidebar-section-head h2,
+        body.preview-page #previewDemos .sidebar-section-head h2 {
+          margin: 0;
+          color: #3d5348;
+          font-size: 0.68rem;
+          font-weight: 500;
+          letter-spacing: 0.1em;
+          line-height: 1.3;
+          text-align: left;
+          text-transform: uppercase;
+        }
+        body.preview-page[data-bw-view="calendar"] #sidebarLowBalanceBanner.calendar-low-balance--sidebar.is-suggestion,
+        body.preview-page[data-bw-view="calendar"] #sidebarLowBalanceBanner.calendar-low-balance--sidebar.is-danger {
+          margin: 0 0 6px;
+          padding: 8px 12px;
+          border-radius: 12px;
+          background: #f3f8f5;
+          text-align: left;
+        }
+        body.preview-page .preview-cash__body {
+          gap: 1px;
+        }
+        body.preview-page[data-bw-view="calendar"] #sidebarLowBalanceBanner #previewLowBalance {
+          display: inline;
+          margin: 0;
+          color: #0b3d2e;
+          font-size: 1.45rem;
+          font-weight: 700;
+          font-variant-numeric: tabular-nums;
+          letter-spacing: -0.02em;
+          line-height: 1.1;
+          text-align: left;
+          white-space: normal;
+        }
+        body.preview-page .preview-cash,
+        body.preview-page .preview-cash__body,
+        body.preview-page .preview-cash__kicker,
+        body.preview-page .preview-cash__date,
+        body.preview-page .preview-cash__figure,
+        body.preview-page .preview-cash__gap {
+          text-align: left;
+        }
+        body.preview-page .preview-cash__date,
+        body.preview-page .preview-cash__figure {
+          display: flex;
+          flex-wrap: wrap;
+          align-items: baseline;
+          column-gap: 0.35em;
+          row-gap: 0;
+          max-width: 100%;
+          min-width: 0;
+        }
+        body.preview-page .preview-cash__figure {
+          display: inline-flex;
+          vertical-align: baseline;
+        }
+        body.preview-page .preview-cash__kicker {
+          color: #3d5348;
+          font-size: 0.68rem;
+          font-weight: 500;
+          letter-spacing: 0.08em;
+          line-height: 1.3;
+          text-transform: uppercase;
+        }
+        body.preview-page .preview-cash__date {
+          margin: 0;
+          color: #3d4a44;
+          font-size: 0.85rem;
+          font-weight: 400;
+          letter-spacing: 0;
+          line-height: 1.2;
+        }
+        body.preview-page .preview-cash__when {
+          color: #5d6e66;
+          font-size: 0.8rem;
+          font-weight: 400;
+          letter-spacing: 0;
+          line-height: 1.2;
+        }
+        body.preview-page .preview-cash__date strong,
+        body.preview-page .preview-cash__figure strong {
+          display: inline;
+          margin: 0;
+          color: #0b3d2e;
+          font-size: 1.45rem;
+          font-weight: 700;
+          font-variant-numeric: tabular-nums;
+          letter-spacing: -0.02em;
+          line-height: 1.1;
+        }
+        body.preview-page .preview-cash__explain {
+          display: block;
+          margin-top: 2px;
+        }
+        body.preview-page .preview-cash__gap {
+          margin: 0;
+          color: #3d4a44;
+          font-size: 0.85rem;
+          font-weight: 400;
+          line-height: 1.35;
+        }
+        body.preview-page .preview-snapshot-month {
+          margin: 1px 0 2px;
+          color: #3d4a44;
+          font-size: 0.85rem;
+          font-weight: 500;
+        }
+        body.preview-page[data-bw-view="calendar"] #sidebarBodyMonth #totals {
+          display: flex;
+          flex-direction: column;
+          gap: 0;
+        }
+        body.preview-page[data-bw-view="calendar"] #sidebarBodyMonth #totals .total {
+          display: flex;
+          align-items: baseline;
+          justify-content: space-between;
+          gap: 12px;
+          margin: 0;
+          padding: 4px 0;
+        }
+        body.preview-page[data-bw-view="calendar"] #sidebarBodyMonth #totals .total .k {
+          flex: 1 1 auto;
+          color: #3d4a44;
+          font-size: 0.9rem;
+          font-weight: 400;
+          letter-spacing: 0;
+          line-height: 1.35;
+          text-align: left;
+          text-transform: none;
+        }
+        body.preview-page[data-bw-view="calendar"] #sidebarBodyMonth #totals .total .v {
+          flex: 0 0 auto;
+          min-width: 7ch;
+          margin: 0;
+          font-size: 0.95rem;
+          font-weight: 600;
+          font-variant-numeric: tabular-nums;
+          letter-spacing: 0;
+          text-align: right;
+        }
+        body.preview-page[data-bw-view="calendar"] #sidebarBodyMonth #totals .total--net {
+          margin-top: 0;
+          padding-top: 5px;
+          border: none;
+          border-top: 1px solid rgba(11, 61, 46, 0.12);
+          border-radius: 0;
+          background: transparent;
+        }
+        body.preview-page[data-bw-view="calendar"] #sidebarBodyMonth #totals .total--net:has(.v.danger) {
+          background: transparent;
+        }
+        body.preview-page #previewDemos .preview-demo,
+        body.preview-page #previewDemos .preview-demo-row {
+          padding-right: 0;
+          padding-left: 0;
+          text-align: left;
+        }
+        body.preview-page #previewDemos .preview-demo summary,
+        body.preview-page #previewDemos .preview-demo-row {
+          min-height: 44px;
+          padding-top: 6px;
+          padding-bottom: 6px;
+          font-size: 0.95rem;
+          font-weight: 500;
+          line-height: 1.3;
+        }
+        body.preview-page .preview-demo__body,
+        body.preview-page .preview-demo__body p,
+        body.preview-page .preview-demo label,
+        body.preview-page .preview-modal__row {
+          color: rgba(31, 41, 55, 0.88);
+          font-size: 0.95rem;
+          font-weight: 400;
+          letter-spacing: 0;
+          line-height: 1.5;
+          text-align: left;
+        }
+        body.preview-page .preview-demo__body {
+          padding: 0 0 4px;
+        }
+        body.preview-page .preview-demo input,
+        body.preview-page .preview-demo select {
+          width: 100%;
+          min-height: 44px;
+          font-size: 16px;
+          font-weight: 500;
+        }
+        body.preview-page .preview-demo__apply,
+        body.preview-page .preview-demo__reset {
+          min-height: 44px;
+          padding: 0 14px;
+          border-radius: 11px;
+          font-size: 0.95rem;
+          font-weight: 600;
+          line-height: 1.2;
+        }
+        body.preview-page .preview-range__btn {
+          min-height: 44px;
+          font-size: 0.9rem;
+          font-weight: 600;
+        }
+        body.preview-page #previewExplore,
+        body.preview-page #previewReconcile {
+          padding: 0 16px;
+          text-align: left;
+        }
+        body.preview-page #previewReconcile[open] {
+          margin: 4px 0 6px;
+        }
+        body.preview-page #previewReconcile summary {
+          padding-right: 0;
+          padding-left: 0;
+        }
+        body.preview-page #previewReconcile .preview-demo__body,
+        body.preview-page #previewReconcile .preview-demo__body p,
+        body.preview-page #previewReconcile .preview-demo__note {
+          padding-right: 0;
+          padding-left: 0;
+          color: rgba(31, 41, 55, 0.88);
+          font-size: 0.95rem;
+          font-weight: 400;
+          letter-spacing: 0;
+          line-height: 1.5;
+          text-align: left;
+        }
+        body.preview-page #previewReconcile .preview-demo__body {
+          padding: 0 0 4px;
+        }
+        body.preview-page #previewReconcile .preview-demo__body p,
+        body.preview-page #previewReconcile .preview-demo__note {
+          margin-bottom: 6px;
+        }
+        body.preview-page #previewReconcile .preview-demo__rows {
+          gap: 0;
+          margin: 0 0 6px;
+        }
+        body.preview-page #previewReconcile .preview-demo__rows div {
+          align-items: baseline;
+          padding: 6px 0;
+        }
+        body.preview-page #previewReconcile .preview-demo__rows div:last-child {
+          border-top: 1px solid rgba(11, 61, 46, 0.12);
+        }
+        body.preview-page #previewReconcile .preview-demo__rows dt {
+          font-size: 0.95rem;
+          font-weight: 400;
+          text-align: left;
+        }
+        body.preview-page #previewReconcile .preview-demo__rows dd {
+          margin-left: auto;
+          font-size: 0.95rem;
+          font-weight: 600;
+          font-variant-numeric: tabular-nums;
+          text-align: right;
+        }
+        body.preview-page .bw-tour-tooltip {
+          padding: 8px 16px 6px;
+        }
+        body.preview-page .bw-tour-tooltip__head {
+          margin-bottom: 0;
+        }
+        body.preview-page .bw-tour-tooltip__title {
+          margin: 0 0 2px;
+        }
+        body.preview-page .bw-tour-tooltip__body {
+          margin: 0;
+        }
+        body.preview-page .bw-tour-tooltip__actions {
+          margin-top: 4px;
+        }
+        body.preview-page .bw-tour-tooltip__cta,
+        body.preview-page #previewTourBack,
+        body.preview-page #previewTourContinue {
+          box-sizing: border-box;
+          min-height: 44px;
+        }
+        body.preview-page .bw-tour-tooltip__cta:not([hidden]) {
+          display: inline-flex;
+          align-items: center;
+          justify-content: center;
+        }
+        body.preview-page #previewTourBack:not([hidden]) {
+          display: inline-flex;
+          align-items: center;
+          min-width: 44px;
+          padding: 0 8px;
+        }
+      }
+      @media (min-width: 901px) {
+        body.preview-page[data-bw-view="calendar"] .app-layout {
+          align-items: start;
+        }
+        body.preview-page[data-bw-view="calendar"] .sidebar {
+          padding-top: 0;
+        }
+        body.preview-page #sidebarCashHealthCard {
+          padding: 18px 18px 16px;
+        }
+        body.preview-page #sidebarCashHealthCard .sidebar-section-head {
+          margin-bottom: 12px;
+        }
+        body.preview-page .preview-cash__body {
+          gap: 8px;
+        }
+        body.preview-page[data-bw-view="calendar"] #sidebarLowBalanceBanner.calendar-low-balance--sidebar.is-suggestion,
+        body.preview-page[data-bw-view="calendar"] #sidebarLowBalanceBanner.calendar-low-balance--sidebar.is-danger {
+          padding: 14px 16px 12px;
+        }
+        body.preview-page .preview-cash__date,
+        body.preview-page .preview-cash__figure {
+          display: flex;
+          flex-wrap: wrap;
+          align-items: baseline;
+          column-gap: 0.4em;
+          row-gap: 2px;
+          max-width: 100%;
+          min-width: 0;
+        }
+        body.preview-page .preview-cash__figure {
+          display: inline-flex;
+          vertical-align: baseline;
+        }
+        body.preview-page[data-bw-view="calendar"] #sidebarLowBalanceBanner .preview-cash__date strong,
+        body.preview-page[data-bw-view="calendar"] #sidebarLowBalanceBanner .preview-cash__figure strong,
+        body.preview-page #sidebarLowBalanceBanner #previewLowBalance {
+          display: inline;
+          color: #0b3d2e;
+          font-size: 1.75rem;
+          font-weight: 700;
+          letter-spacing: -0.03em;
+          line-height: 1.05;
+        }
+        body.preview-page #sidebarLowBalanceBanner .preview-cash__when {
+          color: #5d6e66;
+          font-size: 0.95rem;
+          font-weight: 500;
+          letter-spacing: 0;
+          line-height: 1.2;
+        }
+        body.preview-page .preview-cash__gap,
+        body.preview-page .preview-cash__explain {
+          color: #3d4a44;
+          font-size: 0.98rem;
+          font-weight: 400;
+          line-height: 1.45;
+        }
+        body.preview-page .preview-snapshot-month {
+          margin: 14px 0 6px;
+          color: #3d4a44;
+          font-size: 0.98rem;
+          font-weight: 600;
+          letter-spacing: 0;
+        }
+        body.preview-page[data-bw-view="calendar"] #sidebarBodyMonth #totals .total {
+          padding: 8px 0;
+        }
+        body.preview-page[data-bw-view="calendar"] #sidebarBodyMonth #totals .total .k {
+          color: #3d4a44;
+          font-size: 0.98rem;
+          font-weight: 500;
+          letter-spacing: 0;
+          line-height: 1.35;
+          text-transform: none;
+        }
+        body.preview-page[data-bw-view="calendar"] #sidebarBodyMonth #totals .total .v {
+          font-size: 1.05rem;
+          font-weight: 650;
+          letter-spacing: 0;
+        }
+        body.preview-page[data-bw-view="calendar"] #sidebarBodyMonth #totals .total--net {
+          margin-top: 6px;
+          padding-top: 12px;
+          border-top: 1px solid rgba(11, 61, 46, 0.16);
+          background: transparent;
+        }
+      }
+      @media (min-width: 1241px) {
+        body.preview-page[data-bw-view="calendar"] .app-layout {
+          grid-template-columns: clamp(252px, 20vw, 320px) minmax(0, 1fr);
+        }
+      }
     </style>
     <script>window.API_BASE = "__API_BASE__";</script>
-    <link rel="stylesheet" href="/public-auth.css?v=5" />
+    <link rel="stylesheet" href="/public-auth.css?v=6" />
     <script src="/homepage-auth.js?v=5"></script>
   </head>
   <body class="preview-page" data-bw-view="calendar">
@@ -777,26 +1195,20 @@
                     <path d="M6 9l6 6 6-6" />
                   </svg>
                 </summary>
-                <form id="previewReconcileForm" class="preview-demo__body" autocomplete="off" novalidate>
-                  <p id="previewReconcileLead">Example for this date. Not your bank balance.</p>
+                <div class="preview-demo__body">
+                  <p>See how entering an actual checking balance updates future projections.</p>
+                  <p id="previewReconcileLead">Fictional example. This is not your bank balance.</p>
                   <dl class="preview-demo__rows">
                     <div><dt>Forecast</dt><dd id="previewReconcileForecast">$8,400</dd></div>
+                    <div><dt>Fictional bank balance</dt><dd id="previewReconcileBank">$8,250</dd></div>
+                    <div><dt>Difference</dt><dd id="previewReconcileDiff">−$150</dd></div>
                   </dl>
-                  <div class="preview-modal__row">
-                    <label>
-                      Bank balance
-                      <input id="previewReconcileBank" name="balance" type="text" inputmode="decimal" autocomplete="off" enterkeyhint="done" spellcheck="false" placeholder="e.g., 8,250" value="8,250" aria-describedby="previewReconcileLead" />
-                    </label>
-                  </div>
-                  <dl class="preview-demo__rows">
-                    <div><dt>Difference</dt><dd id="previewReconcileDiff" aria-live="polite">−$150</dd></div>
-                  </dl>
-                  <p id="previewReconcileErr" class="preview-demo__error" hidden role="alert"></p>
+                  <p class="preview-demo__note">Future days continue from the bank balance. Earlier days stay the same. Nothing is saved.</p>
                   <div class="preview-demo__actions">
-                    <button type="submit" class="preview-demo__apply" id="previewApplyReconcile">Apply this balance</button>
+                    <button type="button" class="preview-demo__apply" id="previewApplyReconcile">Apply this balance</button>
                     <button type="button" class="preview-demo__reset" id="previewResetReconcile">Reset</button>
                   </div>
-                </form>
+                </div>
               </details>
               <details class="preview-demo" id="previewExplore">
                 <summary>
@@ -951,6 +1363,6 @@
 
     <script src="../sample-scenario.js?v=2"></script>
     <script src="../sample-forecast-cta.js?v=2"></script>
-    <script src="../preview.js?v=26"></script>
+    <script src="../preview.js?v=28"></script>
   </body>
 </html>

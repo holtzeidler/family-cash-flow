@@ -160,10 +160,32 @@ body.login-page:not(.signup-page):not(.invite-page) .top-nav__actions {
   }
   .top-nav__actions{
     flex-wrap: nowrap;
+    align-items: center;
   }
-  .top-nav__logout{
+  body .top-nav__actions:has(.public-nav) > a.top-nav__logout,
+  body .top-nav__actions:has(.public-nav) > button.top-nav__logout{
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    align-self: center;
     box-sizing: border-box;
+    height: 44px;
     min-height: 44px;
+    margin: 0;
+    padding: 0 12px;
+    border: 1px solid rgba(255, 255, 255, 0.28);
+    border-radius: 999px;
+    background: rgba(255, 255, 255, 0.1);
+    color: #fff;
+    font-family: inherit;
+    font-size: 0.875rem;
+    font-weight: 650;
+    line-height: 1;
+    letter-spacing: normal;
+    text-align: center;
+    text-decoration: none;
+    appearance: none;
+    -webkit-appearance: none;
   }
 }
 a.top-nav__logout,

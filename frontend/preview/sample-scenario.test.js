@@ -67,7 +67,9 @@ if (preview.indexOf("No bank connection required") !== -1) fail("month tour old 
 if (month.indexOf(">Start my free forecast</a>") === -1) fail("month header cta");
 if (week.indexOf(">Start my free forecast</a>") === -1) fail("week header cta");
 if (month.indexOf("Create my forecast") !== -1 || week.indexOf("Create my forecast") !== -1) fail("old header cta");
-if (month.indexOf("../preview.js?v=26") === -1) fail("month tour script");
+if (month.indexOf("../preview.js?v=28") === -1) fail("month tour script");
+if (preview.indexOf("If your actual checking balance differs from your forecast, update it here. Your future balances adjust automatically.") === -1) fail("reconcile tour copy");
+if (preview.indexOf("Future days continue from that balance. Nothing is saved.") !== -1) fail("old reconcile tour copy");
 if (month.indexOf("../sample-forecast-cta.js?v=2") === -1) fail("month cta script");
 if (month.indexOf("../sample-scenario.js?v=2") === -1) fail("month page script");
 if (week.indexOf("./sample-scenario.js?v=2") === -1) fail("week page script");

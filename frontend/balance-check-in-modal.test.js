@@ -2,9 +2,14 @@ var fs = require("fs");
 var path = require("path");
 var assert = require("assert");
 
-var pages = ["calendar", "transactions", "settings", "reports", "reimbursements"];
+var pages = ["calendar", "transactions", "settings", "reports", "reimbursements"].filter(function (page) {
+  return fs.existsSync(path.join(__dirname, page, "index.html"));
+});
 var app = fs.readFileSync(path.join(__dirname, "app.js"), "utf8");
 var css = fs.readFileSync(path.join(__dirname, "styles.css"), "utf8");
+
+assert.ok(pages.indexOf("calendar") >= 0, "calendar page present");
+assert.ok(pages.indexOf("transactions") >= 0, "transactions page present");
 
 pages.forEach(function (page) {
   var html = fs.readFileSync(path.join(__dirname, page, "index.html"), "utf8");
@@ -49,5 +54,14 @@ assert.ok(
 );
 assert.ok(css.indexOf(".balance-check-in__close") >= 0, "CSS styles close control");
 assert.ok(css.indexOf("padding: 24px") >= 0, "desktop padding ~24px");
+
+var mobileCss = fs.readFileSync(path.join(__dirname, "balance-check-in-mobile.css"), "utf8");
+assert.ok(mobileCss.indexOf("::-webkit-datetime-edit") >= 0, "date parts can shrink inside the modal");
+assert.ok(mobileCss.indexOf("min-width: 0") >= 0, "date input minimum width is cleared");
+assert.ok(mobileCss.indexOf("text-align: left") >= 0, "date text stays left aligned");
+pages.forEach(function (page) {
+  var html = fs.readFileSync(path.join(__dirname, page, "index.html"), "utf8");
+  assert.ok(html.indexOf("balance-check-in-mobile.css?v=1") >= 0, page + " loads the mobile check-in styles");
+});
 
 console.log("balance-check-in-modal.test.js: ok");

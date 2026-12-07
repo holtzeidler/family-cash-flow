@@ -1,8 +1,8 @@
 {
   "siteUrl": "https://balancewhiz.com",
   "siteName": "BalanceWhiz",
-  "ogImage": "/assets/og-image.png",
-  "ogImageAlt": "BalanceWhiz — know your future checking balance. Cash flow forecasting with no bank connection required.",
+  "ogImage": "/assets/og-image-v2.png",
+  "ogImageAlt": "BalanceWhiz — The right money. In the right place. At the right time.",
   "themeColor": "#0B3D2E",
   "twitterSite": "",
   "pages": {
@@ -149,12 +149,6 @@
       "title": "Reports — BalanceWhiz",
       "description": "Cash flow and spending reports in BalanceWhiz.",
       "canonicalPath": "/reports/",
-      "index": false
-    },
-    "reimbursements/index.html": {
-      "title": "Reimbursements — BalanceWhiz",
-      "description": "Track reimbursable work expenses in BalanceWhiz. These items do not affect your cash flow forecast.",
-      "canonicalPath": "/reimbursements/",
       "index": false
     },
     "settings/index.html": {

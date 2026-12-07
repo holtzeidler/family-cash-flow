@@ -16,7 +16,7 @@ check("how it works is labeled in the introduction", learn.indexOf("How it works
 check("how it works asks for the checking balance", learn.indexOf("Enter your starting balance") !== -1);
 check("how it works asks for expected income and expenses", learn.indexOf("Add income and expenses") !== -1);
 check("how it works shows the projected balance by day", learn.indexOf("See your forecast") !== -1);
-check("how it works shows the sample forecast in motion", learn.indexOf("See your money in motion.") !== -1 && learn.indexOf("Know what to keep in checking and what you can put to work.") !== -1 && learn.indexOf("before making your next financial decision.") === -1 && learn.indexOf("what you&rsquo;ll have available along the way.") === -1 && learn.indexOf("how-it-works-sample-forecast.png") !== -1 && learn.indexOf("how-it-works-sample-forecast-phone.png") !== -1 && learn.indexOf('href="/preview/">Explore an interactive sample forecast') !== -1 && learn.indexOf("90-day outlook") === -1);
+check("how it works shows the sample forecast in motion", learn.indexOf("See your money in motion.") !== -1 && learn.indexOf("Know what to keep in checking and what you can put to work.") !== -1 && learn.indexOf("before making your next financial decision.") === -1 && learn.indexOf("what you&rsquo;ll have available along the way.") === -1 && learn.indexOf("how-it-works-sample-forecast.png") !== -1 && learn.indexOf("how-it-works-sample-forecast-phone.png") !== -1 && learn.indexOf('href="/preview/">Try a sample forecast') !== -1 && learn.indexOf("Explore an interactive sample forecast") === -1 && learn.indexOf("90-day outlook") === -1);
 check("how it works gives the hero and forecast step distinct jobs", learn.indexOf("Get a clearer picture of your finances in three simple steps.") !== -1 && learn.indexOf("View your projected balance for every day ahead.") !== -1 && learn.indexOf("Start with today&rsquo;s balance. Add your expected income and expenses.") === -1);
 check("how it works describes cash-flow forecasting", learn.indexOf("See how BalanceWhiz helps you forecast your personal cash flow, plan upcoming expenses and know how much money you can put to work.") !== -1);
 check("how it works screenshot says buffer", learn.indexOf("stays above the buffer.") !== -1 && learn.indexOf("above the cushion.") === -1);
@@ -58,6 +58,7 @@ check("home simplifies the money section", home.indexOf("Make managing your mone
 check("home keeps one sample forecast link", home.indexOf("Try a sample forecast") !== -1);
 check("home menu control stays Menu", home.indexOf(">Menu<") !== -1);
 
+check("mobile header auth buttons match the menu pill", navCss.indexOf(".top-nav__actions:has(.public-nav) > a.top-nav__logout") !== -1 && navCss.indexOf("border-radius: 999px") !== -1 && navCss.indexOf("line-height: 1") !== -1);
 check("mobile menu marks the current page", navCss.indexOf('.public-nav__link[aria-current="page"]') !== -1);
 check("current mobile item is more than a font-weight change", navCss.indexOf("rgba(255, 255, 255, 0.18)") !== -1);
 

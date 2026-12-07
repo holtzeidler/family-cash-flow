@@ -111,34 +111,6 @@ assert.ok(
 );
 assert.ok(app.indexOf("bindCalendarCellAddTxClick") >= 0, "tapping a calendar date still adds a transaction");
 
-var dayTap = functionBody(app, "shouldOpenAddTxFromCalendarClick");
-assert.ok(
-  dayTap.indexOf('closest(".cal-daynum") && !isMobileCalendarViewport()') >= 0,
-  "phone taps on the date label add a transaction for that day"
-);
-assert.ok(
-  dayTap.indexOf('closest(".cal-ledger-metrics.cal-day-balance-hit")') >= 0,
-  "reconcile and balance details stay on the balance row"
-);
-assert.ok(dayTap.indexOf('closest(".cal-tx-part")') >= 0, "transaction rows still edit instead of adding");
-assert.ok(app.indexOf("function calendarGestureWasScroll(") >= 0, "a scroll is not treated as a day tap");
-assert.ok(app.indexOf("function mobileCalendarTapBlocked(") >= 0, "one tap cannot open a second modal");
-
-var sticky = functionBody(app, "ensureCalendarStickyAddButton");
-assert.ok(
-  sticky.indexOf("openCalendarDayAddTransaction(calendarAddTransactionDate()") >= 0,
-  "the sticky Add button uses the existing add-transaction flow"
-);
-assert.ok(app.indexOf("function calendarOverlayBlocksStickyAdd(") >= 0, "sticky Add hides while a modal or tour is open");
-assert.ok(app.indexOf("visualViewport") >= 0, "sticky Add follows the visible iPhone viewport");
-var stickyCss = fs.readFileSync(path.join(__dirname, "calendar-mobile-add.css"), "utf8");
-assert.ok(stickyCss.indexOf("safe-area-inset-bottom") >= 0, "sticky Add clears the iPhone home indicator");
-assert.ok(stickyCss.indexOf("cal-add-tx-sticky-on") >= 0, "calendar content can scroll clear of the sticky Add button");
-assert.ok(
-  fs.readFileSync(path.join(__dirname, "calendar", "index.html"), "utf8").indexOf("calendar-mobile-add.css?v=1") >= 0,
-  "calendar page loads the mobile add styles"
-);
-
 var dismissStart = app.indexOf("function bindTxAddModalDismiss(");
 var dismissEnd = app.indexOf("bindTxAddModalDismiss();", dismissStart);
 var dismiss = app.slice(dismissStart, dismissEnd);
@@ -472,24 +444,5 @@ assert.ok(
   "hypothetical expenses stay in the browser"
 );
 assert.ok(preview.indexOf("previewExploreState") < 0, "preview JS no longer toggles an Added state label");
-assert.ok(previewHtml.indexOf('id="previewReconcileBank"') >= 0, "sample bank balance is an editable field");
-assert.ok(previewHtml.indexOf('placeholder="e.g., 8,250"') >= 0, "bank balance reuses the example amount placeholder");
-assert.ok(previewHtml.indexOf("See how entering an actual checking balance") < 0, "bank balance copy stays short");
-assert.ok(previewHtml.indexOf("Future days continue from the bank balance") < 0, "bank balance note stays out of the sidebar");
-assert.ok(preview.indexOf("applyReconcileBalance") >= 0, "bank balance has an explicit apply path");
-assert.ok(
-  preview.indexOf("When your actual checking balance differs from the forecast") >= 0,
-  "guided tour keeps the bank balance example"
-);
-var bankInputHandler = preview.slice(
-  preview.indexOf('previewReconcileBank").addEventListener("input"'),
-  preview.indexOf('previewReconcileBank").addEventListener("input"') + 280
-);
-assert.ok(bankInputHandler.indexOf("applyReconcileBalance") < 0, "typing a bank balance does not apply it");
-var bankSubmitHandler = preview.slice(
-  preview.indexOf('previewReconcileForm").addEventListener("submit"'),
-  preview.indexOf('previewReconcileForm").addEventListener("submit"') + 160
-);
-assert.ok(bankSubmitHandler.indexOf("applyReconcileBalance") >= 0, "the bank balance applies from the form submit");
 
 console.log("mobile-calendar-ux.test.js ok");

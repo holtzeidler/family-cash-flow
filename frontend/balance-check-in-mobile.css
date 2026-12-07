@@ -1,0 +1,200 @@
+/* Phone layout for the balance check-in modal and the same date/currency
+   fields in other product modals. Desktop rules stay in styles.css. */
+@media (max-width: 768px) {
+  .modal input[type="date"],
+  .modal .money-input,
+  .modal .money-input input,
+  .modal .form-row-h,
+  .modal .form-row-h__field {
+    box-sizing: border-box;
+    max-width: 100%;
+    min-width: 0;
+  }
+  .modal input[type="date"] {
+    display: block;
+    width: 100%;
+    min-inline-size: 0;
+    appearance: none;
+    -webkit-appearance: none;
+    overflow: hidden;
+    text-align: left;
+  }
+  .modal input[type="date"]::-webkit-datetime-edit,
+  .modal input[type="date"]::-webkit-datetime-edit-fields-wrapper,
+  .modal input[type="date"]::-webkit-datetime-edit-text,
+  .modal input[type="date"]::-webkit-datetime-edit-month-field,
+  .modal input[type="date"]::-webkit-datetime-edit-day-field,
+  .modal input[type="date"]::-webkit-datetime-edit-year-field,
+  .modal input[type="date"]::-webkit-date-and-time-value {
+    min-width: 0;
+    max-width: 100%;
+    overflow: hidden;
+    text-align: left;
+  }
+  .modal input[type="date"]::-webkit-date-and-time-value {
+    display: inline-block;
+  }
+  .modal input[type="date"]::-webkit-calendar-picker-indicator {
+    flex-shrink: 0;
+    margin-inline-start: 8px;
+  }
+  .modal .money-input {
+    display: flex;
+    width: 100%;
+    overflow: hidden;
+  }
+  .modal .money-input input {
+    flex: 1 1 auto;
+    width: 100%;
+  }
+
+  #reconcileModal.modal-overlay {
+    align-items: flex-start;
+    overflow-y: auto;
+    -webkit-overflow-scrolling: touch;
+    padding: 12px 12px max(28px, env(safe-area-inset-bottom));
+  }
+  .modal.modal--balance-check-in {
+    width: calc(100vw - 24px);
+    max-width: calc(100vw - 24px);
+    max-height: none;
+    margin: 8px auto 20px;
+    overflow: visible;
+    padding: 16px;
+  }
+  .modal.modal--balance-check-in .balance-check-in__header,
+  .modal.modal--balance-check-in .balance-check-in__date-field,
+  .modal.modal--balance-check-in .balance-check-in__forecast-card,
+  .modal.modal--balance-check-in .balance-check-in__confirm,
+  .modal.modal--balance-check-in .balance-check-in__edit,
+  .modal.modal--balance-check-in .balance-check-in__actual,
+  .modal.modal--balance-check-in .balance-check-in__footer,
+  .modal.modal--balance-check-in .balance-check-in__confirm-actions {
+    width: 100%;
+    max-width: 100%;
+    min-width: 0;
+    box-sizing: border-box;
+  }
+  .modal.modal--balance-check-in .balance-check-in__header {
+    margin-bottom: 12px;
+  }
+  .modal.modal--balance-check-in .balance-check-in__title-row {
+    align-items: center;
+    margin: 0 0 12px;
+  }
+  .modal.modal--balance-check-in .balance-check-in__close {
+    width: 44px;
+    height: 44px;
+    margin: 0;
+  }
+  .modal.modal--balance-check-in .balance-check-in__date-field {
+    gap: 6px;
+  }
+  .modal.modal--balance-check-in .balance-check-in__date-label,
+  .modal.modal--balance-check-in .balance-check-in__actual-label {
+    color: #243044;
+    font-size: 0.85rem;
+    font-weight: 600;
+    letter-spacing: 0;
+    line-height: 1.35;
+  }
+  .modal.modal--balance-check-in .balance-check-in__date-input {
+    min-height: 44px;
+    padding: 10px 12px;
+    font-size: 1rem;
+    font-weight: 500;
+    line-height: 1.35;
+    text-align: left;
+  }
+  .modal.modal--balance-check-in .balance-check-in__forecast-card {
+    margin: 0 0 12px;
+    padding: 12px;
+  }
+  .modal.modal--balance-check-in .balance-check-in__forecast-k,
+  .modal.modal--balance-check-in #reconcileBalanceBlock .balance-check-in__forecast-k {
+    color: #3d5348;
+    font-size: 0.75rem;
+    font-weight: 500;
+  }
+  .modal.modal--balance-check-in .balance-check-in__forecast-v {
+    font-size: 1.5rem;
+    font-weight: 700;
+    line-height: 1.15;
+  }
+  .modal.modal--balance-check-in .balance-check-in__confirm,
+  .modal.modal--balance-check-in .balance-check-in__confirm-actions {
+    gap: 12px;
+  }
+  .modal.modal--balance-check-in .balance-check-in__prep-note,
+  .modal.modal--balance-check-in .balance-check-in__help,
+  .modal.modal--balance-check-in .balance-check-in__help--confirm {
+    margin: 0;
+    color: #243044;
+    font-size: 0.95rem;
+    font-weight: 400;
+    line-height: 1.5;
+  }
+  .modal.modal--balance-check-in .balance-check-in__match-prompt {
+    font-size: 0.95rem;
+    font-weight: 600;
+    line-height: 1.4;
+  }
+  .modal.modal--balance-check-in .balance-check-in__actual {
+    gap: 6px;
+    margin-bottom: 12px;
+  }
+  .modal.modal--balance-check-in .balance-check-in__actual-input input {
+    min-height: 44px;
+    padding-top: 10px;
+    padding-bottom: 10px;
+    font-size: 1rem;
+    font-weight: 600;
+    letter-spacing: 0;
+  }
+  .modal.modal--balance-check-in .balance-check-in__text-btn,
+  .modal.modal--balance-check-in .balance-check-in__cancel {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    box-sizing: border-box;
+    min-height: 44px;
+    padding: 0 14px;
+    border: 1px solid rgba(11, 61, 46, 0.28);
+    border-radius: 10px;
+    background: #fff;
+    color: #0b3d2e;
+    font-size: 0.95rem;
+    font-weight: 600;
+    line-height: 1.2;
+    text-align: center;
+  }
+  .modal.modal--balance-check-in .balance-check-in__primary,
+  .modal.modal--balance-check-in .balance-check-in__primary--full {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    box-sizing: border-box;
+    min-height: 44px;
+    border-radius: 10px;
+    font-size: 0.98rem;
+    font-weight: 600;
+    line-height: 1.2;
+  }
+  .modal.modal--balance-check-in .balance-check-in__footer {
+    flex-wrap: nowrap;
+    align-items: stretch;
+    gap: 10px;
+    margin-top: 12px;
+  }
+  .modal.modal--balance-check-in .balance-check-in__footer .balance-check-in__cancel {
+    flex: 0 0 auto;
+  }
+  .modal.modal--balance-check-in .balance-check-in__footer .balance-check-in__primary {
+    flex: 1 1 auto;
+    min-width: 0;
+  }
+  .modal.modal--balance-check-in .balance-check-in__actual,
+  .modal.modal--balance-check-in .balance-check-in__footer {
+    scroll-margin-bottom: 24px;
+  }
+}

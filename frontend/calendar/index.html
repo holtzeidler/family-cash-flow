@@ -15,16 +15,16 @@
     <meta property="og:description" content="Your BalanceWhiz forecast calendar—projected checking balance by day." />
     <meta property="og:url" content="https://balancewhiz.com/calendar/" />
     <meta property="og:type" content="website" />
-    <meta property="og:image" content="https://balancewhiz.com/assets/og-image.png" />
+    <meta property="og:image" content="https://balancewhiz.com/assets/og-image-v2.png" />
     <meta property="og:image:width" content="1200" />
     <meta property="og:image:height" content="630" />
-    <meta property="og:image:alt" content="BalanceWhiz — know your future checking balance. Cash flow forecasting with no bank connection required." />
+    <meta property="og:image:alt" content="BalanceWhiz — The right money. In the right place. At the right time." />
     <meta property="og:locale" content="en_US" />
     <meta name="twitter:card" content="summary_large_image" />
     <meta name="twitter:title" content="Forecast Calendar — BalanceWhiz" />
     <meta name="twitter:description" content="Your BalanceWhiz forecast calendar—projected checking balance by day." />
-    <meta name="twitter:image" content="https://balancewhiz.com/assets/og-image.png" />
-    <meta name="twitter:image:alt" content="BalanceWhiz — know your future checking balance. Cash flow forecasting with no bank connection required." />
+    <meta name="twitter:image" content="https://balancewhiz.com/assets/og-image-v2.png" />
+    <meta name="twitter:image:alt" content="BalanceWhiz — The right money. In the right place. At the right time." />
     <link rel="icon" href="../favicon.ico" sizes="any" />
     <link rel="icon" href="../favicon-32.png" type="image/png" sizes="32x32" />
     <link rel="icon" href="../favicon-16.png" type="image/png" sizes="16x16" />
@@ -41,8 +41,9 @@
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
-    <link rel="stylesheet" href="../styles.css?v=967" />
+    <link rel="stylesheet" href="../styles.css?v=970" />
     <link rel="stylesheet" href="../calendar-mobile-add.css?v=1" />
+    <link rel="stylesheet" href="../balance-check-in-mobile.css?v=1" />
   </head>
   <body data-bw-view="calendar">
     <h1 class="sr-only">Forecast calendar</h1>
@@ -1367,16 +1368,16 @@
 
               <section class="card reports-card reports-card--obligations" id="reportObligations">
                 <div class="reports-card__head">
-                  <h2 class="reports-card__title">Recurring cash commitments</h2>
-                  <p class="reports-card__desc">Your recurring bills and obligations—normalized to a monthly view for timing and planning.</p>
+                  <h2 class="reports-card__title">Recurring expenses</h2>
+                  <p class="reports-card__desc">See your regular bills, when they're due and what they cost each month.</p>
                 </div>
                 <div id="reportsObligationSummary" class="reports-ob-summary" hidden>
                   <div class="reports-ob-card" role="status">
-                    <div class="reports-ob-card__k">Recurring monthly commitments</div>
+                    <div class="reports-ob-card__k">Estimated monthly total</div>
                     <div class="reports-ob-card__v" id="reportsObligationStatTotal">—</div>
                   </div>
                   <div class="reports-ob-card" role="status">
-                    <div class="reports-ob-card__k">Largest recurring payment</div>
+                    <div class="reports-ob-card__k">Largest payment</div>
                     <div class="reports-ob-card__v" id="reportsObligationStatLargest">—</div>
                   </div>
                   <div class="reports-ob-card" role="status">
@@ -1401,19 +1402,20 @@
                     </select>
                   </label>
                   <label class="reports-obligation-check">
-                    <input type="checkbox" id="reportsObligationLargeOnly" />
-                    <span>Large only (≥ $2,500 / hit or est. mo.)</span>
+                    <input type="checkbox" id="reportsObligationLargeOnly" aria-describedby="reportsObligationLargeHint" />
+                    <span>Large payments only</span>
                   </label>
+                  <span id="reportsObligationLargeHint" class="reports-obligation-check__hint">Payments of $2,500 or more, or at least $2,500 estimated per month.</span>
                 </div>
                 <div class="reports-table-scroll reports-table-scroll--obligations">
-                  <table class="reports-table reports-table--obligations" aria-label="Recurring cash commitments">
+                  <table class="reports-table reports-table--obligations" aria-label="Recurring expenses">
                     <thead>
                       <tr>
                         <th scope="col">Description</th>
-                        <th scope="col" class="num">Amount</th>
-                        <th scope="col">Frequency</th>
-                        <th scope="col">Next</th>
-                        <th scope="col" class="num reports-ob-est-col">Est. / mo</th>
+                        <th scope="col" class="num">Payment</th>
+                        <th scope="col" class="reports-ob-freq-col">Frequency</th>
+                        <th scope="col">Next due</th>
+                        <th scope="col" class="num reports-ob-est-col">Est. monthly</th>
                       </tr>
                     </thead>
                     <tbody id="reportsObligationBody"></tbody>
@@ -2026,7 +2028,7 @@
     <script src="../sidebar-reconcile.js?v=4"></script>
     <script src="../tx-edit-scope.js?v=4"></script>
     <script src="../reconcile-record-tip.js?v=5"></script>
-    <script src="../app.js?v=652"></script>
+    <script src="../app.js?v=649"></script>
     <script src="../feedback.js?v=6" defer></script>
     <script src="../tour.js?v=28" defer></script>
   </body>

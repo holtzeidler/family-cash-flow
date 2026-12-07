@@ -15,16 +15,16 @@
     <meta property="og:description" content="Set up your BalanceWhiz forecast: accounts, starting balances, and recurring income and bills." />
     <meta property="og:url" content="https://balancewhiz.com/account-setup/" />
     <meta property="og:type" content="website" />
-    <meta property="og:image" content="https://balancewhiz.com/assets/og-image.png" />
+    <meta property="og:image" content="https://balancewhiz.com/assets/og-image-v2.png" />
     <meta property="og:image:width" content="1200" />
     <meta property="og:image:height" content="630" />
-    <meta property="og:image:alt" content="BalanceWhiz — know your future checking balance. Cash flow forecasting with no bank connection required." />
+    <meta property="og:image:alt" content="BalanceWhiz — The right money. In the right place. At the right time." />
     <meta property="og:locale" content="en_US" />
     <meta name="twitter:card" content="summary_large_image" />
     <meta name="twitter:title" content="Account Setup — BalanceWhiz" />
     <meta name="twitter:description" content="Set up your BalanceWhiz forecast: accounts, starting balances, and recurring income and bills." />
-    <meta name="twitter:image" content="https://balancewhiz.com/assets/og-image.png" />
-    <meta name="twitter:image:alt" content="BalanceWhiz — know your future checking balance. Cash flow forecasting with no bank connection required." />
+    <meta name="twitter:image" content="https://balancewhiz.com/assets/og-image-v2.png" />
+    <meta name="twitter:image:alt" content="BalanceWhiz — The right money. In the right place. At the right time." />
     <link rel="icon" href="../favicon.ico" sizes="any" />
     <link rel="icon" href="../favicon-32.png" type="image/png" sizes="32x32" />
     <link rel="icon" href="../favicon-16.png" type="image/png" sizes="16x16" />
@@ -32,12 +32,220 @@
     <link rel="manifest" href="../site.webmanifest" />
     <!-- /bw:seo-head -->
 <script>window.API_BASE = "__API_BASE__";</script>
-    <link rel="stylesheet" href="/public-auth.css?v=5" />
+    <link rel="stylesheet" href="/public-auth.css?v=6" />
     <script src="/homepage-auth.js?v=4"></script>
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
-    <link rel="stylesheet" href="../styles.css?v=967" />
+    <link rel="stylesheet" href="../styles.css?v=970" />
+    <style>
+      @media (max-width: 900px) {
+        body.account-setup-page {
+          --as-below-nav: 8px;
+          --as-card-pad-x: 16px;
+          --as-card-pad-y: 14px;
+        }
+        body.account-setup-page .account-setup-wizard {
+          margin-top: 0;
+        }
+        body.account-setup-page .container > .grid,
+        body.account-setup-page .container > .grid:has(#accountSetupWizardPanel2[data-step3-phase="intro"].account-setup-wizard__panel--active) {
+          margin-top: 0;
+          padding-top: 8px;
+          padding-bottom: 16px;
+        }
+        body.account-setup-page .account-setup-wizard__stepLabel {
+          margin-bottom: 6px;
+          font-size: 0.68rem;
+          font-weight: 500;
+          letter-spacing: 0.1em;
+          line-height: 1.3;
+        }
+        body.account-setup-page .account-setup-wizard__eyebrow,
+        body.account-setup-page:has(#accountSetupWizardPanel2[data-step3-phase="intro"].account-setup-wizard__panel--active) .account-setup-wizard__eyebrow {
+          font-size: 1.35rem;
+          font-weight: 700;
+          letter-spacing: -0.02em;
+          line-height: 1.2;
+        }
+        body.account-setup-page .account-setup-wizard__subeyebrow,
+        body.account-setup-page:has(#accountSetupWizardPanel2[data-step3-phase="intro"].account-setup-wizard__panel--active) .account-setup-wizard__subeyebrow {
+          margin-bottom: 12px;
+          font-size: 0.95rem;
+          font-weight: 400;
+          line-height: 1.5;
+        }
+        body.account-setup-page .account-setup-wizard__shell.auth-section.card,
+        body.account-setup-page .account-setup-wizard__shell:has(#accountSetupWizardPanel2[data-step3-phase="intro"].account-setup-wizard__panel--active),
+        body.account-setup-page #accountSetupWizard[data-step="4"] .account-setup-wizard__shell.auth-section.card {
+          box-shadow:
+            0 1px 2px rgba(15, 23, 42, 0.04),
+            0 6px 16px rgba(15, 23, 42, 0.05);
+        }
+        body.account-setup-page #accountSetupWizardPanel2[data-step3-phase="intro"].account-setup-wizard__panel--active {
+          padding: 14px var(--as-card-pad-x) 8px;
+        }
+        body.account-setup-page .account-setup-step3-intro,
+        body.account-setup-page .account-setup-step3-intro:has(.account-setup-step3-summary:not([hidden])) {
+          gap: 12px;
+        }
+        body.account-setup-page .account-setup-step3-lead,
+        body.account-setup-page .account-setup-step3-saved,
+        body.account-setup-page .account-setup-step3-more,
+        body.account-setup-page .account-setup-step3-intro .account-setup-tx-choice-wrap,
+        body.account-setup-page .account-setup-step3-section--actions .account-setup-tx-choice-wrap {
+          width: 100%;
+          max-width: 100%;
+        }
+        body.account-setup-page .account-setup-step3-lead__title {
+          font-size: 1.15rem;
+          font-weight: 600;
+          letter-spacing: -0.015em;
+          line-height: 1.28;
+        }
+        body.account-setup-page .account-setup-step3-lead__text,
+        body.account-setup-page .account-setup-step3-more {
+          font-size: 0.95rem;
+          font-weight: 400;
+          line-height: 1.5;
+        }
+        body.account-setup-page #asTxHubAddIncomeBtn.account-setup-step3-actionBtn,
+        body.account-setup-page #asTxHubAddExpenseBtn.account-setup-step3-actionBtn {
+          height: 44px;
+          min-height: 44px;
+          padding: 0 14px;
+          border-radius: 11px;
+          font-weight: 600;
+        }
+        body.account-setup-page .account-setup-step3-actionBtn__label {
+          font-size: 0.98rem;
+          font-weight: 600;
+          letter-spacing: 0.01em;
+          line-height: 1.2;
+        }
+        body.account-setup-page .account-setup-step3-forecast-ready,
+        body.account-setup-page .account-setup-wizard__shell:has(#accountSetupWizardPanel2[data-step3-phase="intro"].account-setup-wizard__panel--active) .account-setup-step3-forecast-ready:not([hidden]) {
+          padding: 0 var(--as-card-pad-x);
+          font-size: 0.75rem;
+          font-weight: 400;
+          line-height: 1.4;
+          white-space: normal;
+        }
+        body.account-setup-page .account-setup-wizard__shell:has(#accountSetupWizardPanel2[data-step3-phase="intro"].account-setup-wizard__panel--active) .account-setup-actions--shell {
+          display: grid;
+          grid-template-columns: auto minmax(0, 1fr);
+          column-gap: 10px;
+          row-gap: 8px;
+          align-items: center;
+          flex-wrap: nowrap;
+          padding: 8px var(--as-card-pad-x) 14px;
+        }
+        body.account-setup-page .account-setup-wizard__shell:has(#accountSetupWizardPanel2[data-step3-phase="intro"].account-setup-wizard__panel--active) .account-setup-actions__cluster,
+        body.account-setup-page .account-setup-wizard__shell:has(#accountSetupWizardPanel2[data-step3-phase="intro"].account-setup-wizard__panel--active) .account-setup-actions__forward {
+          display: contents;
+        }
+        body.account-setup-page .account-setup-wizard__shell:has(#accountSetupWizardPanel2[data-step3-phase="intro"].account-setup-wizard__panel--active) .account-setup-continue-gateHint {
+          grid-column: 1 / -1;
+          grid-row: 1;
+          width: 100%;
+          margin: 0;
+          font-size: 0.75rem;
+          font-weight: 400;
+          line-height: 1.4;
+          color: #4b5c54;
+          text-align: center;
+          white-space: normal;
+        }
+        body.account-setup-page .account-setup-wizard__shell:has(#accountSetupWizardPanel2[data-step3-phase="intro"].account-setup-wizard__panel--active) .account-setup-actions--shell #accountSetupBackBtn.secondary {
+          grid-column: 1;
+          grid-row: 1;
+          height: 44px;
+          min-height: 44px;
+          border-radius: 11px;
+          font-size: 0.9rem;
+          font-weight: 600;
+          line-height: 1.2;
+        }
+        body.account-setup-page .account-setup-wizard__shell:has(#accountSetupWizardPanel2[data-step3-phase="intro"].account-setup-wizard__panel--active) .account-setup-actions__forward #signupBtn {
+          grid-column: 2;
+          grid-row: 1;
+          width: 100%;
+          height: 44px;
+          min-height: 44px;
+          border-radius: 11px;
+          font-size: 0.98rem;
+          font-weight: 600;
+          letter-spacing: 0.01em;
+          line-height: 1.2;
+        }
+        body.account-setup-page .account-setup-wizard__shell:has(#accountSetupWizardPanel2[data-step3-phase="intro"].account-setup-wizard__panel--active):has(#accountSetupContinueGateHint:not([hidden])) .account-setup-actions--shell #accountSetupBackBtn.secondary,
+        body.account-setup-page .account-setup-wizard__shell:has(#accountSetupWizardPanel2[data-step3-phase="intro"].account-setup-wizard__panel--active):has(#accountSetupContinueGateHint:not([hidden])) .account-setup-actions__forward #signupBtn {
+          grid-row: 2;
+        }
+        body.account-setup-page .account-setup-wizard__shell:has(#accountSetupWizardPanel0.account-setup-wizard__panel--active) .account-setup-actions__forward #signupBtn,
+        body.account-setup-page .account-setup-wizard__shell:has(#accountSetupWizardPanel1.account-setup-wizard__panel--active) .account-setup-actions__forward #signupBtn,
+        body.account-setup-page #accountSetupWizard[data-step="4"] .account-setup-wizard__shell .account-setup-actions--shell #signupBtn {
+          box-sizing: border-box;
+          height: 44px;
+          min-height: 44px;
+          border-radius: 11px;
+          font-size: 0.98rem;
+          font-weight: 600;
+          letter-spacing: 0.01em;
+          line-height: 1.2;
+        }
+        body.account-setup-page .account-setup-wizard__shell:has(#accountSetupWizardPanel1.account-setup-wizard__panel--active) .account-setup-actions--shell,
+        body.account-setup-page #accountSetupWizard[data-step="4"] .account-setup-wizard__shell .account-setup-actions--shell {
+          display: flex;
+          flex-wrap: nowrap;
+          align-items: center;
+          column-gap: 10px;
+          padding: 12px var(--as-card-pad-x) 14px;
+        }
+        body.account-setup-page .account-setup-wizard__shell:has(#accountSetupWizardPanel1.account-setup-wizard__panel--active) .account-setup-actions__forward,
+        body.account-setup-page #accountSetupWizard[data-step="4"] .account-setup-actions__forward {
+          flex: 1 1 auto;
+          flex-direction: row;
+          min-width: 0;
+          margin-left: 0;
+        }
+        body.account-setup-page .account-setup-wizard__shell:has(#accountSetupWizardPanel1.account-setup-wizard__panel--active) .account-setup-actions__forward #signupBtn,
+        body.account-setup-page #accountSetupWizard[data-step="4"] .account-setup-wizard__shell .account-setup-actions--shell #signupBtn {
+          flex: 1 1 auto;
+          width: 100%;
+          min-width: 0;
+        }
+        body.account-setup-page .account-setup-wizard__shell:has(#accountSetupWizardPanel1.account-setup-wizard__panel--active) #accountSetupBackBtn.secondary,
+        body.account-setup-page #accountSetupWizard[data-step="4"] .account-setup-actions--shell #accountSetupBackBtn.secondary {
+          height: 44px;
+          min-height: 44px;
+          border-radius: 11px;
+          font-size: 0.9rem;
+          font-weight: 600;
+          line-height: 1.2;
+        }
+        body.account-setup-page #accountSetupWizard[data-step="4"] .account-setup-wizard__panel.account-setup-wizard__panel--active {
+          padding-right: var(--as-card-pad-x);
+          padding-left: var(--as-card-pad-x);
+        }
+        body.account-setup-page .account-setup-wizard__shell:has(#accountSetupWizardPanel2[data-step3-phase="form"]) .account-setup-actions--shell :is(#accountSetupBackBtn, #asTxCancelIncomeBtn),
+        body.account-setup-page .account-setup-wizard__shell:has(#accountSetupWizardPanel3[data-expense-phase="form"]) .account-setup-actions--shell :is(#accountSetupBackBtn, #asExpCancelBtn),
+        body.account-setup-page .account-setup-wizard__shell:has(#accountSetupWizardPanel2[data-step3-phase="form"]) .account-setup-actions--shell #asTxSaveIncomeBtn.top-nav__logout,
+        body.account-setup-page .account-setup-wizard__shell:has(#accountSetupWizardPanel3[data-expense-phase="form"]) .account-setup-actions--shell #asExpSaveBtn.top-nav__logout {
+          height: 44px;
+          min-height: 44px;
+          border-radius: 11px;
+          font-weight: 600;
+        }
+        body.account-setup-page .account-setup-frequency-error,
+        body.account-setup-page .account-setup-second-day__error {
+          font-size: 0.85rem;
+          font-weight: 400;
+          line-height: 1.4;
+          text-align: left;
+        }
+      }
+    </style>
   </head>
   <body class="login-page signup-page account-setup-page">
     <div class="container">
@@ -844,6 +1052,6 @@
 
     <script src="../signup/account-setup-finish-decision.js?v=3"></script>
     <script src="../signup/account-setup-category.js?v=2"></script>
-    <script src="../signup/signup.js?v=174"></script>
+    <script src="../signup/signup.js?v=175"></script>
   </body>
 </html>

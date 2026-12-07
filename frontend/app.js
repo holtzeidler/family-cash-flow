@@ -635,6 +635,15 @@ function fmtSignedMoneyDetail(n) {
   return num < 0 ? `−$${abs}` : `$${abs}`;
 }
 
+/** Sidebar totals: −$1,570, with the minus before the dollar sign. */
+function fmtSidebarSummaryLabel(n) {
+  const num = typeof n === "string" ? Number(n) : n;
+  if (!Number.isFinite(num)) return String(n ?? "");
+  const rounded = Math.ceil(num);
+  const abs = fmtMoney0(Math.abs(rounded));
+  return rounded < 0 ? `−$${abs}` : `$${abs}`;
+}
+
 function fmtMonthYearShort(yyyyMm) {
   try {
     const s = String(yyyyMm || "");
@@ -4600,7 +4609,7 @@ function initReportsLeftNav() {
       title: "Forecast Risks",
       items: [
         { id: "reportRiskHeatmap", label: "Risk Calendar" },
-        { id: "reportObligations", label: "Commitments" },
+        { id: "reportObligations", label: "Recurring expenses" },
         { id: "reportCashPressure", label: "Pressure Points" },
       ],
     },
@@ -8051,83 +8060,6 @@ function ensureCalendarAddTransactionButton() {
   }
   placeCalendarAddTransactionControl(split, cluster);
   bindCalendarAddPlacement();
-  ensureCalendarStickyAddButton();
-}
-
-function calendarOverlayBlocksStickyAdd() {
-  if (document.querySelector(".modal-overlay--open")) return true;
-  if (document.querySelector(".bw-tour-tooltip--open, .bw-tour-backdrop--open")) return true;
-  if (document.querySelector(".public-nav__toggle[aria-expanded='true'], .top-nav.is-menu-open")) return true;
-  const addMenu = document.getElementById("calAddTxMenu");
-  if (addMenu && !addMenu.hidden) return true;
-  const favMenu = document.getElementById("bwFavoritesMenu");
-  if (favMenu && !favMenu.hidden) return true;
-  return false;
-}
-
-function syncCalendarStickyAddButton() {
-  const btn = document.getElementById("calAddTxSticky");
-  const source = document.getElementById("calAddTxBtn");
-  if (!btn) return;
-  const mobile = isMobileCalendarToolbar() && document.body?.dataset?.bwView === "calendar";
-  if (!mobile || !source) {
-    btn.hidden = true;
-    document.body.classList.remove("cal-add-tx-sticky-on");
-    return;
-  }
-  const rect = source.getBoundingClientRect();
-  const sourceVisible = rect.width > 0 && rect.bottom > 4 && rect.top < window.innerHeight - 4;
-  const show = !sourceVisible && !calendarOverlayBlocksStickyAdd();
-  btn.hidden = !show;
-  document.body.classList.toggle("cal-add-tx-sticky-on", show);
-  if (!show) return;
-  const vv = window.visualViewport;
-  const overlap = vv ? Math.max(0, window.innerHeight - vv.height - vv.offsetTop) : 0;
-  btn.style.bottom = `calc(${Math.round(overlap)}px + 12px + env(safe-area-inset-bottom, 0px))`;
-}
-
-function ensureCalendarStickyAddButton() {
-  if (document.getElementById("calAddTxSticky")) {
-    syncCalendarStickyAddButton();
-    return;
-  }
-  const btn = document.createElement("button");
-  btn.type = "button";
-  btn.id = "calAddTxSticky";
-  btn.className = "cal-add-tx-btn cal-add-tx-sticky";
-  btn.hidden = true;
-  btn.innerHTML = '<span aria-hidden="true">+</span> Add transaction';
-  btn.addEventListener("click", (e) => {
-    e.preventDefault();
-    e.stopPropagation();
-    closeCalAddTxMenu();
-    closeFavoritesMenu();
-    openCalendarDayAddTransaction(calendarAddTransactionDate(), e);
-  });
-  document.body.appendChild(btn);
-  const schedule = () => {
-    if (ensureCalendarStickyAddButton._raf) return;
-    ensureCalendarStickyAddButton._raf = requestAnimationFrame(() => {
-      ensureCalendarStickyAddButton._raf = 0;
-      syncCalendarStickyAddButton();
-    });
-  };
-  window.addEventListener("scroll", schedule, { passive: true });
-  window.addEventListener("resize", schedule);
-  if (window.visualViewport) {
-    window.visualViewport.addEventListener("resize", schedule);
-    window.visualViewport.addEventListener("scroll", schedule);
-  }
-  const source = document.getElementById("calAddTxBtn");
-  if (source && typeof IntersectionObserver === "function") {
-    const io = new IntersectionObserver(schedule, { threshold: [0, 0.2, 1] });
-    io.observe(source);
-  }
-  if (typeof MutationObserver === "function") {
-    const mo = new MutationObserver(schedule);
-    mo.observe(document.body, { subtree: true, attributes: true, attributeFilter: ["class", "hidden", "aria-expanded"] });
-  }
-  schedule();
 }
 
 ensureCalendarAddTransactionButton();
@@ -10331,19 +10263,13 @@ function shouldOpenAddTxFromCalendarClick(target, cell) {
   if (!target || !cell) return false;
   if (cell.classList.contains("cal-cell--before-start")) return false;
   if (shouldOpenReconcileFromCalendarClick(target, cell)) return false;
-  // The date label is not a control. On a phone it fills most of the card, so
-  // that area opens Add transaction for this date. Desktop still ignores it.
-  if (target.closest(".cal-daynum") && !isMobileCalendarViewport()) return false;
-  if (target.closest(".cal-ledger-metrics")) {
-    if (target.closest(".cal-ledger-metrics.cal-day-balance-hit")) return false;
-    if (!isMobileCalendarViewport()) return false;
-  }
+  if (target.closest(".cal-daynum")) return false;
+  if (target.closest(".cal-ledger-metrics")) return false;
   if (target.closest(".cal-day-tx-line--expected")) return false;
   if (target.closest(".cal-day-start-balance .cal-start-milestone")) return false;
   if (target.closest(".cal-day-start-balance .cal-day-tx-line--start-balance")) return false;
   if (target.closest(".cal-tx-part")) return false;
   if (target.closest(".cal-day-more")) return false;
-  if (target.closest("button, a, input, select, textarea")) return false;
   return true;
 }
 
@@ -10441,45 +10367,6 @@ function bindCalendarCellAddTxClick(cell, iso) {
 }
 
 let calendarPressedTxn = null;
-let calendarPressPoint = null;
-let calendarTapLockAt = 0;
-
-function noteCalendarPress(e) {
-  calendarPressPoint = {
-    x: e.clientX,
-    y: e.clientY,
-    scrollY: window.scrollY || 0,
-    moved: false,
-  };
-}
-
-function noteCalendarPressMove(e) {
-  if (!calendarPressPoint || calendarPressPoint.moved) return;
-  const dx = Math.abs(e.clientX - calendarPressPoint.x);
-  const dy = Math.abs(e.clientY - calendarPressPoint.y);
-  if (dx > 10 || dy > 10) calendarPressPoint.moved = true;
-}
-
-function calendarGestureWasScroll(e) {
-  if (!calendarPressPoint) return false;
-  const dx = Math.abs((e.clientX || 0) - calendarPressPoint.x);
-  const dy = Math.abs((e.clientY || 0) - calendarPressPoint.y);
-  const scrolled = Math.abs((window.scrollY || 0) - calendarPressPoint.scrollY) > 8;
-  return calendarPressPoint.moved || dx > 10 || dy > 10 || scrolled;
-}
-
-function mobileCalendarTapBlocked(e) {
-  if (!isMobileCalendarViewport()) return false;
-  if (Date.now() - calendarTapLockAt < 400) {
-    if (e) e.stopPropagation();
-    return true;
-  }
-  return false;
-}
-
-function markMobileCalendarTap() {
-  if (isMobileCalendarViewport()) calendarTapLockAt = Date.now();
-}
 
 function calendarTxnActionFromTarget(target) {
   if (!target || typeof target.closest !== "function") return null;
@@ -10529,15 +10416,6 @@ function openCalendarTxnAction(action, e) {
 
 function handleCalendarPanelClick(e) {
   if (txAddModal?.classList.contains("modal-overlay--open")) return;
-  if (isMobileCalendarViewport()) {
-    if (document.querySelector(".modal-overlay--open")) return;
-    if (calendarGestureWasScroll(e)) {
-      calendarPressedTxn = null;
-      e.stopPropagation();
-      return;
-    }
-    if (mobileCalendarTapBlocked(e)) return;
-  }
   const grid = document.getElementById("calendarGrid");
   // A press that starts on a transaction wins even if a calendar reflow moves
   // the balance row under the cursor before mouseup.
@@ -10549,14 +10427,12 @@ function handleCalendarPanelClick(e) {
   }
   const action = calendarTxnActionFromTarget(e.target) || pressed;
   if (action) {
-    markMobileCalendarTap();
     openCalendarTxnAction(action, e);
     return;
   }
 
   const startBalPill = e.target.closest(".cal-ledger-metrics .cal-balance-status-pill--starting");
   if (startBalPill && grid.contains(startBalPill)) {
-    markMobileCalendarTap();
     e.preventDefault();
     e.stopPropagation();
     const aid = startBalPill.dataset.accountId;
@@ -10568,7 +10444,6 @@ function handleCalendarPanelClick(e) {
 
   const startBalLine = e.target.closest(".cal-day-start-balance .cal-start-milestone, .cal-day-start-balance .cal-day-tx-line--start-balance");
   if (startBalLine && grid.contains(startBalLine)) {
-    markMobileCalendarTap();
     e.preventDefault();
     e.stopPropagation();
     const aid = startBalLine.dataset.accountId;
@@ -10584,14 +10459,12 @@ function handleCalendarPanelClick(e) {
   if (!iso) return;
 
   if (activateCalendarBalanceHit(e.target, cell)) {
-    markMobileCalendarTap();
     e.preventDefault();
     e.stopPropagation();
     return;
   }
 
   if (!shouldOpenAddTxFromCalendarClick(e.target, cell)) return;
-  markMobileCalendarTap();
   openCalendarDayAddTransaction(iso, e);
 }
 
@@ -10605,12 +10478,9 @@ function bindCalendarPanelClickRouting() {
     "pointerdown",
     (e) => {
       calendarPressedTxn = calendarTxnActionFromTarget(e.target);
-      noteCalendarPress(e);
     },
     true
   );
-  panel.addEventListener("pointermove", noteCalendarPressMove, true);
-  panel.addEventListener("touchmove", noteCalendarPressMove, { capture: true, passive: true });
   panel.addEventListener("click", handler, true);
 }
 bindCalendarPanelClickRouting();
@@ -16036,8 +15906,7 @@ async function loadMe() {
   const reimbv = document.getElementById("navReimbursementsView");
   if (tv) tv.hidden = false;
   if (rv) rv.hidden = false;
-  // Reimbursements is unfinished; keep its nav tab hidden until the feature is wired.
-  if (reimbv) reimbv.hidden = true;
+  if (reimbv) reimbv.hidden = false;
 }
 
 function syncActiveFamilyFlags() {
@@ -20479,15 +20348,15 @@ function renderTotals(totals) {
       <div class="totals-compact">
         <div class="totals-compact__row totals-compact__row--income">
           <span class="totals-compact__k">Income</span>
-          <span class="totals-compact__v ok">$${fmtMoneySidebarSummary(income)}</span>
+          <span class="totals-compact__v ok">${fmtSidebarSummaryLabel(income)}</span>
         </div>
         <div class="totals-compact__row totals-compact__row--expense">
           <span class="totals-compact__k">Expenses</span>
-          <span class="totals-compact__v danger">$${fmtMoneySidebarSummary(expense)}</span>
+          <span class="totals-compact__v danger">${fmtSidebarSummaryLabel(expense)}</span>
         </div>
         <div class="totals-compact__row totals-compact__row--net">
           <span class="totals-compact__k">Net cash flow</span>
-          <span class="totals-compact__v ${net >= 0 ? "ok" : "danger"}">$${fmtMoneySidebarSummary(net)}</span>
+          <span class="totals-compact__v ${net >= 0 ? "ok" : "danger"}">${fmtSidebarSummaryLabel(net)}</span>
         </div>
       </div>`;
     return;
@@ -20495,15 +20364,15 @@ function renderTotals(totals) {
 
   const incomeEl = document.createElement("div");
   incomeEl.className = "total total--income";
-  incomeEl.innerHTML = `<div class="k">Income</div><div class="v ok">$${fmtMoneySidebarSummary(income)}</div>`;
+  incomeEl.innerHTML = `<div class="k">Income</div><div class="v ok">${fmtSidebarSummaryLabel(income)}</div>`;
 
   const expenseEl = document.createElement("div");
   expenseEl.className = "total total--expense";
-  expenseEl.innerHTML = `<div class="k">Expenses</div><div class="v danger">$${fmtMoneySidebarSummary(expense)}</div>`;
+  expenseEl.innerHTML = `<div class="k">Expenses</div><div class="v danger">${fmtSidebarSummaryLabel(expense)}</div>`;
 
   const netEl = document.createElement("div");
   netEl.className = "total total--net";
-  netEl.innerHTML = `<div class="k">Net cash flow</div><div class="v ${netTone}">$${fmtMoneySidebarSummary(net)}</div>`;
+  netEl.innerHTML = `<div class="k">Net cash flow</div><div class="v ${netTone}">${fmtSidebarSummaryLabel(net)}</div>`;
 
   totalsEl.appendChild(incomeEl);
   totalsEl.appendChild(expenseEl);
@@ -25170,8 +25039,18 @@ function mapObligationGroup(description, category) {
   return "Other obligations";
 }
 
-/** Conversational recurrence copy for the obligations report. */
+/** Short schedule names for the recurring expenses report. */
 function obligationRecurrenceLabel(raw) {
+  const v = String(raw || "").toLowerCase();
+  if (v === "weekly") return "Weekly";
+  if (v === "monthly") return "Monthly";
+  if (v === "yearly" || v === "annual") return "Annually";
+  if (v === "biweekly") return "Every 2 weeks";
+  if (v === "twice_monthly") return "Twice a month";
+  if (v === "quarterly") return "Quarterly";
+  if (v === "bimonthly") return "Every 2 months";
+  if (v === "semiannual") return "Twice a year";
+  if (v === "once") return "One time";
   return recurrenceLabel(raw);
 }
 
@@ -27270,16 +27149,6 @@ function renderReportsRiskHeatmap(daily, viewYm = riskCalendarViewYm || defaultR
   }
 }
 
-const OBLIGATION_GROUP_ICONS = {
-  Housing: "🏠",
-  Utilities: "💡",
-  Debt: "💳",
-  Subscriptions: "🔁",
-  Insurance: "🛡",
-  "Kids / activities": "🎒",
-  "Other obligations": "📦",
-};
-
 const OBLIGATION_GROUP_TONES = {
   Housing: "#1d4ed8",
   Utilities: "#0d9488",
@@ -27503,9 +27372,8 @@ function renderObligationMixBars(allRows) {
     li.style.setProperty("--reports-ob-tone", OBLIGATION_GROUP_TONES[g] || "var(--accent)");
     const pct = total > 0 ? (val / total) * 100 : 0;
     const width = max > 0 ? Math.max(6, (val / max) * 100) : 0;
-    const icon = OBLIGATION_GROUP_ICONS[g] || "•";
     li.innerHTML = `
-      <span class="reports-ob-bar__label"><span class="reports-ob-bar__icon" aria-hidden="true">${icon}</span>${escapeHtml(g)}</span>
+      <span class="reports-ob-bar__label">${escapeHtml(g)}</span>
       <span class="reports-ob-bar__track"><span class="reports-ob-bar__fill" style="width: ${width.toFixed(1)}%"></span></span>
       <span class="reports-ob-bar__value"><span class="reports-ob-bar__money">$${fmtMoney(val)}</span><span class="reports-ob-bar__pct">${pct.toFixed(
         0
@@ -27774,8 +27642,11 @@ function renderReportsObligations() {
     const th = document.createElement("th");
     th.scope = "colgroup";
     th.colSpan = 5;
-    const icon = OBLIGATION_GROUP_ICONS[g] || "•";
-    th.innerHTML = `<span class="reports-obligation-group-head__icon" aria-hidden="true">${icon}</span><span class="reports-obligation-group-head__label">${escapeHtml(g)}</span><span class="reports-obligation-group-head__sub">${list.length} item${list.length === 1 ? "" : "s"} · $${fmtMoney(subEst)} / mo</span>`;
+    const groupMeta =
+      list.length > 1
+        ? `<span class="reports-obligation-group-head__sub">${list.length} expenses</span>`
+        : "";
+    th.innerHTML = `<span class="reports-obligation-group-head__label">${escapeHtml(g)}</span>${groupMeta}`;
     headTr.appendChild(th);
     body.appendChild(headTr);
 
@@ -27788,9 +27659,9 @@ function renderReportsObligations() {
         : "";
       tr.innerHTML = `<td class="reports-obligation-desc"><span class="reports-obligation-desc__name">${escapeHtml(r.desc)}</span>${pill ? ` ${pill}` : ""}</td><td class="num reports-obligation-amt">$${fmtMoney(
         r.amt
-      )}</td><td class="reports-obligation-next">${escapeHtml(
+      )}</td><td class="reports-obligation-freq">${escapeHtml(r.recLabel)}</td><td class="reports-obligation-next">${escapeHtml(
         fmtObligationNextDate(r.nextIso)
-      )}</td><td class="reports-obligation-freq">${escapeHtml(r.recLabel)}</td><td class="num reports-ob-est">$${fmtMoney(r.est)}</td>`;
+      )}</td><td class="num reports-ob-est">$${fmtMoney(r.est)}</td>`;
       const forecastBal = obligationForecastBalanceOnIso(r.nextIso);
       const tipParts = [
         `${r.recLabel} · ~$${fmtMoney(r.est)}/mo normalized`,
@@ -27805,18 +27676,22 @@ function renderReportsObligations() {
       body.appendChild(tr);
     }
 
-    const subTr = document.createElement("tr");
-    subTr.className = "reports-obligation-subtotal";
-    subTr.innerHTML = `<td colspan="4" class="reports-obligation-subtotal__k">${escapeHtml(g)} · subtotal</td><td class="num reports-ob-est">$${fmtMoney(
-      subEst
-    )}</td>`;
-    body.appendChild(subTr);
+    if (list.length > 1) {
+      const subTr = document.createElement("tr");
+      subTr.className = "reports-obligation-subtotal";
+      subTr.innerHTML = `<td colspan="4" class="reports-obligation-subtotal__k">${escapeHtml(g)} · subtotal</td><td class="num reports-ob-est">$${fmtMoney(
+        subEst
+      )}</td>`;
+      body.appendChild(subTr);
+    }
   }
 
   if (foot && rows.length) {
+    const filtersActive = !!(groupFilter || largeOnly);
+    const totalLabel = filtersActive ? "Filtered monthly total" : "Total monthly expenses";
     const tr = document.createElement("tr");
     tr.className = "reports-obligation-grand";
-    tr.innerHTML = `<td colspan="4" class="reports-obligation-grand__label">Total recurring (this view)</td><td class="num reports-ob-est">$${fmtMoney(grandEst)}</td>`;
+    tr.innerHTML = `<td colspan="4" class="reports-obligation-grand__label">${totalLabel}</td><td class="num reports-ob-est">$${fmtMoney(grandEst)}</td>`;
     foot.appendChild(tr);
   }
 }
