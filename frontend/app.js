@@ -770,6 +770,8 @@ let state = {
   ledgerMeta: null,
   ledgerWhen: "all",
   monthExpectedItems: [],
+  /** Month the item arrays belong to. Cleared when the viewed month changes so the previous month cannot paint underneath it. */
+  calendarItemsMonth: "",
   calendarExtraActualItems: [],
   calendarExtraExpectedItems: [],
   reconciledDates: new Set(),
@@ -3492,15 +3494,47 @@ function calendarMonthItemsKey(fid, kind, ym) {
   return `${Number(fid)}|${kind}|${String(ym || "").trim()}`;
 }
 
+/** A real list, including a genuine empty month. Null, a missing list, or any other shape is incomplete. */
+function acceptedMonthItemList(data) {
+  if (!data || typeof data !== "object" || Array.isArray(data)) return null;
+  if (!Array.isArray(data.items)) return null;
+  return data.items;
+}
+
+function calendarSnapshotUsable(row, view) {
+  if (!row || !view) return false;
+  if (Number(row.fid) !== Number(view.fid || 0)) return false;
+  if (String(row.ym || "") !== String(view.ym || "")) return false;
+  if (String(row.mode || "") !== String(view.mode || "both")) return false;
+  if (view.epoch != null && row.epoch != null && Number(row.epoch) !== Number(view.epoch)) return false;
+  if (!Array.isArray(row.actualItems) || !Array.isArray(row.expectedItems)) return false;
+  if (!Array.isArray(row.extraActual) || !Array.isArray(row.extraExpected)) return false;
+  return true;
+}
+
+function calendarLoadStillCurrent(req, now) {
+  return !!(
+    req &&
+    now &&
+    req.gen === now.gen &&
+    Number(req.fid) === Number(now.fid) &&
+    String(req.month || "") === String(now.month || "") &&
+    String(req.mode || "both") === String(now.mode || "both")
+  );
+}
+
 function requestFamilyMonthResource(fid, kind, ym, path) {
   const key = calendarMonthItemsKey(fid, kind, ym);
   const cached = calendarMonthItemsCache.get(key);
-  if (cached) return Promise.resolve(cached);
+  if (cached && acceptedMonthItemList(cached)) return Promise.resolve(cached);
+  if (cached) calendarMonthItemsCache.delete(key);
   const pending = calendarMonthItemsInflight.get(key);
   if (pending) return pending;
   const req = api(path, "GET")
     .then((data) => {
-      const row = data && typeof data === "object" ? data : { items: [] };
+      const items = acceptedMonthItemList(data);
+      if (!items) throw new Error("Incomplete month response");
+      const row = { items };
       if (calendarMonthItemsInflight.get(key) === req) calendarMonthItemsCache.set(key, row);
       return row;
     })
@@ -8706,8 +8740,13 @@ function dailyBalanceMapFromDays(days) {
   return next;
 }
 
-function calendarMonthViewSnapshot() {
+function calendarMonthViewSnapshot(ym) {
+  const mode = (calendarMode && calendarMode.value) || "both";
   return {
+    fid: Number(state.activeFamilyId || 0),
+    ym: String(ym || ""),
+    mode,
+    epoch: calendarDataEpoch,
     daily: new Map(state.monthDailyBalances || []),
     actualItems: Array.isArray(state.monthActualItems) ? state.monthActualItems.slice() : [],
     expectedItems: Array.isArray(state.monthExpectedItems) ? state.monthExpectedItems.slice() : [],
@@ -8733,15 +8772,19 @@ function applyCalendarMonthViewSnapshot(row) {
   } catch (_) {}
 }
 
-function calendarMonthViewKey(ym) {
-  return `${Number(state.activeFamilyId || 0)}|${String(ym || "").trim()}`;
+function calendarMonthViewKey(ym, mode, fid) {
+  const family = fid == null ? Number(state.activeFamilyId || 0) : Number(fid || 0);
+  const selected = mode == null || mode === "" ? (calendarMode && calendarMode.value) || "both" : mode;
+  return `${family}|${selected}|${String(ym || "").trim()}`;
 }
 
 function rememberCalendarMonthView(ym) {
   const key = calendarMonthViewKey(ym);
   if (!String(ym || "").trim() || !state.activeFamilyId) return;
   if (calendarDataIssueActive()) return;
-  calendarMonthViewCache.set(key, calendarMonthViewSnapshot());
+  if (!Array.isArray(state.monthActualItems) || !Array.isArray(state.monthExpectedItems)) return;
+  if (String(state.calendarItemsMonth || "") !== String(ym || "")) return;
+  calendarMonthViewCache.set(key, calendarMonthViewSnapshot(ym));
 }
 
 function schedulePrefetchAdjacentCalendarMonths() {
@@ -8764,13 +8807,15 @@ function schedulePrefetchAdjacentCalendarMonths() {
 async function warmCalendarMonthView(ym) {
   const month = String(ym || "").trim();
   if (!month || !state.activeFamilyId) return;
-  const key = calendarMonthViewKey(month);
+  const fid = state.activeFamilyId;
+  const mode = (calendarMode && calendarMode.value) || "both";
+  const epochAtStart = calendarDataEpoch;
+  const key = calendarMonthViewKey(month, mode, fid);
   if (calendarMonthViewCache.has(key) || calendarMonthWarmInflight.has(key)) return;
   calendarMonthWarmInflight.add(key);
-  const fid = state.activeFamilyId;
-  const mode = calendarMode?.value || "both";
   const prev = shiftMonthStr(month, -1);
   const next = shiftMonthStr(month, 1);
+  const emptyItems = Promise.resolve({ items: [] });
   try {
     const [primary, prevDaily, nextDaily, txs, expected, prevTx, nextTx, prevExp, nextExp, reconciled, verified] =
       await Promise.all([
@@ -8779,17 +8824,26 @@ async function warmCalendarMonthView(ym) {
         next ? requestCalendarMonthDaily(fid, mode, next) : Promise.resolve({ days: [] }),
         requestMonthTransactions(fid, month),
         requestMonthExpectedCalendar(fid, month),
-        prev ? requestMonthTransactions(fid, prev) : Promise.resolve({}),
-        next ? requestMonthTransactions(fid, next) : Promise.resolve({}),
-        prev ? requestMonthExpectedCalendar(fid, prev) : Promise.resolve({}),
-        next ? requestMonthExpectedCalendar(fid, next) : Promise.resolve({}),
+        prev ? requestMonthTransactions(fid, prev) : emptyItems,
+        next ? requestMonthTransactions(fid, next) : emptyItems,
+        prev ? requestMonthExpectedCalendar(fid, prev) : emptyItems,
+        next ? requestMonthExpectedCalendar(fid, next) : emptyItems,
         api(`/api/families/${fid}/reconciled-days?month=${encodeURIComponent(month)}`, "GET"),
         api(`/api/families/${fid}/verified-balances?month=${encodeURIComponent(month)}`, "GET"),
       ]);
+    const actualItems = acceptedMonthItemList(txs);
+    const expectedItems = acceptedMonthItemList(expected);
+    const prevActual = acceptedMonthItemList(prevTx);
+    const nextActual = acceptedMonthItemList(nextTx);
+    const prevExpected = acceptedMonthItemList(prevExp);
+    const nextExpected = acceptedMonthItemList(nextExp);
+    if (!actualItems || !expectedItems || !prevActual || !nextActual || !prevExpected || !nextExpected) return;
+    if (!primary || !Array.isArray(primary.days)) return;
+    if (calendarDataEpoch !== epochAtStart) return;
     const daily = dailyBalanceMapFromDays([
-      ...(primary?.days || []),
-      ...(prevDaily?.days || []),
-      ...(nextDaily?.days || []),
+      ...(primary.days || []),
+      ...(Array.isArray(prevDaily?.days) ? prevDaily.days : []),
+      ...(Array.isArray(nextDaily?.days) ? nextDaily.days : []),
     ]);
     const verifiedMap = [];
     for (const it of verified?.items || []) {
@@ -8806,12 +8860,16 @@ async function warmCalendarMonthView(ym) {
       ]);
     }
     calendarMonthViewCache.set(key, {
+      fid,
+      ym: month,
+      mode,
+      epoch: epochAtStart,
       daily,
-      actualItems: txs?.items || [],
-      expectedItems: expected?.items || [],
-      extraActual: [...(prevTx?.items || []), ...(nextTx?.items || [])],
-      extraExpected: [...(prevExp?.items || []), ...(nextExp?.items || [])],
-      reconciled: reconciled?.dates || [],
+      actualItems,
+      expectedItems,
+      extraActual: [...prevActual, ...nextActual],
+      extraExpected: [...prevExpected, ...nextExpected],
+      reconciled: Array.isArray(reconciled?.dates) ? reconciled.dates : [],
       verified: verifiedMap,
     });
     try {
@@ -20439,6 +20497,17 @@ function noteMonthSummaryError(force = false) {
 }
 
 function renderMonthSummaryTotalsFromState() {
+  const summaryView = typeof getCalendarViewYm === "function" ? getCalendarViewYm() : monthSummaryYm;
+  if (
+    state.calendarItemsMonth &&
+    summaryView &&
+    String(state.calendarItemsMonth) !== String(summaryView) &&
+    monthSummaryStatus !== "error"
+  ) {
+    paintMonthSummarySkeleton();
+    paintSidebarMonthLow();
+    return;
+  }
   if (monthSummaryStatus === "loading") {
     paintMonthSummarySkeleton();
     paintSidebarMonthLow();
@@ -20548,13 +20617,31 @@ async function loadTransactions(gen) {
   const uniqueMonths = [...new Set(months)];
 
   // A failed request throws so the caller can show the month as unavailable instead of empty.
+  const requestedMonth = uniqueMonths[0] || "";
+  if (!requestedMonth) throw new Error("Transactions did not load");
+  const fidAtStart = state.activeFamilyId;
+  const modeAtStart = (calendarMode && calendarMode.value) || "both";
   const results = await Promise.all(
-    uniqueMonths.map((m) => requestMonthTransactions(state.activeFamilyId, m))
+    uniqueMonths.map((m) => requestMonthTransactions(fidAtStart, m))
   );
-  if (gen != null && gen !== calendarLoadGen) return;
+  if (
+    !calendarLoadStillCurrent(
+      { gen, fid: fidAtStart, month: requestedMonth, mode: modeAtStart },
+      {
+        gen: calendarLoadGen,
+        fid: state.activeFamilyId,
+        month: (calendarMonth?.value || monthInput?.value || "").trim(),
+        mode: (calendarMode && calendarMode.value) || "both",
+      }
+    )
+  ) {
+    return;
+  }
   const byId = new Map();
   for (const r of results) {
-    for (const it of r?.items || []) {
+    const list = acceptedMonthItemList(r);
+    if (!list) throw new Error("Transactions did not load");
+    for (const it of list) {
       const id = Number(it && it.id);
       if (!Number.isFinite(id)) continue;
       byId.set(id, it);
@@ -20760,15 +20847,30 @@ async function loadExpectedCalendar(gen) {
     // Keep bootstrap banners visible; only clear a blank slot.
     const cur = String(calendarErr?.textContent || "").trim();
     if (!cur) show(calendarErr, "");
-    if (gen == null || gen === calendarLoadGen) state.monthExpectedItems = [];
     if (!state.activeFamilyId) return;
 
     const month = calendarMonth?.value || monthInput?.value;
-    if (!month) return;
+    if (!month) throw new Error("Expected transactions did not load");
+    const fidAtStart = state.activeFamilyId;
+    const modeAtStart = (calendarMode && calendarMode.value) || "both";
 
-    const data = await requestMonthExpectedCalendar(state.activeFamilyId, month);
-    if (gen != null && gen !== calendarLoadGen) return;
-    state.monthExpectedItems = data?.items || [];
+    const data = await requestMonthExpectedCalendar(fidAtStart, month);
+    if (
+      !calendarLoadStillCurrent(
+        { gen, fid: fidAtStart, month, mode: modeAtStart },
+        {
+          gen: calendarLoadGen,
+          fid: state.activeFamilyId,
+          month: (calendarMonth?.value || monthInput?.value || "").trim(),
+          mode: (calendarMode && calendarMode.value) || "both",
+        }
+      )
+    ) {
+      return;
+    }
+    const items = acceptedMonthItemList(data);
+    if (!items) throw new Error("Expected transactions did not load");
+    state.monthExpectedItems = items;
   } catch (e) {
     failure = e;
   }
@@ -20787,28 +20889,44 @@ function shiftMonthStr(ym, deltaMonths) {
 }
 
 async function loadCalendarExtras() {
-  state.calendarExtraActualItems = [];
-  state.calendarExtraExpectedItems = [];
   if (!state.activeFamilyId) return;
   const month = calendarMonth?.value || monthInput?.value;
   if (!month) return;
   const prev = shiftMonthStr(month, -1);
   const next = shiftMonthStr(month, 1);
   if (!prev || !next) return;
-  const fid = state.activeFamilyId;
+  const req = {
+    gen: calendarLoadGen,
+    fid: state.activeFamilyId,
+    month,
+    mode: (calendarMode && calendarMode.value) || "both",
+  };
   try {
     const [prevTx, nextTx, prevExp, nextExp] = await Promise.all([
-      requestMonthTransactions(fid, prev),
-      requestMonthTransactions(fid, next),
-      requestMonthExpectedCalendar(fid, prev),
-      requestMonthExpectedCalendar(fid, next),
+      requestMonthTransactions(req.fid, prev),
+      requestMonthTransactions(req.fid, next),
+      requestMonthExpectedCalendar(req.fid, prev),
+      requestMonthExpectedCalendar(req.fid, next),
     ]);
-    state.calendarExtraActualItems = [...(prevTx?.items || []), ...(nextTx?.items || [])];
-    state.calendarExtraExpectedItems = [...(prevExp?.items || []), ...(nextExp?.items || [])];
+    if (
+      !calendarLoadStillCurrent(req, {
+        gen: calendarLoadGen,
+        fid: state.activeFamilyId,
+        month: (calendarMonth?.value || monthInput?.value || "").trim(),
+        mode: (calendarMode && calendarMode.value) || "both",
+      })
+    ) {
+      return;
+    }
+    const prevActual = acceptedMonthItemList(prevTx);
+    const nextActual = acceptedMonthItemList(nextTx);
+    const prevExpected = acceptedMonthItemList(prevExp);
+    const nextExpected = acceptedMonthItemList(nextExp);
+    if (!prevActual || !nextActual || !prevExpected || !nextExpected) return;
+    state.calendarExtraActualItems = [...prevActual, ...nextActual];
+    state.calendarExtraExpectedItems = [...prevExpected, ...nextExpected];
   } catch (_) {
-    // Non-fatal; calendar will still render the base month.
-    state.calendarExtraActualItems = [];
-    state.calendarExtraExpectedItems = [];
+    // A failed neighbor fetch must not wipe the month on screen or borrow another month's lines.
   }
 }
 
@@ -22404,9 +22522,16 @@ async function loadMonthAndCalendar(options) {
     }
 
     beginMonthSummaryLoad(viewedYm);
+    const viewIdentity = {
+      fid: state.activeFamilyId,
+      ym: viewedYm,
+      mode: (calendarMode && calendarMode.value) || "both",
+      epoch: calendarDataEpoch,
+    };
     const cachedView = allowCache ? calendarMonthViewCache.get(calendarMonthViewKey(viewedYm)) : null;
-    if (cachedView) {
+    if (cachedView && calendarSnapshotUsable(cachedView, viewIdentity)) {
       applyCalendarMonthViewSnapshot(cachedView);
+      state.calendarItemsMonth = viewedYm;
       calendarDataHealth.items = "ok";
       calendarDataHealth.balances = "ok";
       noteCalendarGoodLoad("items", viewedYm);
@@ -22428,6 +22553,7 @@ async function loadMonthAndCalendar(options) {
       if (mobile) schedulePrefetchAdjacentCalendarMonths();
       return;
     }
+    if (cachedView) calendarMonthViewCache.delete(calendarMonthViewKey(viewedYm));
 
     beginNeedsReviewMonthLoad(viewedYm);
     setCalendarLoadingUi(true);
@@ -22512,12 +22638,19 @@ async function loadMonthAndCalendar(options) {
       } catch (_) {}
     }
     paintCalendarDataBanner();
-    if (calendarDataHealth.items === "unavailable") {
-      failNeedsReviewMonthLoad(true);
-      noteMonthSummaryError(true);
-    } else {
+    if (calendarDataHealth.items === "ok") {
+      state.calendarItemsMonth = viewedYm;
       noteMonthSummaryReady(viewedYm);
       finishNeedsReviewMonthLoad(viewedYm);
+    } else if (
+      calendarDataHealth.items === "stale" &&
+      monthSummaryStatus === "ready" &&
+      monthSummaryYm === viewedYm
+    ) {
+      finishNeedsReviewMonthLoad(viewedYm);
+    } else {
+      failNeedsReviewMonthLoad(true);
+      noteMonthSummaryError(true);
     }
     renderMonthSummaryTotalsFromState();
     if (mobile) markMobileCalendarPlacing(true);
@@ -23445,6 +23578,16 @@ function dedupeCalendarDayTransactions(expectedItems, actualTxs) {
 
 function renderCalendar() {
   if (!calendarGrid) return;
+  const viewedForItems = typeof getCalendarViewYm === "function" ? getCalendarViewYm() : "";
+  if (
+    viewedForItems &&
+    state.calendarItemsMonth &&
+    String(state.calendarItemsMonth) !== String(viewedForItems)
+  ) {
+    // Keep the previous month's lines in memory, but do not draw them on the month just selected.
+    bwCalendarTrace("renderCalendar-skipped-stale-month");
+    return;
+  }
   if (
     isMobileCalendarViewport() &&
     !(state.monthDailyBalances && state.monthDailyBalances.size > 0)
