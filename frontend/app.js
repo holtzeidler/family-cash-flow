@@ -627,6 +627,14 @@ function fmtMoneySidebarSummary(n) {
   return fmtMoney0(Math.ceil(num));
 }
 
+/** Signed dollars with cents. Minus sits before the dollar sign; precision matches fmtMoney. */
+function fmtSignedMoneyDetail(n) {
+  const num = typeof n === "string" ? Number(n) : n;
+  if (!Number.isFinite(num)) return String(n ?? "");
+  const abs = fmtMoney(Math.abs(num));
+  return num < 0 ? `−$${abs}` : `$${abs}`;
+}
+
 /** Sidebar totals: −$1,570, with the minus before the dollar sign. */
 function fmtSidebarSummaryLabel(n) {
   const num = typeof n === "string" ? Number(n) : n;
@@ -10985,7 +10993,14 @@ function paintSidebarMonthLow() {
   }
   valueEl.classList.remove("sidebar-summary-pending", "sidebar-summary-error");
   valueEl.removeAttribute("aria-busy");
-  valueEl.textContent = `$${fmtMoney(low.bal)} on ${fmtDateMedDisplay(low.iso)}`;
+  const amountEl = document.createElement("span");
+  amountEl.className = "cash-health-month-low__amount";
+  amountEl.textContent = fmtSignedMoneyDetail(low.bal);
+  const whenEl = document.createElement("span");
+  whenEl.className = "cash-health-month-low__when";
+  whenEl.textContent = ` on ${fmtDateMedDisplay(low.iso)}`;
+  if (typeof valueEl.replaceChildren === "function") valueEl.replaceChildren(amountEl, whenEl);
+  else valueEl.textContent = `${amountEl.textContent}${whenEl.textContent}`;
   el.hidden = false;
   el.classList.toggle("is-negative", Number(low.bal) < 0);
 }

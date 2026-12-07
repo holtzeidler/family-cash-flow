@@ -36635,24 +36635,24 @@ body[data-bw-view="calendar"] .cal-nav-leading .cal-fav-btn:hover{
 
 /* Sidebar typography: one restrained hierarchy across Cash Health, Needs Review, and Monthly Cash Flow. */
 body[data-bw-view] .sidebar{
-  --sb-heading-size: 11px;
-  --sb-heading-weight: 600;
-  --sb-heading-tracking: 0.04em;
-  --sb-heading-color: rgba(71, 85, 105, 0.72);
-  --sb-body-size: 13px;
+  --sb-heading-size: 12px;
+  --sb-heading-weight: 650;
+  --sb-heading-tracking: 0.06em;
+  --sb-heading-color: #334155;
+  --sb-body-size: 14px;
   --sb-body-weight: 500;
-  --sb-body-color: rgba(51, 65, 85, 0.88);
-  --sb-support-size: 11px;
-  --sb-support-weight: 400;
-  --sb-support-color: rgba(100, 116, 139, 0.72);
-  --sb-amount-size: 13px;
-  --sb-amount-weight: 600;
+  --sb-body-color: #1e293b;
+  --sb-support-size: 13px;
+  --sb-support-weight: 450;
+  --sb-support-color: #475569;
+  --sb-amount-size: 15px;
+  --sb-amount-weight: 650;
 }
 body[data-bw-view] #cashOutlookTitle,
 body[data-bw-view] .sidebar-forecast-head h2,
 body[data-bw-view] #sidebarPendingTitle,
 body[data-bw-view] .cash-health-status--review .cash-health-status__label,
-body[data-bw-view] .sidebar-reconcile__label{
+body[data-bw-view] .sidebar-reconcile__heading{
   font-size: var(--sb-heading-size);
   font-weight: var(--sb-heading-weight);
   letter-spacing: var(--sb-heading-tracking);
@@ -37457,5 +37457,241 @@ body[data-bw-view="calendar"] .cff-chart{
 @media (min-width: 1241px){
   body[data-bw-view="calendar"] .app-layout{
     grid-template-columns: clamp(252px, 20vw, 320px) minmax(0, 1fr);
+  }
+}
+
+/* Forecast sidebar: one heading scale, quieter rows, dates behind the dollars. */
+body[data-bw-view] .sidebar-reconcile__heading{
+  margin: 0;
+  flex: 1 1 100%;
+  width: 100%;
+  text-align: left;
+}
+body[data-bw-view="calendar"] .sidebar-reconcile{
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  flex-wrap: nowrap;
+  gap: 8px;
+}
+body[data-bw-view="calendar"] .sidebar-reconcile__status{
+  flex: 0 0 auto;
+  width: 100%;
+  min-width: 0;
+}
+body[data-bw-view="calendar"] button.sidebar-reconcile__action{
+  width: 100%;
+  margin: 0;
+}
+body[data-bw-view] .cash-health-status--review .cash-health-status__heading{
+  flex-wrap: nowrap;
+  align-items: baseline;
+  gap: 0.35em;
+}
+body[data-bw-view] .cash-health-status--review .cash-health-status__value,
+body[data-bw-view="calendar"] .cash-health-status--review .cash-health-status__value,
+body[data-bw-view="transactions"] .cash-health-status--review .cash-health-status__value,
+body[data-bw-view="settings"] .cash-health-status--review .cash-health-status__value,
+body[data-bw-view="reports"] .cash-health-status--review .cash-health-status__value,
+body[data-bw-view] .cash-health-status--review #sidebarPendingStatus{
+  display: inline;
+  flex: 0 0 auto;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: none;
+  box-shadow: none;
+  font-family: inherit;
+  font-size: var(--sb-heading-size);
+  font-weight: var(--sb-heading-weight);
+  letter-spacing: var(--sb-heading-tracking);
+  line-height: 1.2;
+  color: var(--sb-heading-color);
+  text-align: left;
+  white-space: nowrap;
+}
+body[data-bw-view] .pending-attn-item,
+body[data-bw-view="calendar"] .pending-attn-item,
+body[data-bw-view="transactions"] .pending-attn-item,
+body[data-bw-view="settings"] .pending-attn-item,
+body[data-bw-view="reports"] .pending-attn-item{
+  border: 0;
+  border-bottom: 1px solid rgba(15, 23, 42, 0.08);
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+  padding: 9px 2px;
+  min-height: 44px;
+}
+body[data-bw-view] .pending-attn-item:hover,
+body[data-bw-view="calendar"] .pending-attn-item:hover,
+body[data-bw-view="transactions"] .pending-attn-item:hover{
+  background: rgba(15, 23, 42, 0.035);
+  border-color: transparent;
+  border-bottom-color: rgba(15, 23, 42, 0.08);
+  box-shadow: none;
+  transform: none;
+}
+body[data-bw-view] #sidebarPendingTxList.list,
+body[data-bw-view="calendar"] #sidebarPendingTxList.list,
+body[data-bw-view="transactions"] #sidebarPendingTxList.list{
+  gap: 0;
+  margin-top: 4px;
+}
+body[data-bw-view] #sidebarPendingTxList .pending-attn-item:last-child{
+  border-bottom: 0;
+}
+body[data-bw-view] .sidebar-reconcile__status{
+  flex-direction: row;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 4px 12px;
+}
+body[data-bw-view] .sidebar-reconcile__label{
+  text-transform: none;
+  letter-spacing: 0;
+  font-size: var(--sb-body-size);
+  font-weight: var(--sb-body-weight);
+  color: var(--sb-body-color);
+}
+body[data-bw-view] .sidebar-reconcile__date{
+  display: inline;
+  margin: 0 0 0 auto;
+  text-align: right;
+  font-size: var(--sb-body-size);
+  font-weight: 650;
+  color: var(--sb-body-color);
+}
+.cash-health-month-low{
+  flex-direction: row;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 2px 12px;
+  margin: 2px 0 0;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: none;
+}
+.cash-health-month-low__label{
+  flex: 1 1 8rem;
+  font-size: var(--sb-body-size);
+  font-weight: var(--sb-body-weight);
+  color: var(--sb-body-color);
+}
+.cash-health-month-low__value{
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: flex-end;
+  gap: 0.15em 0.35em;
+  margin-left: auto;
+  font-size: var(--sb-amount-size);
+  font-weight: var(--sb-amount-weight);
+  color: var(--sb-body-color);
+  text-align: right;
+}
+.cash-health-month-low__amount{
+  font-size: var(--sb-amount-size);
+  font-weight: var(--sb-amount-weight);
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.02em;
+}
+.cash-health-month-low__when{
+  font-size: var(--sb-support-size);
+  font-weight: var(--sb-support-weight);
+  color: var(--sb-support-color);
+}
+.cash-health-month-low.is-negative .cash-health-month-low__value{
+  color: var(--sb-body-color);
+}
+.cash-health-month-low.is-negative .cash-health-month-low__amount{
+  color: var(--danger);
+}
+body[data-bw-view="calendar"] .cash-health-card__figure{
+  flex-direction: column;
+  align-items: flex-start;
+  row-gap: 2px;
+}
+body[data-bw-view="calendar"] .cash-health-card__amount{
+  font-size: 1.35rem;
+  font-weight: 700;
+  letter-spacing: -0.03em;
+  line-height: 1.1;
+}
+body[data-bw-view="calendar"] .cash-health-card__when,
+body[data-bw-view="calendar"] .cash-health-card__desc{
+  font-size: var(--sb-support-size);
+  font-weight: var(--sb-support-weight);
+  color: var(--sb-support-color);
+}
+body[data-bw-view] .sidebar-fqh__k,
+body[data-bw-view] .sidebar-fqh__d{
+  font-size: var(--sb-support-size);
+  font-weight: var(--sb-support-weight);
+  color: var(--sb-support-color);
+}
+body[data-bw-view] .sidebar-fqh__v{
+  font-size: var(--sb-body-size);
+  font-weight: var(--sb-body-weight);
+  color: var(--sb-body-color);
+}
+body[data-bw-view="calendar"] #sidebarBodyMonth .total--income,
+body[data-bw-view="calendar"] #sidebarBodyMonth .total--expense,
+body[data-bw-view="transactions"] #sidebarBodyMonth .total--income,
+body[data-bw-view="transactions"] #sidebarBodyMonth .total--expense{
+  border-bottom: 0;
+}
+body[data-bw-view] #sidebarBodyMonth .total .v,
+body[data-bw-view="calendar"] #sidebarBodyMonth .total .v,
+body[data-bw-view="transactions"] #sidebarBodyMonth .total .v{
+  text-align: right;
+  margin-left: auto;
+}
+body[data-bw-view] #sidebarBodyMonth .total--income .v.ok,
+body[data-bw-view] #sidebarBodyMonth .total--net .v.ok{
+  color: var(--ok);
+}
+body[data-bw-view] #sidebarBodyMonth .total--expense .v.danger,
+body[data-bw-view] #sidebarBodyMonth .total--net .v.danger{
+  color: var(--danger);
+}
+@media (min-width: 1100px){
+  body[data-bw-view="calendar"] .cash-health-card__amount{
+    font-size: 1.7rem;
+    font-weight: 700;
+    letter-spacing: -0.03em;
+    line-height: 1.05;
+  }
+  body[data-bw-view="calendar"] .cash-health-card__when,
+  body[data-bw-view="calendar"] .cash-health-card__desc{
+    font-size: 0.8125rem;
+    font-weight: 500;
+    line-height: 1.35;
+    color: #475569;
+  }
+  body[data-bw-view="calendar"] #sidebarBodyMonth .total .k{
+    font-size: var(--sb-body-size);
+    font-weight: var(--sb-body-weight);
+    letter-spacing: 0;
+    text-transform: none;
+    color: var(--sb-body-color);
+  }
+  body[data-bw-view="calendar"] #sidebarBodyMonth .total .v,
+  body[data-bw-view="calendar"] #sidebarBodyMonth .total--net .v{
+    font-size: var(--sb-amount-size);
+    font-weight: var(--sb-amount-weight);
+    text-align: right;
+  }
+  body[data-bw-view="calendar"] #sidebarBodyMonth .total--net,
+  body[data-bw-view="calendar"] #sidebarBodyMonth .total--net:not(:has(.v.danger)),
+  body[data-bw-view="calendar"] #sidebarBodyMonth .total--net:has(.v.danger){
+    margin-top: 4px;
+    padding-top: 10px;
+    border-top: 1px solid rgba(15, 23, 42, 0.12);
+    background: transparent;
   }
 }
