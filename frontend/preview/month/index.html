@@ -687,6 +687,98 @@
           overflow: auto;
         }
       }
+      @media (max-width: 900px) and (max-height: 790px) {
+        body.preview-page:has(#previewTourDialog.bw-tour-tooltip--open) .preview-mode {
+          position: static;
+        }
+      }
+      @media (max-width: 900px) {
+        body.preview-page #previewReconcile {
+          padding: 0 16px;
+          text-align: left;
+        }
+        body.preview-page #previewReconcile[open] {
+          margin: 4px 0 6px;
+        }
+        body.preview-page #previewReconcile summary {
+          padding-right: 0;
+          padding-left: 0;
+        }
+        body.preview-page #previewReconcile .preview-demo__body,
+        body.preview-page #previewReconcile .preview-demo__body p,
+        body.preview-page #previewReconcile .preview-demo__note {
+          padding-right: 0;
+          padding-left: 0;
+          color: rgba(31, 41, 55, 0.88);
+          font-size: 0.95rem;
+          font-weight: 400;
+          letter-spacing: 0;
+          line-height: 1.5;
+          text-align: left;
+        }
+        body.preview-page #previewReconcile .preview-demo__body {
+          padding: 0 0 4px;
+        }
+        body.preview-page #previewReconcile .preview-demo__body p,
+        body.preview-page #previewReconcile .preview-demo__note {
+          margin-bottom: 6px;
+        }
+        body.preview-page #previewReconcile .preview-demo__rows {
+          gap: 0;
+          margin: 0 0 6px;
+        }
+        body.preview-page #previewReconcile .preview-demo__rows div {
+          align-items: baseline;
+          padding: 6px 0;
+        }
+        body.preview-page #previewReconcile .preview-demo__rows div:last-child {
+          border-top: 1px solid rgba(11, 61, 46, 0.12);
+        }
+        body.preview-page #previewReconcile .preview-demo__rows dt {
+          font-size: 0.95rem;
+          font-weight: 400;
+          text-align: left;
+        }
+        body.preview-page #previewReconcile .preview-demo__rows dd {
+          margin-left: auto;
+          font-size: 0.95rem;
+          font-weight: 600;
+          font-variant-numeric: tabular-nums;
+          text-align: right;
+        }
+        body.preview-page .bw-tour-tooltip {
+          padding: 8px 16px 6px;
+        }
+        body.preview-page .bw-tour-tooltip__head {
+          margin-bottom: 0;
+        }
+        body.preview-page .bw-tour-tooltip__title {
+          margin: 0 0 2px;
+        }
+        body.preview-page .bw-tour-tooltip__body {
+          margin: 0;
+        }
+        body.preview-page .bw-tour-tooltip__actions {
+          margin-top: 4px;
+        }
+        body.preview-page .bw-tour-tooltip__cta,
+        body.preview-page #previewTourBack,
+        body.preview-page #previewTourContinue {
+          box-sizing: border-box;
+          min-height: 44px;
+        }
+        body.preview-page .bw-tour-tooltip__cta:not([hidden]) {
+          display: inline-flex;
+          align-items: center;
+          justify-content: center;
+        }
+        body.preview-page #previewTourBack:not([hidden]) {
+          display: inline-flex;
+          align-items: center;
+          min-width: 44px;
+          padding: 0 8px;
+        }
+      }
     </style>
     <script>window.API_BASE = "__API_BASE__";</script>
     <link rel="stylesheet" href="/public-auth.css?v=5" />
@@ -934,6 +1026,6 @@
 
     <script src="../sample-scenario.js?v=2"></script>
     <script src="../sample-forecast-cta.js?v=2"></script>
-    <script src="../preview.js?v=25"></script>
+    <script src="../preview.js?v=26"></script>
   </body>
 </html>

@@ -43,7 +43,7 @@
     },
     {
       title: "Keep your forecast accurate",
-      body: "When your actual checking balance differs from the forecast, update it here. Future days continue from that balance. Nothing is saved.",
+      body: "If your actual checking balance differs from your forecast, update it here. Your future balances adjust automatically.",
       spot: "#previewReconcile",
       openPanel: "reconcile",
     },
@@ -869,6 +869,26 @@
         top = clamp(aligned, minTop, maxTop);
         left = rightLeft;
         side = "left";
+      } else if (window.innerWidth <= 900) {
+        var floorTop = stickyFloor();
+        var phoneGap = 8;
+        var alignDelta = target.top - floorTop;
+        if (alignDelta > 2) {
+          window.scrollBy(0, alignDelta);
+          target = nodes[0].getBoundingClientRect();
+        }
+        var belowTop = target.bottom + phoneGap;
+        var extra = belowTop + cardHeight - (window.innerHeight - margin);
+        var spare = Math.max(0, target.top - floorTop);
+        var scrollMore = Math.min(Math.max(0, extra), spare);
+        if (scrollMore > 2) {
+          window.scrollBy(0, scrollMore);
+          target = nodes[0].getBoundingClientRect();
+          belowTop = target.bottom + phoneGap;
+        }
+        left = clamp(Math.min(target.left, target.right - width), margin, maxLeft);
+        top = belowTop;
+        side = "top";
       } else {
         var spaceBelow = window.innerHeight - margin - target.bottom - gap;
         var spaceAbove = target.top - gap - minTop;
