@@ -108,7 +108,8 @@
 
   function sidebarMoney(amount) {
     var rounded = Math.ceil(amount);
-    return "$" + rounded.toLocaleString("en-US", { maximumFractionDigits: 0 });
+    var abs = Math.abs(rounded).toLocaleString("en-US", { maximumFractionDigits: 0 });
+    return rounded < 0 ? "−$" + abs : "$" + abs;
   }
 
   function escapeHtml(value) {

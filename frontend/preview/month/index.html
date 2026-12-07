@@ -693,6 +693,218 @@
         }
       }
       @media (max-width: 900px) {
+        body.preview-page .preview-mode {
+          margin: 4px 0 8px;
+          padding: 10px 14px;
+          gap: 8px;
+        }
+        body.preview-page .preview-mode__title {
+          font-size: 1.15rem;
+          font-weight: 600;
+          letter-spacing: -0.015em;
+          line-height: 1.28;
+        }
+        body.preview-page .preview-mode__text {
+          margin: 2px 0 0;
+          color: rgba(71, 85, 105, 0.78);
+          font-size: 0.75rem;
+          font-weight: 400;
+          line-height: 1.4;
+        }
+        body.preview-page .preview-signup {
+          width: 100%;
+          min-height: 44px;
+          padding: 0 1.1rem;
+          border-radius: 11px;
+          font-size: 0.98rem;
+          font-weight: 600;
+          letter-spacing: 0.01em;
+          line-height: 1.2;
+        }
+        body.preview-page .sidebar-stack {
+          gap: 8px;
+        }
+        body.preview-page #sidebarCashHealthCard,
+        body.preview-page #previewDemos {
+          padding: 12px 14px 10px;
+          text-align: left;
+        }
+        body.preview-page[data-bw-view="calendar"] #sidebarCashHealthCard .sidebar-section-head,
+        body.preview-page #previewDemos .sidebar-section-head {
+          margin: 0 0 4px;
+          justify-content: flex-start;
+          text-align: left;
+        }
+        body.preview-page #sidebarCashHealthCard .sidebar-section-head h2,
+        body.preview-page #previewDemos .sidebar-section-head h2 {
+          margin: 0;
+          color: #3d5348;
+          font-size: 0.68rem;
+          font-weight: 500;
+          letter-spacing: 0.1em;
+          line-height: 1.3;
+          text-align: left;
+          text-transform: uppercase;
+        }
+        body.preview-page[data-bw-view="calendar"] #sidebarLowBalanceBanner.calendar-low-balance--sidebar.is-suggestion,
+        body.preview-page[data-bw-view="calendar"] #sidebarLowBalanceBanner.calendar-low-balance--sidebar.is-danger {
+          margin: 0 0 8px;
+          padding: 12px;
+          border-radius: 12px;
+          background: #f3f8f5;
+          text-align: left;
+        }
+        body.preview-page[data-bw-view="calendar"] #sidebarLowBalanceBanner #previewLowBalance {
+          display: block;
+          margin: 2px 0 1px;
+          color: #0b3d2e;
+          font-size: 1.45rem;
+          font-weight: 700;
+          font-variant-numeric: tabular-nums;
+          letter-spacing: -0.02em;
+          line-height: 1.1;
+          text-align: left;
+          white-space: normal;
+        }
+        body.preview-page .preview-cash,
+        body.preview-page .preview-cash__body,
+        body.preview-page .preview-cash__kicker,
+        body.preview-page .preview-cash__date,
+        body.preview-page .preview-cash__gap {
+          text-align: left;
+        }
+        body.preview-page .preview-cash__kicker {
+          color: #3d5348;
+          font-size: 0.68rem;
+          font-weight: 500;
+          letter-spacing: 0.08em;
+          line-height: 1.3;
+          text-transform: uppercase;
+        }
+        body.preview-page .preview-cash__date {
+          color: #3d4a44;
+          font-size: 0.85rem;
+          font-weight: 400;
+          letter-spacing: 0;
+          line-height: 1.35;
+        }
+        body.preview-page .preview-cash__date strong {
+          display: block;
+          margin-bottom: 1px;
+          color: #0b3d2e;
+          font-size: 1.45rem;
+          font-weight: 700;
+          font-variant-numeric: tabular-nums;
+          letter-spacing: -0.02em;
+          line-height: 1.1;
+        }
+        body.preview-page .preview-cash__gap {
+          color: #3d4a44;
+          font-size: 0.85rem;
+          font-weight: 400;
+          line-height: 1.4;
+        }
+        body.preview-page .preview-snapshot-month {
+          margin: 2px 0 4px;
+          color: #3d4a44;
+          font-size: 0.85rem;
+          font-weight: 500;
+        }
+        body.preview-page[data-bw-view="calendar"] #sidebarBodyMonth #totals {
+          display: flex;
+          flex-direction: column;
+          gap: 0;
+        }
+        body.preview-page[data-bw-view="calendar"] #sidebarBodyMonth #totals .total {
+          display: flex;
+          align-items: baseline;
+          justify-content: space-between;
+          gap: 12px;
+          margin: 0;
+          padding: 7px 0;
+        }
+        body.preview-page[data-bw-view="calendar"] #sidebarBodyMonth #totals .total .k {
+          flex: 1 1 auto;
+          color: #3d4a44;
+          font-size: 0.9rem;
+          font-weight: 400;
+          letter-spacing: 0;
+          line-height: 1.35;
+          text-align: left;
+          text-transform: none;
+        }
+        body.preview-page[data-bw-view="calendar"] #sidebarBodyMonth #totals .total .v {
+          flex: 0 0 auto;
+          min-width: 7ch;
+          margin: 0;
+          font-size: 0.95rem;
+          font-weight: 600;
+          font-variant-numeric: tabular-nums;
+          letter-spacing: 0;
+          text-align: right;
+        }
+        body.preview-page[data-bw-view="calendar"] #sidebarBodyMonth #totals .total--net {
+          margin-top: 2px;
+          padding-top: 8px;
+          border: none;
+          border-top: 1px solid rgba(11, 61, 46, 0.12);
+          border-radius: 0;
+          background: transparent;
+        }
+        body.preview-page[data-bw-view="calendar"] #sidebarBodyMonth #totals .total--net:has(.v.danger) {
+          background: transparent;
+        }
+        body.preview-page #previewDemos .preview-demo,
+        body.preview-page #previewDemos .preview-demo-row {
+          padding-right: 0;
+          padding-left: 0;
+          text-align: left;
+        }
+        body.preview-page #previewDemos .preview-demo summary,
+        body.preview-page #previewDemos .preview-demo-row {
+          min-height: 44px;
+          padding-top: 6px;
+          padding-bottom: 6px;
+          font-size: 0.95rem;
+          font-weight: 500;
+          line-height: 1.3;
+        }
+        body.preview-page .preview-demo__body,
+        body.preview-page .preview-demo__body p,
+        body.preview-page .preview-demo label,
+        body.preview-page .preview-modal__row {
+          color: rgba(31, 41, 55, 0.88);
+          font-size: 0.95rem;
+          font-weight: 400;
+          letter-spacing: 0;
+          line-height: 1.5;
+          text-align: left;
+        }
+        body.preview-page .preview-demo__body {
+          padding: 0 0 4px;
+        }
+        body.preview-page .preview-demo input,
+        body.preview-page .preview-demo select {
+          width: 100%;
+          min-height: 44px;
+          font-size: 16px;
+          font-weight: 500;
+        }
+        body.preview-page .preview-demo__apply,
+        body.preview-page .preview-demo__reset {
+          min-height: 44px;
+          padding: 0 14px;
+          border-radius: 11px;
+          font-size: 0.95rem;
+          font-weight: 600;
+          line-height: 1.2;
+        }
+        body.preview-page .preview-range__btn {
+          min-height: 44px;
+          font-size: 0.9rem;
+          font-weight: 600;
+        }
+        body.preview-page #previewExplore,
         body.preview-page #previewReconcile {
           padding: 0 16px;
           text-align: left;
@@ -1026,6 +1238,6 @@
 
     <script src="../sample-scenario.js?v=2"></script>
     <script src="../sample-forecast-cta.js?v=2"></script>
-    <script src="../preview.js?v=26"></script>
+    <script src="../preview.js?v=27"></script>
   </body>
 </html>
