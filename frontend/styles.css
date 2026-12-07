@@ -9659,8 +9659,46 @@ body[data-bw-view="reports"] .reports-card--hero .projection-chart-wrap--reports
   color: rgba(75, 85, 99, 0.75);
   font-style: italic;
 }
+.reports-card--obligations{
+  min-width: 0;
+  max-width: 100%;
+}
 .reports-card--obligations .reports-card__head{
   margin-bottom: 11px;
+}
+.reports-card--obligations .reports-ob-summary{
+  gap: 8px;
+  margin-bottom: 10px;
+}
+.reports-card--obligations .reports-ob-card,
+.reports-card--obligations .reports-ob-card--attention{
+  padding: 8px 12px 9px;
+  border-radius: 10px;
+  background: #f8fafc;
+  border: 1px solid rgba(15, 23, 42, 0.08);
+  box-shadow: none;
+}
+.reports-card--obligations .reports-ob-card__k{
+  font-size: 0.75rem;
+  font-weight: 600;
+  letter-spacing: 0;
+  text-transform: none;
+  color: #64748b;
+  margin-bottom: 2px;
+}
+.reports-card--obligations .reports-ob-card__big{
+  font-size: 16px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  line-height: 1.25;
+  color: #1e293b;
+}
+.reports-card--obligations .reports-ob-card__sub{
+  margin-top: 2px;
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 1.35;
+  color: #64748b;
 }
 .reports-ob-summary{
   display: grid;
@@ -10028,8 +10066,29 @@ body[data-bw-view="reports"] .reports-card--hero .projection-chart-wrap--reports
   height: 13px;
   accent-color: var(--accent);
 }
+.reports-obligation-check__hint{
+  flex: 1 1 100%;
+  min-width: 0;
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 1.35;
+  color: #64748b;
+}
 .reports-table-scroll--obligations{
   margin-top: 5px;
+  max-width: 100%;
+  min-width: 0;
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+}
+.reports-table--obligations{
+  width: 100%;
+}
+.reports-table--obligations .reports-obligation-amt,
+.reports-table--obligations .reports-ob-est,
+.reports-table--obligations th.num{
+  text-align: right;
+  font-variant-numeric: tabular-nums;
 }
 .reports-table--obligations th,
 .reports-table--obligations td{
@@ -10056,9 +10115,9 @@ body[data-bw-view="reports"] .reports-card--hero .projection-chart-wrap--reports
   font-size: 0.66rem;
 }
 .reports-table--obligations th.reports-ob-freq-col{
-  color: rgba(100, 116, 139, 0.72);
-  font-weight: 500;
-  font-size: 0.74rem;
+  color: rgba(100, 116, 139, 0.75);
+  font-weight: 650;
+  font-size: 0.69rem;
 }
 .reports-table--obligations td.reports-ob-est,
 .reports-table--obligations .reports-ob-est{
@@ -10187,6 +10246,58 @@ body[data-bw-view="reports"] .reports-card--hero .projection-chart-wrap--reports
 }
 .reports-obligation-grand__label{
   color: rgba(51, 65, 85, 0.86);
+}
+@media (max-width: 720px){
+  .reports-card--obligations .reports-ob-summary{
+    grid-template-columns: 1fr;
+  }
+  .reports-card--obligations .reports-ob-table-head,
+  .reports-card--obligations .reports-obligation-toolbar{
+    align-items: flex-start;
+    width: 100%;
+  }
+  .reports-card--obligations .reports-obligation-field,
+  .reports-card--obligations .reports-obligation-select{
+    min-width: 0;
+    max-width: 100%;
+  }
+  .reports-table-scroll--obligations{
+    overflow-x: hidden;
+  }
+  .reports-table--obligations{
+    table-layout: fixed;
+  }
+  .reports-table--obligations thead th:nth-child(1){ width: 22%; }
+  .reports-table--obligations thead th:nth-child(2){ width: 21%; }
+  .reports-table--obligations thead th:nth-child(3){ width: 22%; }
+  .reports-table--obligations thead th:nth-child(4){ width: 12%; }
+  .reports-table--obligations thead th:nth-child(5){ width: 23%; }
+  .reports-table--obligations thead th{
+    overflow: hidden;
+  }
+  .reports-table--obligations th,
+  .reports-table--obligations td{
+    padding: 7px 3px;
+  }
+  .reports-table--obligations thead th{
+    font-size: 0.62rem;
+    line-height: 1.2;
+    white-space: normal;
+  }
+  .reports-card--obligations .reports-obligation-desc{
+    white-space: normal;
+    overflow-wrap: break-word;
+  }
+  .reports-card--obligations .reports-obligation-freq,
+  .reports-card--obligations .reports-obligation-next{
+    white-space: normal;
+    overflow-wrap: normal;
+  }
+  .reports-card--obligations .reports-obligation-amt,
+  .reports-card--obligations .reports-ob-est{
+    font-size: 0.72rem;
+    white-space: normal;
+  }
 }
 body[data-bw-view="reports"] .bw-fb-launcher{
   right: 14px;

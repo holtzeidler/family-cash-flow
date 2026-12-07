@@ -4392,7 +4392,7 @@ function initReportsLeftNav() {
       title: "Forecast Risks",
       items: [
         { id: "reportRiskHeatmap", label: "Risk Calendar" },
-        { id: "reportObligations", label: "Commitments" },
+        { id: "reportObligations", label: "Recurring expenses" },
         { id: "reportCashPressure", label: "Pressure Points" },
       ],
     },
@@ -24822,8 +24822,18 @@ function mapObligationGroup(description, category) {
   return "Other obligations";
 }
 
-/** Conversational recurrence copy for the obligations report. */
+/** Short schedule names for the recurring expenses report. */
 function obligationRecurrenceLabel(raw) {
+  const v = String(raw || "").toLowerCase();
+  if (v === "weekly") return "Weekly";
+  if (v === "monthly") return "Monthly";
+  if (v === "yearly" || v === "annual") return "Annually";
+  if (v === "biweekly") return "Every 2 weeks";
+  if (v === "twice_monthly") return "Twice a month";
+  if (v === "quarterly") return "Quarterly";
+  if (v === "bimonthly") return "Every 2 months";
+  if (v === "semiannual") return "Twice a year";
+  if (v === "once") return "One time";
   return recurrenceLabel(raw);
 }
 
@@ -26922,16 +26932,6 @@ function renderReportsRiskHeatmap(daily, viewYm = riskCalendarViewYm || defaultR
   }
 }
 
-const OBLIGATION_GROUP_ICONS = {
-  Housing: "🏠",
-  Utilities: "💡",
-  Debt: "💳",
-  Subscriptions: "🔁",
-  Insurance: "🛡",
-  "Kids / activities": "🎒",
-  "Other obligations": "📦",
-};
-
 const OBLIGATION_GROUP_TONES = {
   Housing: "#1d4ed8",
   Utilities: "#0d9488",
@@ -27155,9 +27155,8 @@ function renderObligationMixBars(allRows) {
     li.style.setProperty("--reports-ob-tone", OBLIGATION_GROUP_TONES[g] || "var(--accent)");
     const pct = total > 0 ? (val / total) * 100 : 0;
     const width = max > 0 ? Math.max(6, (val / max) * 100) : 0;
-    const icon = OBLIGATION_GROUP_ICONS[g] || "•";
     li.innerHTML = `
-      <span class="reports-ob-bar__label"><span class="reports-ob-bar__icon" aria-hidden="true">${icon}</span>${escapeHtml(g)}</span>
+      <span class="reports-ob-bar__label">${escapeHtml(g)}</span>
       <span class="reports-ob-bar__track"><span class="reports-ob-bar__fill" style="width: ${width.toFixed(1)}%"></span></span>
       <span class="reports-ob-bar__value"><span class="reports-ob-bar__money">$${fmtMoney(val)}</span><span class="reports-ob-bar__pct">${pct.toFixed(
         0
@@ -27426,8 +27425,11 @@ function renderReportsObligations() {
     const th = document.createElement("th");
     th.scope = "colgroup";
     th.colSpan = 5;
-    const icon = OBLIGATION_GROUP_ICONS[g] || "•";
-    th.innerHTML = `<span class="reports-obligation-group-head__icon" aria-hidden="true">${icon}</span><span class="reports-obligation-group-head__label">${escapeHtml(g)}</span><span class="reports-obligation-group-head__sub">${list.length} item${list.length === 1 ? "" : "s"} · $${fmtMoney(subEst)} / mo</span>`;
+    const groupMeta =
+      list.length > 1
+        ? `<span class="reports-obligation-group-head__sub">${list.length} expenses</span>`
+        : "";
+    th.innerHTML = `<span class="reports-obligation-group-head__label">${escapeHtml(g)}</span>${groupMeta}`;
     headTr.appendChild(th);
     body.appendChild(headTr);
 
@@ -27440,9 +27442,9 @@ function renderReportsObligations() {
         : "";
       tr.innerHTML = `<td class="reports-obligation-desc"><span class="reports-obligation-desc__name">${escapeHtml(r.desc)}</span>${pill ? ` ${pill}` : ""}</td><td class="num reports-obligation-amt">$${fmtMoney(
         r.amt
-      )}</td><td class="reports-obligation-next">${escapeHtml(
+      )}</td><td class="reports-obligation-freq">${escapeHtml(r.recLabel)}</td><td class="reports-obligation-next">${escapeHtml(
         fmtObligationNextDate(r.nextIso)
-      )}</td><td class="reports-obligation-freq">${escapeHtml(r.recLabel)}</td><td class="num reports-ob-est">$${fmtMoney(r.est)}</td>`;
+      )}</td><td class="num reports-ob-est">$${fmtMoney(r.est)}</td>`;
       const forecastBal = obligationForecastBalanceOnIso(r.nextIso);
       const tipParts = [
         `${r.recLabel} · ~$${fmtMoney(r.est)}/mo normalized`,
@@ -27457,18 +27459,22 @@ function renderReportsObligations() {
       body.appendChild(tr);
     }
 
-    const subTr = document.createElement("tr");
-    subTr.className = "reports-obligation-subtotal";
-    subTr.innerHTML = `<td colspan="4" class="reports-obligation-subtotal__k">${escapeHtml(g)} · subtotal</td><td class="num reports-ob-est">$${fmtMoney(
-      subEst
-    )}</td>`;
-    body.appendChild(subTr);
+    if (list.length > 1) {
+      const subTr = document.createElement("tr");
+      subTr.className = "reports-obligation-subtotal";
+      subTr.innerHTML = `<td colspan="4" class="reports-obligation-subtotal__k">${escapeHtml(g)} · subtotal</td><td class="num reports-ob-est">$${fmtMoney(
+        subEst
+      )}</td>`;
+      body.appendChild(subTr);
+    }
   }
 
   if (foot && rows.length) {
+    const filtersActive = !!(groupFilter || largeOnly);
+    const totalLabel = filtersActive ? "Filtered monthly total" : "Total monthly expenses";
     const tr = document.createElement("tr");
     tr.className = "reports-obligation-grand";
-    tr.innerHTML = `<td colspan="4" class="reports-obligation-grand__label">Total recurring (this view)</td><td class="num reports-ob-est">$${fmtMoney(grandEst)}</td>`;
+    tr.innerHTML = `<td colspan="4" class="reports-obligation-grand__label">${totalLabel}</td><td class="num reports-ob-est">$${fmtMoney(grandEst)}</td>`;
     foot.appendChild(tr);
   }
 }
