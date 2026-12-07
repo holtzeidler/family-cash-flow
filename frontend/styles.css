@@ -37382,3 +37382,80 @@ body[data-bw-view="calendar"] .cff-chart{
     width: 100%;
   }
 }
+
+/* Wide forecast: a roomier overview beside a calendar that still has room to read. */
+@media (min-width: 1100px){
+  body[data-bw-view="calendar"] .sidebar{
+    padding-top: 0;
+  }
+  body[data-bw-view="calendar"] .sidebar-sticky-head{
+    padding-top: 0;
+  }
+  body[data-bw-view="calendar"] .app-layout{
+    align-items: start;
+  }
+  body[data-bw-view="calendar"] #sidebarCashHealthCard{
+    padding: 18px 18px 16px;
+  }
+  body[data-bw-view="calendar"] #sidebarCashHealthCard .sidebar-section-head{
+    margin-bottom: 14px;
+  }
+  body[data-bw-view="calendar"] #sidebarCashHealthCard .sidebar-cash-health__body{
+    gap: 10px;
+  }
+  body[data-bw-view="calendar"] .cash-health-card__amount{
+    font-size: 1.7rem;
+    font-weight: 700;
+    letter-spacing: -0.03em;
+    line-height: 1.05;
+  }
+  body[data-bw-view="calendar"] .cash-health-card__when,
+  body[data-bw-view="calendar"] .cash-health-card__desc{
+    font-size: 0.95rem;
+    font-weight: 500;
+    line-height: 1.3;
+  }
+  body[data-bw-view="calendar"] .sidebar .card[data-sidebar-key="month"]{
+    padding: 18px 18px 16px;
+  }
+  body[data-bw-view="calendar"] .sidebar-forecast-head{
+    margin-bottom: 14px;
+  }
+  body[data-bw-view="calendar"] .sidebar-month-row{
+    margin: 0 0 14px;
+  }
+  body[data-bw-view="calendar"] .sidebar-month-input{
+    height: auto;
+    min-height: 36px;
+    padding: 6px 8px;
+    font-size: 0.98rem;
+  }
+  body[data-bw-view="calendar"] #sidebarBodyMonth .total{
+    padding: 9px 0;
+  }
+  body[data-bw-view="calendar"] #sidebarBodyMonth .total .k{
+    font-size: 0.98rem;
+    font-weight: 500;
+    letter-spacing: 0;
+    line-height: 1.35;
+  }
+  body[data-bw-view="calendar"] #sidebarBodyMonth .total .v,
+  body[data-bw-view="calendar"] #sidebarBodyMonth .total--net .v{
+    font-size: 1.05rem;
+    font-weight: 650;
+    line-height: 1.3;
+  }
+  body[data-bw-view="calendar"] #sidebarBodyMonth .total--net,
+  body[data-bw-view="calendar"] #sidebarBodyMonth .total--net:not(:has(.v.danger)),
+  body[data-bw-view="calendar"] #sidebarBodyMonth .total--net:has(.v.danger){
+    margin-top: 6px;
+    padding-top: 12px;
+    border-top: 1px solid rgba(11, 61, 46, 0.16);
+    background: transparent;
+  }
+}
+@media (min-width: 1241px){
+  body[data-bw-view="calendar"] .app-layout{
+    grid-template-columns: clamp(252px, 20vw, 320px) minmax(0, 1fr);
+  }
+}

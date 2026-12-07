@@ -33,7 +33,7 @@
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
-    <link rel="stylesheet" href="../../styles.css?v=963" />
+    <link rel="stylesheet" href="../../styles.css?v=964" />
     <style>
       html:has(body.preview-page),
       body.preview-page {
@@ -1021,6 +1021,99 @@
           align-items: center;
           min-width: 44px;
           padding: 0 8px;
+        }
+      }
+      @media (min-width: 901px) {
+        body.preview-page[data-bw-view="calendar"] .app-layout {
+          align-items: start;
+        }
+        body.preview-page[data-bw-view="calendar"] .sidebar {
+          padding-top: 0;
+        }
+        body.preview-page #sidebarCashHealthCard {
+          padding: 18px 18px 16px;
+        }
+        body.preview-page #sidebarCashHealthCard .sidebar-section-head {
+          margin-bottom: 12px;
+        }
+        body.preview-page .preview-cash__body {
+          gap: 8px;
+        }
+        body.preview-page[data-bw-view="calendar"] #sidebarLowBalanceBanner.calendar-low-balance--sidebar.is-suggestion,
+        body.preview-page[data-bw-view="calendar"] #sidebarLowBalanceBanner.calendar-low-balance--sidebar.is-danger {
+          padding: 14px 16px 12px;
+        }
+        body.preview-page .preview-cash__date,
+        body.preview-page .preview-cash__figure {
+          display: flex;
+          flex-wrap: wrap;
+          align-items: baseline;
+          column-gap: 0.4em;
+          row-gap: 2px;
+          max-width: 100%;
+          min-width: 0;
+        }
+        body.preview-page .preview-cash__figure {
+          display: inline-flex;
+          vertical-align: baseline;
+        }
+        body.preview-page[data-bw-view="calendar"] #sidebarLowBalanceBanner .preview-cash__date strong,
+        body.preview-page[data-bw-view="calendar"] #sidebarLowBalanceBanner .preview-cash__figure strong,
+        body.preview-page #sidebarLowBalanceBanner #previewLowBalance {
+          display: inline;
+          color: #0b3d2e;
+          font-size: 1.75rem;
+          font-weight: 700;
+          letter-spacing: -0.03em;
+          line-height: 1.05;
+        }
+        body.preview-page #sidebarLowBalanceBanner .preview-cash__when {
+          color: #5d6e66;
+          font-size: 0.95rem;
+          font-weight: 500;
+          letter-spacing: 0;
+          line-height: 1.2;
+        }
+        body.preview-page .preview-cash__gap,
+        body.preview-page .preview-cash__explain {
+          color: #3d4a44;
+          font-size: 0.98rem;
+          font-weight: 400;
+          line-height: 1.45;
+        }
+        body.preview-page .preview-snapshot-month {
+          margin: 14px 0 6px;
+          color: #3d4a44;
+          font-size: 0.98rem;
+          font-weight: 600;
+          letter-spacing: 0;
+        }
+        body.preview-page[data-bw-view="calendar"] #sidebarBodyMonth #totals .total {
+          padding: 8px 0;
+        }
+        body.preview-page[data-bw-view="calendar"] #sidebarBodyMonth #totals .total .k {
+          color: #3d4a44;
+          font-size: 0.98rem;
+          font-weight: 500;
+          letter-spacing: 0;
+          line-height: 1.35;
+          text-transform: none;
+        }
+        body.preview-page[data-bw-view="calendar"] #sidebarBodyMonth #totals .total .v {
+          font-size: 1.05rem;
+          font-weight: 650;
+          letter-spacing: 0;
+        }
+        body.preview-page[data-bw-view="calendar"] #sidebarBodyMonth #totals .total--net {
+          margin-top: 6px;
+          padding-top: 12px;
+          border-top: 1px solid rgba(11, 61, 46, 0.16);
+          background: transparent;
+        }
+      }
+      @media (min-width: 1241px) {
+        body.preview-page[data-bw-view="calendar"] .app-layout {
+          grid-template-columns: clamp(252px, 20vw, 320px) minmax(0, 1fr);
         }
       }
     </style>

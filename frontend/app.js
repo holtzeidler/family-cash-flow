@@ -627,6 +627,15 @@ function fmtMoneySidebarSummary(n) {
   return fmtMoney0(Math.ceil(num));
 }
 
+/** Sidebar totals: −$1,570, with the minus before the dollar sign. */
+function fmtSidebarSummaryLabel(n) {
+  const num = typeof n === "string" ? Number(n) : n;
+  if (!Number.isFinite(num)) return String(n ?? "");
+  const rounded = Math.ceil(num);
+  const abs = fmtMoney0(Math.abs(rounded));
+  return rounded < 0 ? `−$${abs}` : `$${abs}`;
+}
+
 function fmtMonthYearShort(yyyyMm) {
   try {
     const s = String(yyyyMm || "");
@@ -20107,15 +20116,15 @@ function renderTotals(totals) {
       <div class="totals-compact">
         <div class="totals-compact__row totals-compact__row--income">
           <span class="totals-compact__k">Income</span>
-          <span class="totals-compact__v ok">$${fmtMoneySidebarSummary(income)}</span>
+          <span class="totals-compact__v ok">${fmtSidebarSummaryLabel(income)}</span>
         </div>
         <div class="totals-compact__row totals-compact__row--expense">
           <span class="totals-compact__k">Expenses</span>
-          <span class="totals-compact__v danger">$${fmtMoneySidebarSummary(expense)}</span>
+          <span class="totals-compact__v danger">${fmtSidebarSummaryLabel(expense)}</span>
         </div>
         <div class="totals-compact__row totals-compact__row--net">
           <span class="totals-compact__k">Net cash flow</span>
-          <span class="totals-compact__v ${net >= 0 ? "ok" : "danger"}">$${fmtMoneySidebarSummary(net)}</span>
+          <span class="totals-compact__v ${net >= 0 ? "ok" : "danger"}">${fmtSidebarSummaryLabel(net)}</span>
         </div>
       </div>`;
     return;
@@ -20123,15 +20132,15 @@ function renderTotals(totals) {
 
   const incomeEl = document.createElement("div");
   incomeEl.className = "total total--income";
-  incomeEl.innerHTML = `<div class="k">Income</div><div class="v ok">$${fmtMoneySidebarSummary(income)}</div>`;
+  incomeEl.innerHTML = `<div class="k">Income</div><div class="v ok">${fmtSidebarSummaryLabel(income)}</div>`;
 
   const expenseEl = document.createElement("div");
   expenseEl.className = "total total--expense";
-  expenseEl.innerHTML = `<div class="k">Expenses</div><div class="v danger">$${fmtMoneySidebarSummary(expense)}</div>`;
+  expenseEl.innerHTML = `<div class="k">Expenses</div><div class="v danger">${fmtSidebarSummaryLabel(expense)}</div>`;
 
   const netEl = document.createElement("div");
   netEl.className = "total total--net";
-  netEl.innerHTML = `<div class="k">Net cash flow</div><div class="v ${netTone}">$${fmtMoneySidebarSummary(net)}</div>`;
+  netEl.innerHTML = `<div class="k">Net cash flow</div><div class="v ${netTone}">${fmtSidebarSummaryLabel(net)}</div>`;
 
   totalsEl.appendChild(incomeEl);
   totalsEl.appendChild(expenseEl);
