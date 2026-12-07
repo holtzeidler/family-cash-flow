@@ -1567,3 +1567,134 @@ body.landing-page:not(.learn-page) .home-benefits__more a{
   }
 }
 
+/* Mobile homepage type only. Desktop layout starts at 900px and is unchanged.
+   Four weights: 400 body, 500 supporting titles, 600 section headings and buttons, 700 hero and amounts. */
+@media (max-width: 899px){
+  body.landing-page:not(.learn-page) .landing-hero__kicker{
+    margin-bottom: 0.55rem;
+    font-size: 0.68rem;
+    font-weight: 500;
+    letter-spacing: 0.1em;
+    line-height: 1.4;
+  }
+  body.landing-page:not(.learn-page) .landing-hero__text{
+    font-size: clamp(1.5rem, 6.6vw, 1.7rem);
+    font-weight: 700;
+    line-height: 1.12;
+    letter-spacing: -0.02em;
+  }
+  body.landing-page:not(.learn-page) .landing-hero__sub{
+    font-size: 1rem;
+    font-weight: 400;
+    line-height: 1.45;
+    letter-spacing: 0;
+  }
+  body.landing-page:not(.learn-page) .landing-hero__cta{
+    font-size: 0.98rem;
+    font-weight: 600;
+    letter-spacing: 0.01em;
+    line-height: 1.2;
+    min-height: 44px;
+  }
+  body.landing-page:not(.learn-page) .landing-hero__sample{
+    font-size: 0.9rem;
+    font-weight: 500;
+    line-height: 1.35;
+    letter-spacing: 0;
+    min-height: 44px;
+  }
+  body.landing-page:not(.learn-page) .landing-hero__trial{
+    font-size: 0.78rem;
+    font-weight: 400;
+    line-height: 1.4;
+    letter-spacing: 0;
+  }
+  body.landing-page:not(.learn-page) .landing-hero__microtrust{
+    font-size: 0.75rem;
+    font-weight: 400;
+    line-height: 1.4;
+    letter-spacing: 0;
+  }
+  body.landing-page:not(.learn-page) .home-next__title,
+  body.landing-page:not(.learn-page) .home-benefits__title,
+  body.landing-page:not(.learn-page) .home-close .landing-offer__heading{
+    font-size: 1.15rem;
+    font-weight: 600;
+    line-height: 1.28;
+    letter-spacing: -0.015em;
+  }
+  body.landing-page:not(.learn-page) .home-next__body,
+  body.landing-page:not(.learn-page) .home-benefits__text{
+    font-size: 0.95rem;
+    font-weight: 400;
+    line-height: 1.5;
+    letter-spacing: 0;
+  }
+  body.landing-page:not(.learn-page) .home-benefits__name{
+    font-size: 1rem;
+    font-weight: 500;
+    line-height: 1.35;
+    letter-spacing: -0.01em;
+  }
+  body.landing-page:not(.learn-page) .home-benefits__more,
+  body.landing-page:not(.learn-page) .home-benefits__more a{
+    font-size: 0.95rem;
+    font-weight: 500;
+    line-height: 1.4;
+    letter-spacing: 0;
+  }
+  body.landing-page:not(.learn-page) .home-close .landing-offer__cta{
+    font-size: 0.98rem;
+    font-weight: 600;
+    letter-spacing: 0.01em;
+    line-height: 1.2;
+    min-height: 37px;
+  }
+  body.landing-page:not(.learn-page) .home-close .landing-offer__footnote{
+    font-size: 0.72rem;
+    font-weight: 400;
+    line-height: 1.35;
+    letter-spacing: 0;
+  }
+  body.landing-page:not(.learn-page) .landing-hero__proof .landing-bank-compare__cardTitle{
+    font-weight: 600;
+  }
+  body.landing-page:not(.learn-page) .landing-hero__proof .landing-bank-compare__flowLabel{
+    font-weight: 500;
+  }
+  body.landing-page:not(.learn-page) .landing-hero__proof .landing-bank-compare__planItem{
+    font-weight: 400;
+  }
+  body.landing-page:not(.learn-page) .landing-hero__proof .landing-bank-compare__planAmt{
+    font-weight: 700;
+  }
+  body.landing-page:not(.learn-page) .landing-hero__proof .landing-bank-compare__planItem--save{
+    font-weight: 500;
+  }
+  body.landing-page:not(.learn-page) .landing-hero__proof .landing-bank-compare__planItem--save .landing-bank-compare__planAmt{
+    font-size: 1rem;
+    font-weight: 700;
+  }
+  body.landing-page:not(.learn-page) .landing-hero__proof .landing-bank-compare__outcome{
+    font-weight: 500;
+  }
+  body.landing-page:not(.learn-page) .landing-bank-compare__support{
+    font-weight: 500;
+  }
+  body.landing-page:not(.learn-page) .landing-bank-compare__supportLine--possible{
+    font-weight: 600;
+  }
+  body.landing-page:not(.learn-page) .app-footer__tagline,
+  body.landing-page:not(.learn-page) .app-footer__link,
+  body.landing-page:not(.learn-page) .app-footer__madein{
+    font-weight: 400;
+  }
+  body.landing-page:not(.learn-page) .app-footer__heading{
+    font-weight: 600;
+    letter-spacing: 0.1em;
+  }
+  body.landing-page:not(.learn-page) .app-footer__madein{
+    letter-spacing: 0.02em;
+  }
+}
+
