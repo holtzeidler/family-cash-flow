@@ -1656,27 +1656,73 @@ body.landing-page:not(.learn-page) .home-benefits__more a{
     line-height: 1.35;
     letter-spacing: 0;
   }
+  body.landing-page:not(.learn-page) .landing-hero__proof .landing-bank-compare__card{
+    padding: 0.7rem 0.85rem;
+  }
+  body.landing-page:not(.learn-page) .landing-hero__proof .landing-bank-compare__card--bw{
+    gap: 0.22rem;
+  }
   body.landing-page:not(.learn-page) .landing-hero__proof .landing-bank-compare__cardTitle{
+    margin: 0;
     font-weight: 600;
+    line-height: 1.15;
+  }
+  body.landing-page:not(.learn-page) .landing-hero__proof .landing-bank-compare__bankOnly{
+    align-items: center;
   }
   body.landing-page:not(.learn-page) .landing-hero__proof .landing-bank-compare__flowLabel{
     font-weight: 500;
+    line-height: 1.2;
+  }
+  body.landing-page:not(.learn-page) .landing-hero__proof .landing-bank-compare__balance.cal-stat.cal-balance{
+    font-size: 1.15rem;
+    font-weight: 700;
+    line-height: 1;
+    letter-spacing: -0.02em;
+    font-variant-numeric: tabular-nums;
+    text-align: right;
+  }
+  body.landing-page:not(.learn-page) .landing-hero__proof .landing-bank-compare__plan{
+    gap: 0;
+    margin: 0;
+  }
+  body.landing-page:not(.learn-page) .landing-hero__proof .landing-bank-compare__planScope{
+    margin: 0.04rem 0 0.38rem;
+    line-height: 1.15;
   }
   body.landing-page:not(.learn-page) .landing-hero__proof .landing-bank-compare__planItem{
+    align-items: center;
+    margin: 0;
+    padding: 0;
     font-weight: 400;
   }
-  body.landing-page:not(.learn-page) .landing-hero__proof .landing-bank-compare__planAmt{
-    font-weight: 700;
+  body.landing-page:not(.learn-page) .landing-hero__proof .landing-bank-compare__planItem + .landing-bank-compare__planItem{
+    margin-top: 0.62rem;
+  }
+  body.landing-page:not(.learn-page) .landing-hero__proof .landing-bank-compare__planAmt,
+  body.landing-page:not(.learn-page) .landing-hero__proof .landing-bank-compare__planAmt--in{
+    font-size: 0.8125rem;
+    font-weight: 600;
+    line-height: 1.2;
+    font-variant-numeric: tabular-nums;
+    text-align: right;
   }
   body.landing-page:not(.learn-page) .landing-hero__proof .landing-bank-compare__planItem--save{
+    margin-top: 0.7rem;
+    padding: 0.42rem 0;
     font-weight: 500;
   }
   body.landing-page:not(.learn-page) .landing-hero__proof .landing-bank-compare__planItem--save .landing-bank-compare__planAmt{
-    font-size: 1rem;
+    font-size: 0.95rem;
     font-weight: 700;
   }
   body.landing-page:not(.learn-page) .landing-hero__proof .landing-bank-compare__outcome{
+    margin-top: 0.72rem;
+    column-gap: 1.1rem;
     font-weight: 500;
+  }
+  body.landing-page:not(.learn-page) .landing-hero__proof .landing-bank-compare__outcomeItem{
+    gap: 0.4rem;
   }
   body.landing-page:not(.learn-page) .landing-bank-compare__support{
     font-weight: 500;
