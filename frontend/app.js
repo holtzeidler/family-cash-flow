@@ -7826,6 +7826,83 @@ function ensureCalendarAddTransactionButton() {
   }
   placeCalendarAddTransactionControl(split, cluster);
   bindCalendarAddPlacement();
+  ensureCalendarStickyAddButton();
+}
+
+function calendarOverlayBlocksStickyAdd() {
+  if (document.querySelector(".modal-overlay--open")) return true;
+  if (document.querySelector(".bw-tour-tooltip--open, .bw-tour-backdrop--open")) return true;
+  if (document.querySelector(".public-nav__toggle[aria-expanded='true'], .top-nav.is-menu-open")) return true;
+  const addMenu = document.getElementById("calAddTxMenu");
+  if (addMenu && !addMenu.hidden) return true;
+  const favMenu = document.getElementById("bwFavoritesMenu");
+  if (favMenu && !favMenu.hidden) return true;
+  return false;
+}
+
+function syncCalendarStickyAddButton() {
+  const btn = document.getElementById("calAddTxSticky");
+  const source = document.getElementById("calAddTxBtn");
+  if (!btn) return;
+  const mobile = isMobileCalendarToolbar() && document.body?.dataset?.bwView === "calendar";
+  if (!mobile || !source) {
+    btn.hidden = true;
+    document.body.classList.remove("cal-add-tx-sticky-on");
+    return;
+  }
+  const rect = source.getBoundingClientRect();
+  const sourceVisible = rect.width > 0 && rect.bottom > 4 && rect.top < window.innerHeight - 4;
+  const show = !sourceVisible && !calendarOverlayBlocksStickyAdd();
+  btn.hidden = !show;
+  document.body.classList.toggle("cal-add-tx-sticky-on", show);
+  if (!show) return;
+  const vv = window.visualViewport;
+  const overlap = vv ? Math.max(0, window.innerHeight - vv.height - vv.offsetTop) : 0;
+  btn.style.bottom = `calc(${Math.round(overlap)}px + 12px + env(safe-area-inset-bottom, 0px))`;
+}
+
+function ensureCalendarStickyAddButton() {
+  if (document.getElementById("calAddTxSticky")) {
+    syncCalendarStickyAddButton();
+    return;
+  }
+  const btn = document.createElement("button");
+  btn.type = "button";
+  btn.id = "calAddTxSticky";
+  btn.className = "cal-add-tx-btn cal-add-tx-sticky";
+  btn.hidden = true;
+  btn.innerHTML = '<span aria-hidden="true">+</span> Add transaction';
+  btn.addEventListener("click", (e) => {
+    e.preventDefault();
+    e.stopPropagation();
+    closeCalAddTxMenu();
+    closeFavoritesMenu();
+    openCalendarDayAddTransaction(calendarAddTransactionDate(), e);
+  });
+  document.body.appendChild(btn);
+  const schedule = () => {
+    if (ensureCalendarStickyAddButton._raf) return;
+    ensureCalendarStickyAddButton._raf = requestAnimationFrame(() => {
+      ensureCalendarStickyAddButton._raf = 0;
+      syncCalendarStickyAddButton();
+    });
+  };
+  window.addEventListener("scroll", schedule, { passive: true });
+  window.addEventListener("resize", schedule);
+  if (window.visualViewport) {
+    window.visualViewport.addEventListener("resize", schedule);
+    window.visualViewport.addEventListener("scroll", schedule);
+  }
+  const source = document.getElementById("calAddTxBtn");
+  if (source && typeof IntersectionObserver === "function") {
+    const io = new IntersectionObserver(schedule, { threshold: [0, 0.2, 1] });
+    io.observe(source);
+  }
+  if (typeof MutationObserver === "function") {
+    const mo = new MutationObserver(schedule);
+    mo.observe(document.body, { subtree: true, attributes: true, attributeFilter: ["class", "hidden", "aria-expanded"] });
+  }
+  schedule();
 }
 
 ensureCalendarAddTransactionButton();
@@ -10029,13 +10106,19 @@ function shouldOpenAddTxFromCalendarClick(target, cell) {
   if (!target || !cell) return false;
   if (cell.classList.contains("cal-cell--before-start")) return false;
   if (shouldOpenReconcileFromCalendarClick(target, cell)) return false;
-  if (target.closest(".cal-daynum")) return false;
-  if (target.closest(".cal-ledger-metrics")) return false;
+  // The date label is not a control. On a phone it fills most of the card, so
+  // that area opens Add transaction for this date. Desktop still ignores it.
+  if (target.closest(".cal-daynum") && !isMobileCalendarViewport()) return false;
+  if (target.closest(".cal-ledger-metrics")) {
+    if (target.closest(".cal-ledger-metrics.cal-day-balance-hit")) return false;
+    if (!isMobileCalendarViewport()) return false;
+  }
   if (target.closest(".cal-day-tx-line--expected")) return false;
   if (target.closest(".cal-day-start-balance .cal-start-milestone")) return false;
   if (target.closest(".cal-day-start-balance .cal-day-tx-line--start-balance")) return false;
   if (target.closest(".cal-tx-part")) return false;
   if (target.closest(".cal-day-more")) return false;
+  if (target.closest("button, a, input, select, textarea")) return false;
   return true;
 }
 
@@ -10133,6 +10216,45 @@ function bindCalendarCellAddTxClick(cell, iso) {
 }
 
 let calendarPressedTxn = null;
+let calendarPressPoint = null;
+let calendarTapLockAt = 0;
+
+function noteCalendarPress(e) {
+  calendarPressPoint = {
+    x: e.clientX,
+    y: e.clientY,
+    scrollY: window.scrollY || 0,
+    moved: false,
+  };
+}
+
+function noteCalendarPressMove(e) {
+  if (!calendarPressPoint || calendarPressPoint.moved) return;
+  const dx = Math.abs(e.clientX - calendarPressPoint.x);
+  const dy = Math.abs(e.clientY - calendarPressPoint.y);
+  if (dx > 10 || dy > 10) calendarPressPoint.moved = true;
+}
+
+function calendarGestureWasScroll(e) {
+  if (!calendarPressPoint) return false;
+  const dx = Math.abs((e.clientX || 0) - calendarPressPoint.x);
+  const dy = Math.abs((e.clientY || 0) - calendarPressPoint.y);
+  const scrolled = Math.abs((window.scrollY || 0) - calendarPressPoint.scrollY) > 8;
+  return calendarPressPoint.moved || dx > 10 || dy > 10 || scrolled;
+}
+
+function mobileCalendarTapBlocked(e) {
+  if (!isMobileCalendarViewport()) return false;
+  if (Date.now() - calendarTapLockAt < 400) {
+    if (e) e.stopPropagation();
+    return true;
+  }
+  return false;
+}
+
+function markMobileCalendarTap() {
+  if (isMobileCalendarViewport()) calendarTapLockAt = Date.now();
+}
 
 function calendarTxnActionFromTarget(target) {
   if (!target || typeof target.closest !== "function") return null;
@@ -10182,6 +10304,15 @@ function openCalendarTxnAction(action, e) {
 
 function handleCalendarPanelClick(e) {
   if (txAddModal?.classList.contains("modal-overlay--open")) return;
+  if (isMobileCalendarViewport()) {
+    if (document.querySelector(".modal-overlay--open")) return;
+    if (calendarGestureWasScroll(e)) {
+      calendarPressedTxn = null;
+      e.stopPropagation();
+      return;
+    }
+    if (mobileCalendarTapBlocked(e)) return;
+  }
   const grid = document.getElementById("calendarGrid");
   // A press that starts on a transaction wins even if a calendar reflow moves
   // the balance row under the cursor before mouseup.
@@ -10193,12 +10324,14 @@ function handleCalendarPanelClick(e) {
   }
   const action = calendarTxnActionFromTarget(e.target) || pressed;
   if (action) {
+    markMobileCalendarTap();
     openCalendarTxnAction(action, e);
     return;
   }
 
   const startBalPill = e.target.closest(".cal-ledger-metrics .cal-balance-status-pill--starting");
   if (startBalPill && grid.contains(startBalPill)) {
+    markMobileCalendarTap();
     e.preventDefault();
     e.stopPropagation();
     const aid = startBalPill.dataset.accountId;
@@ -10210,6 +10343,7 @@ function handleCalendarPanelClick(e) {
 
   const startBalLine = e.target.closest(".cal-day-start-balance .cal-start-milestone, .cal-day-start-balance .cal-day-tx-line--start-balance");
   if (startBalLine && grid.contains(startBalLine)) {
+    markMobileCalendarTap();
     e.preventDefault();
     e.stopPropagation();
     const aid = startBalLine.dataset.accountId;
@@ -10225,12 +10359,14 @@ function handleCalendarPanelClick(e) {
   if (!iso) return;
 
   if (activateCalendarBalanceHit(e.target, cell)) {
+    markMobileCalendarTap();
     e.preventDefault();
     e.stopPropagation();
     return;
   }
 
   if (!shouldOpenAddTxFromCalendarClick(e.target, cell)) return;
+  markMobileCalendarTap();
   openCalendarDayAddTransaction(iso, e);
 }
 
@@ -10244,9 +10380,12 @@ function bindCalendarPanelClickRouting() {
     "pointerdown",
     (e) => {
       calendarPressedTxn = calendarTxnActionFromTarget(e.target);
+      noteCalendarPress(e);
     },
     true
   );
+  panel.addEventListener("pointermove", noteCalendarPressMove, true);
+  panel.addEventListener("touchmove", noteCalendarPressMove, { capture: true, passive: true });
   panel.addEventListener("click", handler, true);
 }
 bindCalendarPanelClickRouting();

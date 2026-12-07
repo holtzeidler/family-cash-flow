@@ -1,0 +1,44 @@
+/* Phone-only: day cards accept taps on their unused area, and Add transaction
+   stays reachable after the toolbar copy scrolls away. Desktop rules stay in styles.css. */
+@media (max-width: 768px) {
+  body[data-bw-view="calendar"] .calendar--mobile .cal-cell:not(.cal-cell--before-start) .cal-daynum,
+  body[data-bw-view="calendar"] .calendar--mobile .cal-cell:not(.cal-cell--before-start) .cal-cell-stack,
+  body[data-bw-view="calendar"] .calendar--mobile .cal-cell:not(.cal-cell--before-start) .cal-forecast-note {
+    cursor: pointer;
+    touch-action: manipulation;
+  }
+
+  body[data-bw-view="calendar"] .cal-add-tx-sticky {
+    position: fixed;
+    z-index: 40;
+    left: 50%;
+    right: auto;
+    transform: translateX(-50%);
+    bottom: calc(12px + env(safe-area-inset-bottom, 0px));
+    display: none;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    min-height: 44px;
+    max-width: calc(100vw - 32px - env(safe-area-inset-left, 0px) - env(safe-area-inset-right, 0px));
+    margin: 0;
+    padding: 10px 14px;
+    border-radius: 12px;
+    border: 1px solid rgba(4, 120, 87, 0.28);
+    background: rgba(4, 120, 87, 0.07);
+    color: rgba(11, 61, 46, 0.94);
+    box-shadow: 0 8px 22px rgba(15, 23, 42, 0.16);
+    font-size: 14px;
+    font-weight: 650;
+    line-height: 1.2;
+    white-space: nowrap;
+  }
+
+  body[data-bw-view="calendar"] .cal-add-tx-sticky:not([hidden]) {
+    display: inline-flex;
+  }
+
+  body[data-bw-view="calendar"].cal-add-tx-sticky-on .calendar--mobile {
+    padding-bottom: calc(68px + env(safe-area-inset-bottom, 0px));
+  }
+}
