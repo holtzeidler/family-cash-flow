@@ -490,15 +490,15 @@
         '<div class="preview-cash">' +
         warnMark() +
         '<div class="preview-cash__body">' +
-        '<p class="preview-cash__gap" id="previewCashWarning">Your forecast drops to <strong id="previewLowBalance">' +
+        '<p class="preview-cash__gap" id="previewCashWarning">Your forecast drops to <span class="preview-cash__figure"><strong id="previewLowBalance">' +
         wholeMoney(model.low.end) +
-        '</strong> on <span id="previewCashDate">' +
+        '</strong><span class="preview-cash__when"> on ' +
         escapeHtml(when) +
-        '</span> — <span id="previewBufferGap">' +
+        '</span></span><span class="preview-cash__explain"> — <span id="previewBufferGap">' +
         wholeMoney(gap) +
         " below your " +
         wholeMoney(BUFFER) +
-        " safety buffer.</span></p>" +
+        " safety buffer.</span></span></p>" +
         "</div></div>";
     } else {
       banner.className = "calendar-low-balance calendar-low-balance--sidebar calendar-low-balance--inset is-muted is-suggestion";
@@ -507,9 +507,9 @@
         '<p class="preview-cash__kicker">Above your buffer</p>' +
         '<p class="preview-cash__date"><strong id="previewLowBalance">' +
         wholeMoney(model.low.end) +
-        "</strong> on " +
+        '</strong><span class="preview-cash__when"> on ' +
         escapeHtml(when) +
-        '</p><p class="preview-cash__gap" id="previewBufferGap">' +
+        '</span></p><p class="preview-cash__gap" id="previewBufferGap">' +
         wholeMoney(gap) +
         " above your " +
         wholeMoney(BUFFER) +
