@@ -15067,8 +15067,17 @@ function registerProjectionAnnotationPlugins() {
         if (px < chartArea.left - 4 || px > chartArea.right + 4) continue;
 
         const isInflow = ann.kind === "inflow";
-        const dot = isInflow ? "rgba(4, 120, 87, 0.88)" : "rgba(167, 55, 68, 0.82)";
-        const ring = isInflow ? "rgba(4, 120, 87, 0.1)" : "rgba(167, 55, 68, 0.1)";
+        const isNeutral = ann.kind === "neutral";
+        const dot = isNeutral
+          ? "rgba(71, 85, 105, 0.82)"
+          : isInflow
+            ? "rgba(4, 120, 87, 0.88)"
+            : "rgba(167, 55, 68, 0.82)";
+        const ring = isNeutral
+          ? "rgba(71, 85, 105, 0.12)"
+          : isInflow
+            ? "rgba(4, 120, 87, 0.1)"
+            : "rgba(167, 55, 68, 0.1)";
 
         // Halo + dot
         ctx.beginPath();
@@ -15128,7 +15137,11 @@ function registerProjectionAnnotationPlugins() {
 
         // Subtle leader from the point to the chip.
         ctx.save();
-        ctx.strokeStyle = isInflow ? "rgba(4, 120, 87, 0.35)" : "rgba(185, 28, 28, 0.38)";
+        ctx.strokeStyle = isNeutral
+          ? "rgba(71, 85, 105, 0.35)"
+          : isInflow
+            ? "rgba(4, 120, 87, 0.35)"
+            : "rgba(185, 28, 28, 0.38)";
         ctx.lineWidth = 1.1;
         const chipCx = chipX <= px ? chipX + chipW : chipX;
         const chipCy = chipY + chipH / 2;
@@ -15139,8 +15152,16 @@ function registerProjectionAnnotationPlugins() {
         ctx.restore();
 
         // Chip background
-        const bg = isInflow ? "rgba(236, 253, 245, 0.96)" : "rgba(254, 242, 242, 0.96)";
-        const bd = isInflow ? "rgba(4, 120, 87, 0.28)" : "rgba(185, 28, 28, 0.3)";
+        const bg = isNeutral
+          ? "rgba(248, 250, 252, 0.98)"
+          : isInflow
+            ? "rgba(236, 253, 245, 0.96)"
+            : "rgba(254, 242, 242, 0.96)";
+        const bd = isNeutral
+          ? "rgba(148, 163, 184, 0.45)"
+          : isInflow
+            ? "rgba(4, 120, 87, 0.28)"
+            : "rgba(185, 28, 28, 0.3)";
         drawRoundedRect(ctx, chipX, chipY, chipW, chipH, radius);
         ctx.fillStyle = bg;
         ctx.fill();
@@ -15151,15 +15172,27 @@ function registerProjectionAnnotationPlugins() {
         ctx.textAlign = "center";
         if (caption) {
           ctx.font = fontMain;
-          ctx.fillStyle = isInflow ? "rgba(6, 78, 59, 0.92)" : "rgba(127, 29, 29, 0.9)";
+          ctx.fillStyle = isNeutral
+            ? "rgba(30, 41, 59, 0.9)"
+            : isInflow
+              ? "rgba(6, 78, 59, 0.92)"
+              : "rgba(127, 29, 29, 0.9)";
           ctx.textBaseline = "middle";
           ctx.fillText(label, chipX + chipW / 2, chipY + 11);
           ctx.font = fontCap;
-          ctx.fillStyle = isInflow ? "rgba(6, 95, 70, 0.62)" : "rgba(130, 40, 40, 0.65)";
+          ctx.fillStyle = isNeutral
+            ? "rgba(71, 85, 105, 0.72)"
+            : isInflow
+              ? "rgba(6, 95, 70, 0.62)"
+              : "rgba(130, 40, 40, 0.65)";
           ctx.fillText(caption, chipX + chipW / 2, chipY + 23);
         } else {
           ctx.font = fontMain;
-          ctx.fillStyle = isInflow ? "rgba(6, 78, 59, 0.92)" : "rgba(127, 29, 29, 0.9)";
+          ctx.fillStyle = isNeutral
+            ? "rgba(30, 41, 59, 0.9)"
+            : isInflow
+              ? "rgba(6, 78, 59, 0.92)"
+              : "rgba(127, 29, 29, 0.9)";
           ctx.textBaseline = "middle";
           ctx.fillText(label, chipX + chipW / 2, chipY + chipH / 2);
         }
@@ -25333,13 +25366,108 @@ function destroyReportsSafeTransferChart() {
   }
 }
 
+/** Days with a real projected balance on or after the starting balance. Missing balances are omitted. */
+function safeToMoveRowsFromDaily(daily, earliestStartIso) {
+  const out = [];
+  for (const row of daily || []) {
+    const iso = normalizeIsoDate(row?.date) || String(row?.date || "").slice(0, 10);
+    if (!iso) continue;
+    if (earliestStartIso && iso < earliestStartIso) continue;
+    if (row?.total_balance == null || row.total_balance === "") continue;
+    const balance = Number(row.total_balance);
+    if (!Number.isFinite(balance)) continue;
+    out.push({ date: iso, balance });
+  }
+  return out;
+}
+
+/**
+ * Extra cash that can leave checking on each day and still leave every later
+ * projected balance at or above the preferred checking balance.
+ * Upcoming bills are already in those balances, so a high day before a bill
+ * cannot offer more than the tightest later day allows.
+ * A missing balance stays null. A real zero is kept.
+ */
 function computeSafeToTransferSeries(daily, floor) {
+  const floorN = Number(floor);
   const items = daily || [];
-  return items.map((d) => {
-    const projectedBalance = Number(d?.total_balance ?? NaN);
-    if (!Number.isFinite(projectedBalance)) return 0;
-    return Math.max(0, projectedBalance - floor);
-  });
+  const available = new Array(items.length).fill(null);
+  if (!Number.isFinite(floorN)) return available;
+  let runningMin = null;
+  for (let i = items.length - 1; i >= 0; i--) {
+    const balance = Number(items[i]?.total_balance ?? items[i]?.balance);
+    if (!Number.isFinite(balance)) continue;
+    runningMin = runningMin == null ? balance : Math.min(runningMin, balance);
+    available[i] = Math.max(0, runningMin - floorN);
+  }
+  return available;
+}
+
+function summarizeSafeToMove(series) {
+  const values = (series || []).filter((value) => Number.isFinite(value));
+  if (!values.length) return null;
+  const total = values.reduce((sum, value) => sum + value, 0);
+  return {
+    most: Math.max(...values),
+    least: Math.min(...values),
+    average: total / values.length,
+    count: values.length,
+  };
+}
+
+function safeToMoveRecoveryLine(iso, income) {
+  const when = fmtMonthDay(iso);
+  if (!when) return "";
+  const desc = String(income?.description || "").trim();
+  if (/paycheck|pay\s*check|salary|payroll|\bwages\b|direct deposit/i.test(desc)) {
+    return `Extra cash becomes available after your ${when} paycheck.`;
+  }
+  if (desc) return `Extra cash becomes available after ${desc} on ${when}.`;
+  return `Extra cash becomes available on ${when}.`;
+}
+
+function describeSafeToMove(rows, series, floor, recoveryIncome) {
+  const floorN = Number(floor);
+  const belowIdx = (rows || []).findIndex((row) => Number.isFinite(floorN) && row.balance < floorN - 0.005);
+  const tightIdx = (series || []).findIndex((value) => Number.isFinite(value) && value <= 0.5);
+  const recoveryIdx =
+    tightIdx >= 0
+      ? (series || []).findIndex((value, idx) => idx > tightIdx && Number.isFinite(value) && value > 0.5)
+      : -1;
+  const recoveryLine = recoveryIdx >= 0 ? safeToMoveRecoveryLine(rows[recoveryIdx]?.date, recoveryIncome) : "";
+  if (belowIdx >= 0) {
+    return {
+      summaryLead: `Your projected balance drops below your preferred checking balance on ${fmtMonthDay(rows[belowIdx].date)}.`,
+      summaryNote: "",
+      recoveryLine,
+      annotations: [],
+      anyBelowBuffer: true,
+    };
+  }
+  if (tightIdx >= 0) {
+    return {
+      summaryLead: `No extra cash available to move on ${fmtMonthDay(rows[tightIdx].date)}.`,
+      summaryNote:
+        "$0 available to move means there is no extra cash to transfer while maintaining your preferred checking balance. It does not mean your account is empty.",
+      recoveryLine,
+      annotations: [
+        {
+          idx: tightIdx,
+          value: Number(series[tightIdx] || 0),
+          label: "No extra cash",
+          kind: "neutral",
+        },
+      ],
+      anyBelowBuffer: false,
+    };
+  }
+  return {
+    summaryLead: rows.length ? "Extra cash stays available through this range." : "",
+    summaryNote: "",
+    recoveryLine: "",
+    annotations: [],
+    anyBelowBuffer: false,
+  };
 }
 
 function mapObligationGroup(description, category) {
@@ -25499,7 +25627,11 @@ function computePressureRecoveryLabel(daily, impactIso, afterBal) {
     };
   }
   for (let j = idx + 1; j < rows.length; j++) {
-    const b = Number(rows[j].total_balance ?? 0);
+    const iso = norm(rows[j].date);
+    if (!iso || isDateBeforeEarliestStartingBalance(iso)) continue;
+    if (rows[j].total_balance == null || rows[j].total_balance === "") continue;
+    const b = Number(rows[j].total_balance);
+    if (!Number.isFinite(b)) continue;
     if (b >= target) {
       return {
         label: `Recovers ${fmtMonthDay(norm(rows[j].date))}`,
@@ -25774,13 +25906,15 @@ function compareSafeToTransferTodayVsFuture(daily, floor, options = {}) {
   const series = computeSafeToTransferSeries(rows.map((row) => ({ total_balance: row.balance })), floor);
   const currentIndex = rows.findIndex((row) => row.date >= referenceIso);
   if (currentIndex < 0) return null;
-  const currentAmount = Number(series[currentIndex] || 0);
+  const currentAmount = Number(series[currentIndex]);
+  if (!Number.isFinite(currentAmount)) return null;
   const incomes = collectForecastOccurrencesInRange(rows[currentIndex].date, rows[rows.length - 1].date, ["income"]);
   const nextIncome = incomes.find((row) => row.date > rows[currentIndex].date);
   if (!nextIncome) return null;
   const futureIndex = rows.findIndex((row) => row.date >= nextIncome.date);
   if (futureIndex < 0) return null;
-  const futureAmount = Number(series[futureIndex] || 0);
+  const futureAmount = Number(series[futureIndex]);
+  if (!Number.isFinite(futureAmount)) return null;
   const gain = futureAmount - currentAmount;
   const meaningfulGain = gain >= 100 || (currentAmount > 0 && gain >= currentAmount * 0.1);
   if (!meaningfulGain) return null;
@@ -25807,7 +25941,7 @@ function getBestTransferDay(daily, floor, options = {}) {
   const series = computeSafeToTransferSeries(rows.map((row) => ({ total_balance: row.balance })), floor);
   for (let i = 0; i < rows.length; i++) {
     if (rows[i].date < referenceIso) continue;
-    if (series[i] <= 0) continue;
+    if (!Number.isFinite(series[i]) || series[i] <= 0) continue;
     let staysAboveFloor = true;
     for (let j = i; j < rows.length; j++) {
       if (rows[j].balance < floor) {
@@ -26227,246 +26361,123 @@ function pickReportsSafeTransferDriver(entries, kind) {
   return matches[0] || null;
 }
 
-function buildReportsSafeTransferNarrative(items, series, floor) {
-  const rows = Array.isArray(items) ? items : [];
-  const labels = rows.map((row) => String(row?.date || ""));
-  if (!rows.length || !series.length || !labels[0] || !labels[labels.length - 1]) return null;
+function buildReportsSafeTransferNarrative(items, series, floor, recoveryIncome) {
+  const described = describeSafeToMove(items, series, floor, recoveryIncome);
+  return {
+    summaryLead: described.summaryLead,
+    summaryNote: described.summaryNote,
+    recoveryLine: described.recoveryLine,
+    cards: [],
+    annotations: described.annotations,
+    anyBelowBuffer: described.anyBelowBuffer,
+  };
+}
 
-  const occByIso = buildRiskOccurrencesIndex(labels[0], labels[labels.length - 1]);
-  const peakIdx = series.reduce((best, value, idx, arr) => (value > arr[best] ? idx : best), 0);
-  const lowIdx = series.reduce((best, value, idx, arr) => (value < arr[best] ? idx : best), 0);
-  const firstZeroIdx = series.findIndex((value) => Number(value || 0) <= 0.5);
-  const recoveryIdx =
-    firstZeroIdx >= 0 ? series.findIndex((value, idx) => idx > firstZeroIdx && Number(value || 0) > 0.5) : -1;
-
-  const peakIso = labels[peakIdx];
-  const lowIso = labels[lowIdx];
-  const peakValue = Number(series[peakIdx] || 0);
-  const lowValue = Number(series[lowIdx] || 0);
-  const lowEvents = occByIso.get(lowIso) || [];
-  const lowExpense = pickReportsSafeTransferDriver(lowEvents, "expense");
-
-  if (firstZeroIdx >= 0) {
-    const zeroIso = labels[firstZeroIdx];
-    const zeroEvents = occByIso.get(zeroIso) || [];
-    const zeroExpense = pickReportsSafeTransferDriver(zeroEvents, "expense");
-    const recoveryIso = recoveryIdx >= 0 ? labels[recoveryIdx] : "";
-    const recoveryEvents = recoveryIdx >= 0 ? occByIso.get(recoveryIso) || [] : [];
-    const recoveryIncome = pickReportsSafeTransferDriver(recoveryEvents, "income");
-
-    const payer = zeroExpense ? String(zeroExpense.description || "").trim() : "";
-    const summaryLead = payer
-      ? `Safe to Move reaches $0 on ${fmtMonthDay(zeroIso)} after ${payer} clears.`
-      : `Safe to Move reaches $0 on ${fmtMonthDay(zeroIso)}.`;
-    const summaryNote =
-      "$0 means your projected balance has reached your minimum balance — not that your account is empty.";
-    let recoveryLine = "";
-    if (recoveryIdx >= 0 && recoveryIso) {
-      if (recoveryIncome && String(recoveryIncome.description || "").trim()) {
-        const rn = String(recoveryIncome.description || "").trim();
-        recoveryLine = `Safe to Move returns after ${rn} on ${fmtMonthDay(recoveryIso)}.`;
-      } else {
-        recoveryLine = `Safe to Move goes back above $0 around ${fmtMonthDay(recoveryIso)}.`;
-      }
-    }
-
-    const cards = [
-      {
-        label: "What happened",
-        text: `Your safe to move reaches $0 on ${fmtMonthDay(zeroIso)}.`,
-      },
-      {
-        label: "Why",
-        text: payer
-          ? `The ${payer} payment uses the remaining cushion above your minimum balance.`
-          : "Scheduled outflows use the cushion above your minimum balance.",
-      },
-      {
-        label: "What to watch",
-        text: "Avoid transferring additional money out before new income arrives.",
-      },
-    ];
-    const annotations = [
-      {
-        idx: firstZeroIdx,
-        value: Number(series[firstZeroIdx] || 0),
-        label: zeroExpense ? truncate(zeroExpense.description, 18) : "Hits $0",
-        kind: "outflow",
-      },
-    ];
-    if (recoveryIdx >= 0) {
-      annotations.push({
-        idx: recoveryIdx,
-        value: Number(series[recoveryIdx] || 0),
-        label: recoveryIncome ? truncate(recoveryIncome.description, 18) : "Rebuilds",
-        kind: "inflow",
-      });
-    }
-    return {
-      summaryLead,
-      summaryNote,
-      recoveryLine,
-      cards,
-      annotations,
-    };
+function syncSafeToMoveRangeNote(text) {
+  const stats = document.getElementById("reportsSafeTransferStats");
+  if (!stats) return;
+  let note = document.getElementById("reportsSafeTransferRangeNote");
+  if (!text) {
+    if (note) note.hidden = true;
+    return;
   }
-
-  const summaryLead =
-    peakIdx !== lowIdx
-      ? `Highest safe to move sits near ${fmtMonthDay(peakIso)} (${fmtMoneyCompactTile(peakValue)}), narrowing to ${fmtMoneyCompactTile(
-          lowValue
-        )} by ${fmtMonthDay(lowIso)}.`
-      : `Safe to Move stays near ${fmtMoneyCompactTile(peakValue)} across this window.`;
-
-  const cards = [
-    {
-      label: "What happened",
-      text:
-        peakIdx !== lowIdx
-          ? `The most you can move peaks around ${fmtMonthDay(peakIso)} (${fmtMoneyCompactTile(peakValue)}).`
-          : `Safe to Move stays available across this forecast.`,
-    },
-    {
-      label: "Why",
-      text: lowExpense
-        ? `${lowExpense.description} (${fmtMoneyCompactTile(-Math.abs(Number(lowExpense.amount || 0)))}) is the main reason it tightens on ${fmtMonthDay(lowIso)}.`
-        : "Upcoming bills lower how much can leave checking while keeping your minimum balance.",
-    },
-    {
-      label: "What to watch",
-      text:
-        lowValue <= Math.max(250, peakValue * 0.2)
-          ? `Bigger transfers are safer earlier in this window—before safe to move narrows ${peakIdx !== lowIdx ? `around ${fmtMonthDay(lowIso)}` : ""}.`
-          : `Your minimum balance stays protected; timing stays flexible unless you add new bills.`,
-    },
-  ];
-  const annotations = [];
-  if (peakValue > 0) {
-    annotations.push({
-      idx: peakIdx,
-      value: peakValue,
-      label: "Peak",
-      kind: "inflow",
-    });
+  if (!note) {
+    note = document.createElement("p");
+    note.id = "reportsSafeTransferRangeNote";
+    note.className = "projection-chart-range-note";
+    stats.before(note);
   }
-  if (lowIdx !== peakIdx) {
-    annotations.push({
-      idx: lowIdx,
-      value: lowValue,
-      label: lowExpense ? truncate(lowExpense.description, 18) : "Lowest point",
-      kind: "outflow",
-    });
+  note.textContent = text;
+  note.hidden = false;
+}
+
+function setSafeToMoveChartEmpty(message) {
+  const emptyEl = document.getElementById("reportsSafeTransferEmpty");
+  const canvas = document.getElementById("reportsSafeTransferCanvas");
+  const wrap = emptyEl?.closest(".projection-chart-wrap");
+  if (emptyEl) {
+    emptyEl.style.display = message ? "flex" : "none";
+    emptyEl.textContent = message || "";
   }
-  return { summaryLead, cards, annotations };
+  wrap?.classList.toggle("projection-chart-wrap--compact-empty", !!message);
+  if (canvas) canvas.style.display = message ? "none" : "";
+}
+
+function safeToMoveEmptyMessage() {
+  const earliest = getFamilyEarliestStartingBalanceIso();
+  const range = readReportsDateRange();
+  if (!earliest) return "Add a starting balance before Safe to Move can show extra cash.";
+  if (range.endIso && range.endIso < earliest) {
+    return `Your balance forecast starts on ${formatChartRangeLongLabel(earliest)}. This range is before that, so there is no extra cash to calculate.`;
+  }
+  return `There isn't enough forecast in this range yet. Your balance forecast starts on ${formatChartRangeLongLabel(earliest)}.`;
 }
 
 function drawReportsSafeTransferChart(daily) {
   const canvas = document.getElementById("reportsSafeTransferCanvas");
-  const emptyEl = document.getElementById("reportsSafeTransferEmpty");
   const statsEl = document.getElementById("reportsSafeTransferStats");
   if (!canvas || typeof Chart === "undefined") return;
   destroyReportsSafeTransferChart();
   const floor = readStoredMinBalanceThresholdForReports();
-  const items = daily || [];
-  if (items.length < 2) {
-    if (emptyEl) {
-      emptyEl.style.display = "flex";
-      const earliest = getFamilyEarliestStartingBalanceIso();
-      const range = readReportsDateRange();
-      emptyEl.textContent =
-        !items.length && earliest && range.endIso && range.endIso < earliest
-          ? `This range ends before your starting balance on ${formatChartRangeLongLabel(earliest)}.`
-          : items.length
-            ? "Not enough projection days."
-            : "No projection data.";
-    }
+  const earliest = getFamilyEarliestStartingBalanceIso();
+  const rows = safeToMoveRowsFromDaily(daily, earliest);
+  if (floor == null) {
+    setSafeToMoveChartEmpty("Set a preferred checking balance in Settings to see Safe to Move.");
+    syncSafeToMoveRangeNote("");
     if (statsEl) statsEl.innerHTML = "";
     renderReportsSafeTransferNarrative(null);
     return;
   }
-  if (floor == null) {
-    if (emptyEl) {
-      emptyEl.style.display = "flex";
-      emptyEl.textContent = "Set a minimum balance in Settings to see Safe to Move.";
-    }
-    if (statsEl) {
-      statsEl.innerHTML =
-        '<p class="meta reports-safe-transfer-meta">Safe to Move uses your saved minimum balance across the forecast range.</p>';
-    }
+  if (!rows.length) {
+    setSafeToMoveChartEmpty(safeToMoveEmptyMessage());
+    syncSafeToMoveRangeNote("");
+    if (statsEl) statsEl.innerHTML = "";
     renderReportsSafeTransferNarrative(null);
     return;
   }
-  if (emptyEl) emptyEl.style.display = "none";
-  const labels = items.map((d) => d.date);
-  const series = computeSafeToTransferSeries(items, floor);
-  const narrative = buildReportsSafeTransferNarrative(items, series, floor);
-  const allZero = series.every((v) => !Number.isFinite(v) || v <= 0);
-  if (allZero) {
-    if (emptyEl) {
-      emptyEl.style.display = "flex";
-      emptyEl.textContent = "No Safe to Move above your minimum balance in this range.";
-    }
-    if (statsEl) {
-      statsEl.innerHTML =
-        '<p class="meta reports-safe-transfer-meta">Projected checking stays at or below your saved minimum balance for these dates.</p>';
-    }
-    renderReportsSafeTransferNarrative({
-      summaryLead:
-        "Safe to Move stays at $0 for this entire range—checking is projected at your minimum balance before any transfers.",
-      summaryNote:
-        "$0 means no cushion above your minimum balance yet, not necessarily an empty bank account.",
-      cards: [
-        {
-          label: "What happened",
-          text: "Safe to Move does not climb above $0 anywhere in this window.",
-        },
-        {
-          label: "Why",
-          text: "Bills scheduled in this forecast use the cushion that would normally be above your minimum balance.",
-        },
-        {
-          label: "What to watch",
-          text: "Wait for the next paycheck or add a buffer before moving more money out of checking.",
-        },
-      ],
-    });
-    return;
+  const series = computeSafeToTransferSeries(rows.map((row) => ({ total_balance: row.balance })), floor);
+  const stats = summarizeSafeToMove(series);
+  const requested = readReportsDateRange();
+  const clipped = !!(requested.start && rows[0].date > requested.start);
+  syncSafeToMoveRangeNote(
+    clipped
+      ? `Showing ${formatChartRangeLongLabel(rows[0].date)} – ${formatChartRangeLongLabel(rows[rows.length - 1].date)}. Earlier dates are before your starting balance.`
+      : ""
+  );
+  const tightIdx = series.findIndex((value) => Number.isFinite(value) && value <= 0.5);
+  const recoveryIdx =
+    tightIdx >= 0 ? series.findIndex((value, idx) => idx > tightIdx && Number.isFinite(value) && value > 0.5) : -1;
+  let recoveryIncome = null;
+  if (recoveryIdx >= 0) {
+    const occ = buildRiskOccurrencesIndex(rows[0].date, rows[rows.length - 1].date);
+    recoveryIncome = pickReportsSafeTransferDriver(occ.get(rows[recoveryIdx].date) || [], "income");
   }
-  const hi = Math.max(...series);
-  const lo = Math.min(...series);
-  const avg = series.reduce((a, b) => a + b, 0) / series.length;
-  const loTight = Number.isFinite(lo) && lo <= 0.55;
-  const hiStrong = Number.isFinite(hi) && hi >= 500;
-  if (statsEl) {
+  const narrative = buildReportsSafeTransferNarrative(rows, series, floor, recoveryIncome);
+  setSafeToMoveChartEmpty("");
+  const belowClass = narrative.anyBelowBuffer ? " reports-safe-stats__tile--below" : "";
+  if (statsEl && stats) {
+    const tile = (label, amount, extra) => `
+      <div class="reports-safe-stats__tile${extra || ""}">
+        <span class="reports-safe-stats__label">${escapeHtml(label)}</span>
+        <span class="reports-safe-stats__amount">${escapeHtml(fmtMoneyCompactTile(amount))}</span>
+      </div>`;
     statsEl.innerHTML = `<div class="reports-safe-stats">
-      <div class="reports-safe-stats__tile${hiStrong ? " reports-safe-stats__tile--high" : ""}">
-        <span class="reports-safe-stats__label">Highest safe to move</span>
-        <span class="reports-safe-stats__amount">${fmtMoneyCompactTile(hi)}</span>
-      </div>
-      <div class="reports-safe-stats__tile${loTight ? " reports-safe-stats__tile--atfloor" : ""}">
-        <span class="reports-safe-stats__label">Lowest safe to move</span>
-        <span class="reports-safe-stats__amount">${fmtMoneyCompactTile(lo)}</span>
-      </div>
-      <div class="reports-safe-stats__tile">
-        <span class="reports-safe-stats__label">Typical safe to move</span>
-        <span class="reports-safe-stats__amount">${fmtMoneyCompactTile(avg)}</span>
-      </div>
+      ${tile("Most available to move", stats.most, "")}
+      ${tile("Least available to move", stats.least, belowClass)}
+      ${tile("Average available to move", stats.average, "")}
     </div>`;
   }
   renderReportsSafeTransferNarrative(narrative);
   const ctx = canvas.getContext("2d");
   if (!ctx) return;
-  const dipZeroIdx = series.findIndex((v) => Number(v || 0) <= 0.5);
-  const pointRadii = series.map((_, i) => (i === dipZeroIdx && dipZeroIdx >= 0 ? 6 : 0));
-  const pointBorderWidths = series.map((_, i) => (i === dipZeroIdx && dipZeroIdx >= 0 ? 2.25 : 0));
-  const pointBackgroundColors = series.map((_, i) =>
-    i === dipZeroIdx && dipZeroIdx >= 0 ? "rgba(254, 249, 247, 0.98)" : "rgba(255, 255, 255, 0)",
-  );
+  const labels = rows.map((row) => row.date);
+  const below = rows.map((row) => row.balance < floor - 0.005);
+  const pointRadius = series.map((_, i) => (below[i] || i === tightIdx ? 4 : 0));
   const pointBorderColors = series.map((_, i) =>
-    i === dipZeroIdx && dipZeroIdx >= 0 ? "rgba(185, 28, 28, 0.95)" : "transparent",
+    below[i] ? "rgba(153, 27, 27, 0.9)" : "rgba(71, 85, 105, 0.8)"
   );
-  const yTop = Math.max(...series.map((v) => Number(v) || 0));
-  const suggestedMax = Math.max(800, yTop * 1.12);
+  const yTop = Math.max(0, ...series.map((value) => (Number.isFinite(value) ? value : 0)));
+  const suggestedMax = Math.max(100, yTop * 1.12);
   reportsSafeTransferChartInstance = new Chart(ctx, {
     type: "line",
     data: {
@@ -26475,26 +26486,16 @@ function drawReportsSafeTransferChart(daily) {
         {
           label: "Safe to Move",
           data: series,
-          borderColor: "rgba(11, 61, 46, 0.92)",
-          borderWidth: 2.85,
+          borderColor: "rgba(11, 61, 46, 0.88)",
+          borderWidth: 2.25,
           fill: true,
-          backgroundColor: ({ chart }) => {
-            const { ctx: c, chartArea } = chart;
-            if (!chartArea) return "rgba(22, 101, 71, 0.12)";
-            const top = chartArea.top;
-            const bot = chartArea.bottom;
-            const gr = c.createLinearGradient(0, top, 0, bot);
-            gr.addColorStop(0, "rgba(22, 101, 71, 0.18)");
-            gr.addColorStop(0.65, "rgba(22, 101, 71, 0.06)");
-            gr.addColorStop(1, "rgba(22, 101, 71, 0)");
-            return gr;
-          },
+          backgroundColor: "rgba(11, 61, 46, 0.05)",
           tension: 0.1,
-          pointRadius: pointRadii,
-          pointHoverRadius: series.map((_, i) => (pointRadii[i] ? 8 : 5)),
-          pointHitRadius: series.map((_, i) => (pointRadii[i] ? 14 : 8)),
-          pointBorderWidth: pointBorderWidths,
-          pointBackgroundColor: pointBackgroundColors,
+          pointRadius,
+          pointHoverRadius: pointRadius.map((radius) => (radius ? 6 : 4)),
+          pointHitRadius: 8,
+          pointBorderWidth: pointRadius.map((radius) => (radius ? 2 : 0)),
+          pointBackgroundColor: "rgba(255, 255, 255, 0.96)",
           pointBorderColor: pointBorderColors,
         },
       ],
@@ -26505,17 +26506,21 @@ function drawReportsSafeTransferChart(daily) {
       plugins: {
         legend: { display: false },
         balanceAnnotations: {
-          annotations: Array.isArray(narrative?.annotations) ? narrative.annotations.slice(0, 2) : [],
+          annotations: Array.isArray(narrative?.annotations) ? narrative.annotations.slice(0, 1) : [],
           todayIdx: -1,
-          floor: 0,
-          floorDrawLine: true,
-          floorLabel: "Minimum balance reached",
+          floor: null,
+          floorDrawLine: false,
           todayBal: null,
         },
         tooltip: {
           callbacks: {
-            title: (t) => formatProjectionTooltipDate(labels[t[0]?.dataIndex ?? 0]),
-            label: (c) => ` Safe to Move ${fmtMoneyCompactTile(c.parsed.y)}`,
+            title: (items) => formatProjectionTooltipDate(labels[items[0]?.dataIndex ?? 0]),
+            label: (item) => {
+              const i = item.dataIndex ?? 0;
+              if (below[i]) return " Below your preferred checking balance";
+              if (Number(item.parsed.y) <= 0.5) return " No extra cash available to move";
+              return ` Available to move ${fmtMoneyCompactTile(item.parsed.y)}`;
+            },
           },
         },
       },
@@ -26526,8 +26531,13 @@ function drawReportsSafeTransferChart(daily) {
             maxRotation: 0,
             autoSkip: true,
             maxTicksLimit: 8,
-            font: { size: 10, weight: "600" },
-            color: "rgba(71, 85, 105, 0.74)",
+            font: { size: 11, weight: "600" },
+            color: "rgba(30, 41, 59, 0.78)",
+            callback: function (tickValue) {
+              const lbl = typeof tickValue === "number" ? labels[tickValue] : tickValue;
+              if (lbl == null || lbl === "") return "";
+              return formatProjectionAxisDate(String(lbl));
+            },
           },
         },
         y: {
@@ -26535,9 +26545,11 @@ function drawReportsSafeTransferChart(daily) {
           suggestedMax,
           grid: { color: "rgba(100, 116, 139, 0.1)", drawBorder: false },
           ticks: {
-            font: { size: 10, weight: "600" },
-            color: "rgba(71, 85, 105, 0.72)",
-            callback: (v) => "$" + formatChartMoneyShort(v),
+            font: { size: 11, weight: "600" },
+            color: "rgba(30, 41, 59, 0.78)",
+            callback: (value) =>
+              "$" +
+              Number(value).toLocaleString(undefined, { maximumFractionDigits: 0, minimumFractionDigits: 0 }),
           },
         },
       },
@@ -26809,7 +26821,9 @@ function setRiskCalendarNavBusy(busy) {
 }
 
 function riskHeatmapDayBalance(row) {
-  if (!row || row.total_balance == null) return null;
+  if (!row || row.total_balance == null || row.total_balance === "") return null;
+  const iso = normalizeIsoDate(row.date) || String(row.date || "").slice(0, 10);
+  if (iso && isDateBeforeEarliestStartingBalance(iso)) return null;
   const bal = Number(row.total_balance);
   return Number.isFinite(bal) ? bal : null;
 }
@@ -28097,7 +28111,14 @@ function renderReportsCashPressure(daily) {
   const statLowBal = document.getElementById("reportsPressureStatLowBal");
   if (!body) return;
   body.innerHTML = "";
-  const balByDate = new Map((daily || []).map((d) => [String(d.date), Number(d.total_balance ?? 0)]));
+  const balByDate = new Map();
+  for (const row of daily || []) {
+    const iso = normalizeIsoDate(row?.date) || String(row?.date || "").slice(0, 10);
+    if (!iso || isDateBeforeEarliestStartingBalance(iso)) continue;
+    if (row?.total_balance == null || row.total_balance === "") continue;
+    const balance = Number(row.total_balance);
+    if (Number.isFinite(balance)) balByDate.set(iso, balance);
+  }
   const todayIso = toISODate(new Date());
   const horizon = new Date();
   horizon.setDate(horizon.getDate() + 90);
