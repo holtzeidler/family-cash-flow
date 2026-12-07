@@ -1855,3 +1855,83 @@ body.landing-page:not(.learn-page) .home-benefits__more a{
   }
 }
 
+/* Signed-in visitors already have an account. Trial and setup lines stay for guests. */
+html[data-bw-home-auth="in"] body.landing-page:not(.learn-page) .landing-hero__trial,
+html[data-bw-home-auth="in"] body.landing-page:not(.learn-page) .landing-hero__microtrust,
+html[data-bw-home-auth="in"] body.landing-page:not(.learn-page) .home-close .landing-offer__footnote{
+  display: none;
+}
+
+/* Desktop homepage type and comparison card. Mobile rules under 900px stay as approved.
+   Sizes and layout stay; weights follow the mobile hierarchy. */
+@media (min-width: 900px){
+  body.landing-page:not(.learn-page) .landing-hero__kicker{
+    font-weight: 500;
+  }
+  body.landing-page:not(.learn-page) .landing-hero__sub,
+  body.landing-page:not(.learn-page) .home-next__body,
+  body.landing-page:not(.learn-page) .home-benefits__text,
+  body.landing-page:not(.learn-page) .landing-hero__trial,
+  body.landing-page:not(.learn-page) .landing-hero__microtrust,
+  body.landing-page:not(.learn-page) .home-close .landing-offer__footnote{
+    font-weight: 400;
+  }
+  body.landing-page:not(.learn-page) .landing-hero__cta,
+  body.landing-page:not(.learn-page) .home-close .landing-offer__cta{
+    font-weight: 600;
+  }
+  body.landing-page:not(.learn-page) .landing-hero__sample,
+  body.landing-page:not(.learn-page) .home-benefits__more,
+  body.landing-page:not(.learn-page) .home-benefits__more a{
+    font-weight: 500;
+  }
+  body.landing-page:not(.learn-page) .home-next__title,
+  body.landing-page:not(.learn-page) .home-benefits__title,
+  body.landing-page:not(.learn-page) .home-close .landing-offer__heading{
+    font-weight: 600;
+  }
+  body.landing-page:not(.learn-page) .home-benefits__name{
+    font-weight: 500;
+  }
+  body.landing-page:not(.learn-page) .landing-hero__proof .landing-bank-compare__bankOnly{
+    align-items: center;
+  }
+  body.landing-page:not(.learn-page) .landing-hero__proof .landing-bank-compare__balance.cal-stat.cal-balance{
+    font-variant-numeric: tabular-nums;
+    text-align: right;
+  }
+  body.landing-page:not(.learn-page) .landing-hero__proof .landing-bank-compare__plan{
+    gap: 0;
+    margin: 0;
+  }
+  body.landing-page:not(.learn-page) .landing-hero__proof .landing-bank-compare__planScope{
+    margin: 0.04rem 0 0.32rem;
+  }
+  body.landing-page:not(.learn-page) .landing-hero__proof .landing-bank-compare__planItem{
+    align-items: center;
+    margin: 0;
+    padding: 0;
+    font-weight: 400;
+  }
+  body.landing-page:not(.learn-page) .landing-hero__proof .landing-bank-compare__planItem + .landing-bank-compare__planItem{
+    margin-top: 0.55rem;
+  }
+  body.landing-page:not(.learn-page) .landing-hero__proof .landing-bank-compare__planAmt,
+  body.landing-page:not(.learn-page) .landing-hero__proof .landing-bank-compare__planAmt--in{
+    font-size: 0.78rem;
+    font-weight: 600;
+    line-height: 1.2;
+    font-variant-numeric: tabular-nums;
+    text-align: right;
+  }
+  body.landing-page:not(.learn-page) .landing-hero__proof .landing-bank-compare__planItem--save{
+    margin-top: 0.65rem;
+    padding: 0.38rem 0;
+    font-weight: 500;
+  }
+  body.landing-page:not(.learn-page) .landing-hero__proof .landing-bank-compare__planItem--save .landing-bank-compare__planAmt{
+    font-size: 0.95rem;
+    font-weight: 700;
+  }
+}
+
