@@ -24,12 +24,12 @@ const api = new Function(
    ${sliceFn("forwardReportsRange")}
    ${sliceFn("chooseReportsOpeningRange")}
    ${sliceFn("reportsBalanceSeriesFromCalendarDays")}
-   ${sliceFn("reportsBalanceSeriesFromProjectionDaily")}
+   ${sliceFn("calendarMonthDailyDays")}
    return {
      reportsPlottableDayCount,
      chooseReportsOpeningRange,
      reportsBalanceSeriesFromCalendarDays,
-     reportsBalanceSeriesFromProjectionDaily,
+     calendarMonthDailyDays,
    };`
 )();
 
@@ -131,24 +131,18 @@ const TODAY = "2026-12-07";
 }
 
 {
-  const projected = api.reportsBalanceSeriesFromProjectionDaily(
-    [
-      { date: "2026-11-30", total_balance: 0, net_cashflow: 0 },
-      { date: "2026-12-01", total_balance: 0, net_cashflow: 5 },
-      { date: "2026-12-02", total_balance: null, net_cashflow: 0 },
-      { date: "2026-12-03", total_balance: "25.50", net_cashflow: "-2" },
+  assert.strictEqual(api.calendarMonthDailyDays(null), null);
+  assert.strictEqual(api.calendarMonthDailyDays({ daily: [] }), null);
+  assert.strictEqual(api.calendarMonthDailyDays("days"), null);
+  assert.deepStrictEqual(api.calendarMonthDailyDays({ days: [] }), []);
+  const days = api.calendarMonthDailyDays({
+    days: [
+      { date: "2026-12-07", end: "80.00", tx_net: "-20" },
+      { date: "2026-12-08", end: null },
     ],
-    "2026-11-01",
-    "2026-12-07",
-    "2026-12-01"
-  );
-  assert.deepStrictEqual(
-    projected.map((row) => [row.date, row.total_balance]),
-    [
-      ["2026-12-01", 0],
-      ["2026-12-03", 25.5],
-    ]
-  );
+  });
+  const series = api.reportsBalanceSeriesFromCalendarDays(days, TODAY, "2026-12-08", TODAY);
+  assert.deepStrictEqual(series.map((row) => [row.date, row.total_balance]), [["2026-12-07", 80]]);
 }
 
 {
