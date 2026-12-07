@@ -1,41 +1,38 @@
 ---
-description: Default commits and deploys go to staging unless user says otherwise
+description: Pre-launch — approved changes go to production, then staging stays in parity
 alwaysApply: true
 ---
 
-# Staging-first deploy workflow
+# Pre-launch deployment workflow
 
-Unless the user explicitly says otherwise (e.g. "deploy to production", "merge to main", "hotfix to prod"):
+Until further notice, implement and deploy approved changes directly to production after appropriate testing. Do not wait for a separate staging review before production.
 
-## Commits and branches
+## Before deployment
 
-- Default target is the **`staging`** branch (not `main`).
-- Feature work may use a local branch. When it is ready, **merge directly into `staging` and push**. Do **not** open a GitHub PR for staging unless there is a specific reason (conflicting history, requested review, or the user asks for a PR).
-- Do **not** merge to `main` or push production deploys without explicit user approval.
+- Run the relevant automated tests and the financial-integrity checks.
+- Investigate financial data integrity issues before implementing a fix. Do not deploy a speculative fix.
+- Keep each change in a focused commit that can be reverted on its own.
 
-## Deploy target
+## Production
 
-- **Staging**: `staging.balancewhiz.com` via Render (`family-cash-flow-api-staging`, `family-cash-flow-web-staging`).
-- Pushing **`staging`** triggers staging API + static site deploy and GitHub **Staging — build and verify frontend** CI.
+- Branch from **`main`**. Push **`origin main`**.
+- Production is [balancewhiz.com](https://balancewhiz.com): GitHub Pages for the site and Render `family-cash-flow-api` for the API.
+- Verify production after each deployment.
+- Production uses the production database. Do not make destructive data changes without explicit approval.
+- Do not add infrastructure or paid services.
 
-## Streamlined staging ship
+## Staging parity
 
-1. Run relevant unit tests and build checks.
-2. Commit the work.
-3. Merge into `staging` and `git push origin staging`.
-4. Confirm GitHub staging CI / Render deploy, and report https://staging.balancewhiz.com for visual QA.
-5. Run local e2e/smoke when the change is user-facing (`scripts/run-balancewhiz-smoke.sh` or the focused e2e file). Local smoke uses disposable SQLite — do not point it at staging or production.
+After the production deploy, synchronize those approved changes to **`staging`** without a second manual review.
 
-## When helping with git/deploy
+- Staging is [staging.balancewhiz.com](https://staging.balancewhiz.com): Render `family-cash-flow-api-staging` and `family-cash-flow-web-staging`. Pushing **`staging`** deploys it.
+- Keep production and staging on the same product behavior, except:
+  - the staging password gate
+  - the staging-only Reimbursements functionality
+- Do not promote unfinished staging work to production. Reimbursements and the staging password stay on staging.
 
-- Default branch for new commits: **`staging`**
-- Default push remote: **`origin staging`**
-- After deploy, remind user to smoke-test on **https://staging.balancewhiz.com**
-- Production (`main` → balancewhiz.com) only when user explicitly requests it.
+## When helping with git
 
-## Exceptions (user must say so)
-
-- Urgent production hotfix directly to `main`
-- Documentation-only changes user wants on `main` only
-- Any task where user names a different branch or environment
-- A staging PR when review, conflict resolution, or CI-on-PR is actually needed
+- Default branch for new approved work: **`main`**
+- After production is verified, update **`origin staging`** with that same approved work.
+- Smoke-test production on **https://balancewhiz.com**. Staging should then match, aside from the two exceptions above.
