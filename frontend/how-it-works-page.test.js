@@ -58,6 +58,7 @@ check("home simplifies the money section", home.indexOf("Make managing your mone
 check("home keeps one sample forecast link", home.indexOf("Try a sample forecast") !== -1);
 check("home menu control stays Menu", home.indexOf(">Menu<") !== -1);
 
+check("mobile header auth buttons match the menu pill", navCss.indexOf(".top-nav__actions:has(.public-nav) > a.top-nav__logout") !== -1 && navCss.indexOf("border-radius: 999px") !== -1 && navCss.indexOf("line-height: 1") !== -1);
 check("mobile menu marks the current page", navCss.indexOf('.public-nav__link[aria-current="page"]') !== -1);
 check("current mobile item is more than a font-weight change", navCss.indexOf("rgba(255, 255, 255, 0.18)") !== -1);
 
