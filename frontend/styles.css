@@ -37404,10 +37404,10 @@ body[data-bw-view="calendar"] .cff-chart{
     gap: 8px;
   }
   body[data-bw-view="calendar"] .cash-health-card__amount{
-    font-size: 1.5rem;
+    font-size: 16px;
     font-weight: 600;
-    letter-spacing: -0.03em;
-    line-height: 1.05;
+    letter-spacing: -0.02em;
+    line-height: 1.25;
   }
   body[data-bw-view="calendar"] .cash-health-card__when,
   body[data-bw-view="calendar"] .cash-health-card__desc{
@@ -37611,22 +37611,34 @@ body[data-bw-view] .sidebar-reconcile__date{
 .cash-health-month-low.is-negative .cash-health-month-low__amount{
   color: var(--danger);
 }
-body[data-bw-view="calendar"] .cash-health-card__figure{
-  flex-direction: column;
-  align-items: flex-start;
-  row-gap: 2px;
+body[data-bw-view="calendar"] .cash-health-card__nav{
+  align-items: baseline;
 }
-body[data-bw-view="calendar"] .cash-health-card__amount{
-  font-size: 1.35rem;
-  font-weight: 700;
-  letter-spacing: -0.03em;
-  line-height: 1.1;
+body[data-bw-view="calendar"] .cash-health-card__figure{
+  flex-direction: row;
+  flex-wrap: wrap;
+  align-items: baseline;
+  column-gap: 0.4em;
+  row-gap: 0;
+}
+body[data-bw-view="calendar"] .cash-health-card__amount,
+body[data-bw-view="calendar"] .cash-health-card--healthy .cash-health-card__amount,
+body[data-bw-view="calendar"] .cash-health-card--below .cash-health-card__amount,
+body[data-bw-view="calendar"] .cash-health-card--negative .cash-health-card__amount{
+  font-size: 16px;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+  line-height: 1.25;
+}
+body[data-bw-view="calendar"] .cash-health-card--negative .cash-health-card__amount{
+  color: color-mix(in srgb, var(--danger) 72%, #78716c);
 }
 body[data-bw-view="calendar"] .cash-health-card__when,
 body[data-bw-view="calendar"] .cash-health-card__desc{
-  font-size: var(--sb-support-size);
-  font-weight: var(--sb-support-weight);
-  color: var(--sb-support-color);
+  font-size: 12px;
+  font-weight: 450;
+  line-height: 1.3;
+  color: #475569;
 }
 body[data-bw-view] .sidebar-fqh__k,
 body[data-bw-view] .sidebar-fqh__d{
@@ -37668,18 +37680,24 @@ body[data-bw-view] #sidebarBodyMonth .total--net .v.danger{
     --sb-amount-size: 14px;
     --sb-amount-weight: 600;
   }
-  body[data-bw-view="calendar"] .cash-health-card__amount{
-    font-size: 24px;
+  body[data-bw-view="calendar"] .cash-health-card__amount,
+  body[data-bw-view="calendar"] .cash-health-card--healthy .cash-health-card__amount,
+  body[data-bw-view="calendar"] .cash-health-card--below .cash-health-card__amount,
+  body[data-bw-view="calendar"] .cash-health-card--negative .cash-health-card__amount{
+    font-size: 16px;
     font-weight: 600;
-    letter-spacing: -0.03em;
-    line-height: 1.05;
+    letter-spacing: -0.02em;
+    line-height: 1.25;
+  }
+  body[data-bw-view="calendar"] .cash-health-card--negative .cash-health-card__amount{
+    color: color-mix(in srgb, var(--danger) 72%, #78716c);
   }
   body[data-bw-view="calendar"] .cash-health-card__when,
   body[data-bw-view="calendar"] .cash-health-card__desc{
-    font-size: var(--sb-support-size);
-    font-weight: var(--sb-support-weight);
-    line-height: 1.35;
-    color: var(--sb-support-color);
+    font-size: 12px;
+    font-weight: 450;
+    line-height: 1.3;
+    color: #475569;
   }
   body[data-bw-view="calendar"] .cash-health-month-low{
     flex-direction: column;
