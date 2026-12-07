@@ -759,11 +759,31 @@ body.landing-page.learn-page .learn-motion__sample a:focus-visible{
 @media (max-width: 640px){
   body.landing-page.learn-page .learn-motion__figure{
     display: flex;
-    justify-content: center;
+    flex-direction: column;
+    align-items: center;
+    width: 100%;
+    gap: 0.85rem;
+  }
+  body.landing-page.learn-page .learn-motion__figure picture{
+    display: block;
+    width: 100%;
   }
   body.landing-page.learn-page .learn-motion__figure img{
-    width: min(100%, 26rem);
-    aspect-ratio: 764 / 2984;
+    width: 100%;
+    max-width: 100%;
+    height: auto;
+    aspect-ratio: auto;
+  }
+  body.landing-page.learn-page .learn-motion__sample{
+    width: 100%;
+    margin: 0;
+    text-align: center;
+  }
+  body.landing-page.learn-page .learn-motion__sample a{
+    display: inline-block;
+    min-height: 44px;
+    padding: 0.7rem 0.4rem;
+    box-sizing: border-box;
   }
 }
 
@@ -1741,6 +1761,97 @@ body.landing-page:not(.learn-page) .home-benefits__more a{
   }
   body.landing-page:not(.learn-page) .app-footer__madein{
     letter-spacing: 0.02em;
+  }
+}
+
+/* Mobile How It Works type only. Desktop rules above stay in place. */
+@media (max-width: 899px){
+  body.landing-page.learn-page .how-works__eyebrow{
+    margin-bottom: 0.55rem;
+    font-size: 0.68rem;
+    font-weight: 500;
+    letter-spacing: 0.1em;
+    line-height: 1.4;
+  }
+  body.landing-page.learn-page .how-works__title{
+    font-size: clamp(1.5rem, 6.6vw, 1.7rem);
+    font-weight: 700;
+    line-height: 1.12;
+    letter-spacing: -0.02em;
+  }
+  body.landing-page.learn-page .how-works__lede{
+    font-size: 1rem;
+    font-weight: 400;
+    line-height: 1.45;
+  }
+  body.landing-page.learn-page .how-works__stepTitle,
+  body.landing-page.learn-page .learn-benefits__title{
+    font-size: 1rem;
+    font-weight: 500;
+    line-height: 1.35;
+    letter-spacing: -0.01em;
+  }
+  body.landing-page.learn-page .how-works__stepBody,
+  body.landing-page.learn-page .learn-motion__lede,
+  body.landing-page.learn-page .learn-rhythm__lede,
+  body.landing-page.learn-page .learn-benefits__body{
+    font-size: 0.95rem;
+    font-weight: 400;
+    line-height: 1.5;
+  }
+  body.landing-page.learn-page .learn-motion__title,
+  body.landing-page.learn-page .learn-rhythm__title,
+  body.landing-page.learn-page .learn-deeper__title,
+  body.landing-page.learn-page .learn-close .landing-offer__heading{
+    font-size: 1.15rem;
+    font-weight: 600;
+    line-height: 1.28;
+    letter-spacing: -0.015em;
+  }
+  body.landing-page.learn-page .learn-motion__sample a{
+    font-size: 0.95rem;
+    font-weight: 500;
+    line-height: 1.35;
+  }
+  body.landing-page.learn-page .learn-deeper__list a{
+    font-size: 0.95rem;
+    font-weight: 500;
+    line-height: 1.4;
+  }
+  body.landing-page.learn-page .learn-close .landing-offer__cta{
+    font-size: 0.98rem;
+    font-weight: 600;
+    letter-spacing: 0.01em;
+    line-height: 1.2;
+    min-height: 44px;
+  }
+  body.landing-page.learn-page .learn-close .landing-hero__sample{
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 44px;
+    margin-top: 0.15rem;
+    font-size: 0.9rem;
+    font-weight: 500;
+    line-height: 1.35;
+    letter-spacing: 0;
+  }
+  body.landing-page.learn-page .learn-close .landing-offer__footnote{
+    font-size: 0.72rem;
+    font-weight: 400;
+    line-height: 1.35;
+    letter-spacing: 0;
+  }
+  body.landing-page.learn-page .landing-main{
+    padding-bottom: 1.35rem;
+    background: #fff;
+  }
+  body.landing-page.learn-page .landing-shell > .learn-close.landing-offer{
+    margin-top: 1.15rem;
+    margin-bottom: 0;
+  }
+  body.landing-page.learn-page .app-footer{
+    margin-top: 0;
   }
 }
 
