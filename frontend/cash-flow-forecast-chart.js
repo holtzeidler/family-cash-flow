@@ -41,12 +41,15 @@ function cffAddMonths(iso, months) {
 
 function cffNormalizeRangeKey(key) {
   const k = String(key || "").trim();
+  if (k === "custom") return "custom";
   return CFF_RANGE_PRESETS[k] ? k : CFF_DEFAULT_RANGE;
 }
 
 /** Contextual loading copy for period switches (ellipsis character). */
 function cffLoadingMessage(rangeKey) {
-  const key = cffNormalizeRangeKey(rangeKey);
+  const raw = String(rangeKey || "").trim();
+  if (raw === "custom") return "Updating forecast…";
+  const key = cffNormalizeRangeKey(raw);
   switch (key) {
     case "30d":
       return "Loading 30-day forecast…";
@@ -61,6 +64,56 @@ function cffLoadingMessage(rangeKey) {
   }
 }
 
+function cffIsoDate(iso) {
+  const value = String(iso || "").slice(0, 10);
+  return /^\d{4}-\d{2}-\d{2}$/.test(value) ? value : "";
+}
+
+/**
+ * Custom stays custom. Preset keys stay preset keys.
+ * Both custom dates are part of the token so two ranges never share a cache entry.
+ */
+function cffCacheRangeToken(rangeKey, startIso, endIso) {
+  if (String(rangeKey || "").trim() === "custom") {
+    return `custom|${cffIsoDate(startIso)}|${cffIsoDate(endIso)}`;
+  }
+  return cffNormalizeRangeKey(rangeKey);
+}
+
+/**
+ * Inclusive custom window inside today … the 1-year horizon, including a single day.
+ * Does not calculate a forecast. Callers fetch only after this returns ok.
+ */
+function cffValidateCustomRange(todayIso, startIso, endIso) {
+  const horizon = cffRangeForPreset(todayIso, "1y");
+  const start = cffIsoDate(startIso);
+  const end = cffIsoDate(endIso);
+  if (!horizon.startIso || !horizon.endIso || horizon.key !== "1y") {
+    return { ok: false, message: "Forecast dates are unavailable." };
+  }
+  if (!start || !end) return { ok: false, message: "Enter a From date and a To date." };
+  if (end < start) return { ok: false, message: "To date must be on or after the From date." };
+  if (start < horizon.startIso || end > horizon.endIso) {
+    return { ok: false, message: "Choose dates from today through the 1-year forecast." };
+  }
+  return { ok: true, startIso: start, endIso: end, horizonStart: horizon.startIso, horizonEnd: horizon.endIso };
+}
+
+function cffFormatAppliedRange(startIso, endIso) {
+  const fmt = (iso) => {
+    const p = String(iso || "").split("-").map(Number);
+    if (p.length < 3 || p.some((n) => !Number.isFinite(n))) return "";
+    const d = new Date(Date.UTC(p[0], p[1] - 1, p[2]));
+    if (Number.isNaN(d.getTime())) return "";
+    return d.toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric", timeZone: "UTC" });
+  };
+  const a = fmt(startIso);
+  const b = fmt(endIso);
+  if (!a || !b) return "";
+  if (String(startIso).slice(0, 10) === String(endIso).slice(0, 10)) return a;
+  return `${a} – ${b}`;
+}
+
 /**
  * Inclusive window starting at todayIso for a preset.
  * Day presets: N calendar days inclusive (today … today+N-1).
@@ -70,6 +123,9 @@ function cffRangeForPreset(todayIso, rangeKey) {
   const key = cffNormalizeRangeKey(rangeKey);
   const preset = CFF_RANGE_PRESETS[key];
   const startIso = String(todayIso || "").slice(0, 10);
+  if (key === "custom") {
+    return { key: "custom", label: "Custom", startIso: "", endIso: "" };
+  }
   if (!/^\d{4}-\d{2}-\d{2}$/.test(startIso) || !preset) {
     return { key: CFF_DEFAULT_RANGE, label: CFF_RANGE_PRESETS[CFF_DEFAULT_RANGE].label, startIso: "", endIso: "" };
   }
@@ -238,13 +294,10 @@ function cffDrawChart(ChartCtor, canvas, points, summary, instanceRef) {
     instanceRef.current = null;
   }
 
-  if (!points || points.length < 2) {
+  if (!points || points.length < 1) {
     if (emptyEl) {
       emptyEl.hidden = false;
-      emptyEl.textContent =
-        !points || points.length === 0
-          ? "No forecast data for this range."
-          : "Not enough data points to draw the chart.";
+      emptyEl.textContent = "No forecast data for this range.";
     }
     return null;
   }
@@ -394,6 +447,9 @@ if (typeof module !== "undefined" && module.exports) {
     cffAddMonths,
     cffNormalizeRangeKey,
     cffLoadingMessage,
+    cffCacheRangeToken,
+    cffValidateCustomRange,
+    cffFormatAppliedRange,
     cffRangeForPreset,
     cffPointsFromRows,
     cffSummarizePoints,
@@ -417,6 +473,9 @@ if (typeof window !== "undefined") {
     cffAddMonths,
     cffNormalizeRangeKey,
     cffLoadingMessage,
+    cffCacheRangeToken,
+    cffValidateCustomRange,
+    cffFormatAppliedRange,
     cffRangeForPreset,
     cffPointsFromRows,
     cffSummarizePoints,

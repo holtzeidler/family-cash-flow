@@ -38,7 +38,7 @@
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
-    <link rel="stylesheet" href="../styles.css?v=969" />
+    <link rel="stylesheet" href="../styles.css?v=970" />
     <link rel="stylesheet" href="../balance-check-in-mobile.css?v=1" />
   </head>
   <body>
@@ -350,6 +350,7 @@
                   <button type="button" class="cff-chart__range" data-cff-range="90d" role="tab" aria-selected="false">90 days</button>
                   <button type="button" class="cff-chart__range" data-cff-range="6m" role="tab" aria-selected="false">6 months</button>
                   <button type="button" class="cff-chart__range" data-cff-range="1y" role="tab" aria-selected="false">1 year</button>
+                  <button type="button" class="cff-chart__range" data-cff-range="custom" role="tab" aria-selected="false">Custom</button>
                 </div>
                 <button
                   type="button"
@@ -364,7 +365,23 @@
                   </svg>
                 </button>
               </div>
+              <div id="cffChartCustom" class="cff-chart__custom" hidden>
+                <div class="cff-chart__custom-fields">
+                  <label class="cff-chart__custom-field" for="cffCustomStart">From
+                    <input id="cffCustomStart" type="date" autocomplete="off" />
+                  </label>
+                  <label class="cff-chart__custom-field" for="cffCustomEnd">To
+                    <input id="cffCustomEnd" type="date" autocomplete="off" />
+                  </label>
+                  <div class="cff-chart__custom-actions">
+                    <button type="button" class="cff-chart__custom-apply" id="cffCustomApply">Apply</button>
+                    <button type="button" class="cff-chart__custom-cancel" id="cffCustomCancel">Cancel</button>
+                  </div>
+                </div>
+                <p id="cffCustomFormErr" class="cff-chart__custom-err" role="alert" hidden></p>
+              </div>
               <div id="cffChartBody" class="cff-chart__body">
+                <p id="cffAppliedRange" class="cff-chart__applied" hidden></p>
                 <div class="cff-chart__metrics" id="cffChartMetrics" aria-live="polite">
                   <div class="cff-chart__metric">
                     <span class="cff-chart__metric-label">Ending balance</span>
@@ -2029,13 +2046,13 @@
     <script src="../category-list-state.js?v=2"></script>
     <script src="../category-create-state.js?v=3"></script>
     <script src="../favorite-transactions.js?v=2"></script>
-    <script src="../cash-flow-forecast-chart.js?v=4"></script>
+    <script src="../cash-flow-forecast-chart.js?v=5"></script>
     <script src="../cash-health-summary.js?v=6"></script>
     <script src="../needs-review.js?v=7"></script>
     <script src="../sidebar-reconcile.js?v=4"></script>
     <script src="../tx-edit-scope.js?v=4"></script>
     <script src="../reconcile-record-tip.js?v=5"></script>
-    <script src="../app.js?v=648"></script>
+    <script src="../app.js?v=649"></script>
     <script src="../feedback.js?v=6" defer></script>
     <script src="../tour.js?v=28" defer></script>
   </body>
