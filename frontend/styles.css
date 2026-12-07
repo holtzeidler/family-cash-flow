@@ -8119,6 +8119,10 @@ body[data-bw-view="calendar"] .calendar-panel-sticky-zone{
 body[data-bw-view="reports"] .reports-card--hero .projection-chart-wrap--reports{
   height: 436px;
 }
+body[data-bw-view="reports"] .reports-card--hero .projection-chart-wrap--reports.projection-chart-wrap--compact-empty{
+  height: auto;
+  min-height: 0;
+}
 .reports-chart-gridfill{
   position: absolute;
   inset: 0;
@@ -12297,6 +12301,63 @@ body[data-bw-view="reports"] .app-footer{
   text-align: center;
   z-index: 1;
   pointer-events: none;
+}
+.projection-chart-wrap--reports.projection-chart-wrap--compact-empty{
+  height: auto;
+  min-height: 0;
+  border: none;
+  background: transparent;
+  padding: 0;
+}
+.projection-chart-wrap--compact-empty .reports-chart-gridfill,
+.projection-chart-wrap--compact-empty .projection-chart-canvas{
+  display: none;
+}
+.projection-chart-wrap--compact-empty .projection-chart-empty{
+  position: relative;
+  inset: auto;
+  pointer-events: auto;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: flex-start;
+  gap: 6px;
+  padding: 4px 2px 8px;
+  text-align: left;
+}
+.projection-chart-empty__title{
+  margin: 0;
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 1.35;
+  color: #1e293b;
+}
+.projection-chart-empty__detail{
+  margin: 0;
+  max-width: 38rem;
+  font-size: 13px;
+  line-height: 1.4;
+  color: #475569;
+}
+.projection-chart-empty__action{
+  margin-top: 4px;
+  padding: 6px 12px;
+  border-radius: 8px;
+  border: 1px solid rgba(11, 61, 46, 0.28);
+  background: #fff;
+  color: #0b3d2e;
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.projection-chart-empty__action:hover{
+  background: rgba(11, 61, 46, 0.06);
+}
+.projection-chart-range-note{
+  margin: 0 0 8px;
+  font-size: 12px;
+  line-height: 1.4;
+  color: #475569;
 }
 
 /* Chart.js canvas fills the frame */
