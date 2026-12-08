@@ -4509,6 +4509,7 @@ function onReportsChartDateInputChanged(changedEl) {
 function wireReportsChartHorizon() {
   const toolbars = document.querySelectorAll(".reports-hub .reports-chart-toolbar");
   for (const toolbar of toolbars) {
+    if (toolbar.dataset.safeToMoveToolbar === "1") continue;
     if (toolbar.dataset.bwHorizonBound === "1") continue;
     toolbar.dataset.bwHorizonBound = "1";
     toolbar.addEventListener("click", async (e) => {
@@ -11564,6 +11565,37 @@ function chooseReportsOpeningRange(todayIso, earliestStartIso, savedPref) {
 }
 
 /**
+ * Opening range for Safe to Move.
+ * A saved choice wins. Otherwise every customer starts on the next 30 days,
+ * including customers who already have forecast history.
+ */
+function chooseSafeToMoveOpeningRange(todayIso, earliestStartIso, savedPref) {
+  const saved = savedPref && typeof savedPref === "object" ? savedPref : null;
+  if (saved && saved.kind === "custom" && saved.start && saved.end && saved.end >= saved.start) {
+    return {
+      kind: "custom",
+      start: saved.start,
+      end: saved.end,
+      days: daysInclusiveBetween(saved.start, saved.end),
+    };
+  }
+  if (saved && saved.kind === "anchored" && saved.start) {
+    const count = Number(saved.days);
+    const days = Number.isFinite(count) && count >= 1 ? Math.floor(count) : 30;
+    return {
+      kind: "anchored",
+      start: saved.start,
+      end: chartRangeEndIso(saved.start, days),
+      days,
+    };
+  }
+  if (saved && saved.kind === "forward") {
+    return forwardReportsRange(todayIso, earliestStartIso, saved.days);
+  }
+  return forwardReportsRange(todayIso, earliestStartIso, 30);
+}
+
+/**
  * Calendar-month daily rows → trendline points.
  * Days before the starting balance, and days with no end balance, are omitted.
  * A real zero balance is kept. Missing balances are not replaced with zero.
@@ -15262,13 +15294,6 @@ function clearReportsAuthoritativeBalanceViews() {
   hideProjectionChartEmpty();
   clearProjectionChartAside();
   if (projectionChartCanvas) projectionChartCanvas.style.display = "none";
-  destroyReportsSafeTransferChart();
-  syncSafeToMoveHorizon(null);
-  syncSafeToMoveRangeNote("");
-  const safeStats = document.getElementById("reportsSafeTransferStats");
-  if (safeStats) safeStats.innerHTML = "";
-  renderReportsSafeTransferNarrative(null);
-  setSafeToMoveChartEmpty("");
   const pressureBody = document.getElementById("reportsPressureBody");
   if (pressureBody) pressureBody.innerHTML = "";
   const pressureHint = document.getElementById("reportsPressureHint");
@@ -26515,7 +26540,7 @@ function syncSafeToMoveHorizon(range) {
 
 function showSafeToMoveUnavailable() {
   destroyReportsSafeTransferChart();
-  syncSafeToMoveHorizon(null);
+  syncSafeToMoveHorizon(readSafeToMoveDateRange());
   syncSafeToMoveRangeNote("");
   const statsEl = document.getElementById("reportsSafeTransferStats");
   if (statsEl) statsEl.innerHTML = "";
@@ -26542,7 +26567,7 @@ function showSafeToMoveUnavailable() {
   btn.className = "projection-chart-empty__action";
   btn.textContent = "Try again";
   btn.addEventListener("click", () => {
-    void refreshProjectionChart();
+    void refreshSafeToMove();
   });
   emptyEl.appendChild(btn);
 }
@@ -26579,7 +26604,7 @@ function setSafeToMoveChartEmpty(message) {
 
 function safeToMoveEmptyMessage() {
   const earliest = getFamilyEarliestStartingBalanceIso();
-  const range = readReportsDateRange();
+  const range = readSafeToMoveDateRange();
   if (!earliest) return "Add a starting balance before Safe to Move can show extra cash.";
   if (range.endIso && range.endIso < earliest) {
     return `Your balance forecast starts on ${formatChartRangeLongLabel(earliest)}. This range is before that, so there is no extra cash to calculate.`;
@@ -26588,14 +26613,14 @@ function safeToMoveEmptyMessage() {
 }
 
 function drawReportsSafeTransferChart(daily) {
-  if (reportsBalanceStatus === "unavailable") {
+  if (safeToMoveStatus === "unavailable") {
     showSafeToMoveUnavailable();
     return;
   }
-  if (reportsBalanceStatus === "loading") return;
+  if (safeToMoveStatus === "loading") return;
   const canvas = document.getElementById("reportsSafeTransferCanvas");
   const statsEl = document.getElementById("reportsSafeTransferStats");
-  syncSafeToMoveHorizon(readReportsDateRange());
+  syncSafeToMoveHorizon(readSafeToMoveDateRange());
   if (!canvas || typeof Chart === "undefined") return;
   destroyReportsSafeTransferChart();
   const floor = readStoredMinBalanceThresholdForReports();
@@ -26617,7 +26642,7 @@ function drawReportsSafeTransferChart(daily) {
   }
   const series = computeSafeToTransferSeries(rows.map((row) => ({ total_balance: row.balance })), floor);
   const stats = summarizeSafeToMove(series);
-  const requested = readReportsDateRange();
+  const requested = readSafeToMoveDateRange();
   const clipped = !!(requested.start && rows[0].date > requested.start);
   syncSafeToMoveRangeNote(
     clipped
@@ -28498,13 +28523,11 @@ function renderReportsCashPressure(daily, options) {
 
 function renderReportsOperationalPanels() {
   if (reportsBalanceStatus === "unavailable") {
-    showSafeToMoveUnavailable();
     renderReportsCashPressure([], { balancesUnavailable: true });
   } else if (reportsBalanceStatus !== "loading") {
-    const daily = lastProjectionDailyForReports || [];
-    drawReportsSafeTransferChart(daily);
-    renderReportsCashPressure(daily);
+    renderReportsCashPressure(lastProjectionDailyForReports || []);
   }
+  paintSafeToMovePanel();
   void refreshRiskCalendarMonth();
   renderReportsObligations();
   requestAnimationFrame(() => {
@@ -29167,7 +29190,233 @@ function ensureReportsOpeningRange() {
 function resetReportsOpeningRange() {
   reportsOpeningRangeApplied = false;
   reportsRangeUserChosen = false;
+  resetSafeToMoveOpeningRange();
 }
+
+const SAFE_TO_MOVE_RANGE_PREF_PREFIX = "bw_safe_to_move_range_v1_";
+let safeOpeningRangeApplied = false;
+let safeToMoveLoadGen = 0;
+let safeToMoveStatus = "idle";
+let lastSafeToMoveDaily = [];
+
+function readSafeToMoveRangePref() {
+  if (!state.activeFamilyId) return null;
+  try {
+    const raw = localStorage.getItem(SAFE_TO_MOVE_RANGE_PREF_PREFIX + String(state.activeFamilyId));
+    if (!raw) return null;
+    const parsed = JSON.parse(raw);
+    return parsed && typeof parsed === "object" ? parsed : null;
+  } catch (_) {
+    return null;
+  }
+}
+
+function writeSafeToMoveRangePref(pref) {
+  if (!state.activeFamilyId || !pref) return;
+  try {
+    localStorage.setItem(SAFE_TO_MOVE_RANGE_PREF_PREFIX + String(state.activeFamilyId), JSON.stringify(pref));
+  } catch (_) {}
+}
+
+function isSafeToMoveCustomRangeActive() {
+  const toolbar = document.querySelector("[data-safe-to-move-toolbar]");
+  return !!toolbar?.querySelector('.reports-horizon__btn[data-safe-days="custom"].is-active');
+}
+
+function setSafeToMoveHorizonActive(key) {
+  const toolbar = document.querySelector("[data-safe-to-move-toolbar]");
+  if (!toolbar) return;
+  toolbar.querySelectorAll(".reports-horizon__btn[data-safe-days]").forEach((btn) => {
+    btn.classList.toggle("is-active", String(btn.dataset.safeDays || "") === String(key || ""));
+  });
+}
+
+function syncSafeToMoveCustomUi() {
+  const wrap = document.getElementById("safeChartEndWrap");
+  if (wrap) wrap.hidden = !isSafeToMoveCustomRangeActive();
+}
+
+function readSafeToMoveDateRange() {
+  const start = document.getElementById("safeChartStart")?.value || "";
+  const custom = isSafeToMoveCustomRangeActive();
+  let days = Number(document.getElementById("safeChartDaysRange")?.value);
+  if (!Number.isFinite(days) || days < 1) days = 30;
+  let endIso = "";
+  if (custom) {
+    endIso = document.getElementById("safeChartEnd")?.value || "";
+    if (start && endIso) days = daysInclusiveBetween(start, endIso);
+  } else if (start) {
+    endIso = chartRangeEndIso(start, days);
+  }
+  return { start, endIso, days };
+}
+
+function commitSafeToMoveRangeOrThrow() {
+  const range = readSafeToMoveDateRange();
+  if (isSafeToMoveCustomRangeActive()) {
+    if (!range.start || !range.endIso) throw new Error("Select start and end dates.");
+    if (range.endIso < range.start) throw new Error("End date must be on or after start date.");
+  } else if (!range.start) {
+    throw new Error("Start date is required.");
+  }
+  if (range.days > 4000) throw new Error("Range cannot exceed 4000 days.");
+  const daysEl = document.getElementById("safeChartDaysRange");
+  if (daysEl) daysEl.value = String(range.days);
+  return range;
+}
+
+function applySafeToMoveRangeChoice(choice) {
+  const startEl = document.getElementById("safeChartStart");
+  if (!choice || !startEl) return;
+  startEl.value = choice.start || "";
+  const endEl = document.getElementById("safeChartEnd");
+  if (endEl) endEl.value = choice.end || "";
+  const daysEl = document.getElementById("safeChartDaysRange");
+  if (daysEl) daysEl.value = String(choice.days || 30);
+  const presetDays = Number(choice.days);
+  const key = choice.kind === "custom" || ![30, 60, 90].includes(presetDays) ? "custom" : String(presetDays);
+  setSafeToMoveHorizonActive(key);
+  syncSafeToMoveCustomUi();
+  syncSafeToMoveHorizon({ start: choice.start, endIso: choice.end, days: choice.days });
+}
+
+function ensureSafeToMoveOpeningRange() {
+  if (safeOpeningRangeApplied || !document.getElementById("safeChartStart")) return;
+  if (Number(state.accountsLoadedFid || 0) !== Number(state.activeFamilyId || 0)) return;
+  safeOpeningRangeApplied = true;
+  const choice = chooseSafeToMoveOpeningRange(
+    toISODate(new Date()),
+    getFamilyEarliestStartingBalanceIso(),
+    readSafeToMoveRangePref()
+  );
+  applySafeToMoveRangeChoice(choice);
+}
+
+function resetSafeToMoveOpeningRange() {
+  safeOpeningRangeApplied = false;
+  safeToMoveStatus = "idle";
+  safeToMoveLoadGen += 1;
+  lastSafeToMoveDaily = [];
+  try {
+    clearSafeToMoveFigures();
+    syncSafeToMoveHorizon(null);
+  } catch (_) {}
+}
+
+function clearSafeToMoveFigures() {
+  destroyReportsSafeTransferChart();
+  syncSafeToMoveRangeNote("");
+  const statsEl = document.getElementById("reportsSafeTransferStats");
+  if (statsEl) statsEl.innerHTML = "";
+  renderReportsSafeTransferNarrative(null);
+  setSafeToMoveChartEmpty("");
+}
+
+function paintSafeToMovePanel() {
+  if (safeToMoveStatus === "loading") return;
+  if (safeToMoveStatus === "unavailable") {
+    showSafeToMoveUnavailable();
+    return;
+  }
+  if (safeToMoveStatus === "ready") {
+    drawReportsSafeTransferChart(lastSafeToMoveDaily);
+    return;
+  }
+  void refreshSafeToMove();
+}
+
+async function refreshSafeToMove() {
+  const errEl = document.getElementById("safeChartErr");
+  ensureSafeToMoveOpeningRange();
+  if (!document.getElementById("safeChartStart") || !state.activeFamilyId) return;
+  if (Number(state.accountsLoadedFid || 0) !== Number(state.activeFamilyId || 0)) return;
+  show(errEl, "");
+  let range;
+  try {
+    range = commitSafeToMoveRangeOrThrow();
+  } catch (err) {
+    show(errEl, err.message || "Select a date range.");
+    return;
+  }
+  const token = ++safeToMoveLoadGen;
+  safeToMoveStatus = "loading";
+  clearSafeToMoveFigures();
+  syncSafeToMoveHorizon(range);
+  try {
+    const series = await loadReportsAuthoritativeBalanceSeries(
+      state.activeFamilyId,
+      calendarMode?.value || "both",
+      range.start,
+      range.endIso,
+      getFamilyEarliestStartingBalanceIso()
+    );
+    if (!reportsLoadIsCurrent(token, safeToMoveLoadGen)) return;
+    safeToMoveStatus = "ready";
+    lastSafeToMoveDaily = series;
+    drawReportsSafeTransferChart(series);
+  } catch (_) {
+    if (!reportsLoadIsCurrent(token, safeToMoveLoadGen)) return;
+    safeToMoveStatus = "unavailable";
+    showSafeToMoveUnavailable();
+  }
+}
+
+function wireSafeToMoveControls() {
+  const toolbar = document.querySelector("[data-safe-to-move-toolbar]");
+  if (!toolbar || toolbar.dataset.bwSafeHorizonBound === "1") return;
+  toolbar.dataset.bwSafeHorizonBound = "1";
+  toolbar.addEventListener("click", (e) => {
+    const btn = e.target.closest(".reports-horizon__btn[data-safe-days]");
+    if (!btn || !toolbar.contains(btn)) return;
+    const raw = String(btn.dataset.safeDays || "");
+    if (raw === "custom") {
+      setSafeToMoveHorizonActive("custom");
+      syncSafeToMoveCustomUi();
+      const startEl = document.getElementById("safeChartStart");
+      const endEl = document.getElementById("safeChartEnd");
+      const days = Number(document.getElementById("safeChartDaysRange")?.value) || 30;
+      if (startEl?.value && endEl && !endEl.value) endEl.value = chartRangeEndIso(startEl.value, days);
+      if (startEl?.value && endEl?.value && endEl.value >= startEl.value) {
+        writeSafeToMoveRangePref({ kind: "custom", start: startEl.value, end: endEl.value });
+      }
+      syncSafeToMoveHorizon(readSafeToMoveDateRange());
+      void refreshSafeToMove();
+      return;
+    }
+    const days = Number(raw);
+    if (!Number.isFinite(days) || days < 1) return;
+    const choice = forwardReportsRange(toISODate(new Date()), getFamilyEarliestStartingBalanceIso(), days);
+    applySafeToMoveRangeChoice(choice);
+    writeSafeToMoveRangePref({ kind: "forward", days });
+    void refreshSafeToMove();
+  });
+  const startEl = document.getElementById("safeChartStart");
+  const endEl = document.getElementById("safeChartEnd");
+  startEl?.addEventListener("change", () => {
+    if (isSafeToMoveCustomRangeActive()) {
+      if (startEl.value && endEl?.value && endEl.value < startEl.value) endEl.value = startEl.value;
+      if (startEl.value && endEl?.value) {
+        writeSafeToMoveRangePref({ kind: "custom", start: startEl.value, end: endEl.value });
+      }
+    } else if (startEl.value) {
+      const days = Number(document.getElementById("safeChartDaysRange")?.value) || 30;
+      if (endEl) endEl.value = chartRangeEndIso(startEl.value, days);
+      writeSafeToMoveRangePref({ kind: "anchored", start: startEl.value, days });
+    }
+    syncSafeToMoveHorizon(readSafeToMoveDateRange());
+    void refreshSafeToMove();
+  });
+  endEl?.addEventListener("change", () => {
+    if (!isSafeToMoveCustomRangeActive()) return;
+    if (startEl?.value && endEl.value && endEl.value < startEl.value) endEl.value = startEl.value;
+    if (startEl?.value && endEl.value) {
+      writeSafeToMoveRangePref({ kind: "custom", start: startEl.value, end: endEl.value });
+    }
+    syncSafeToMoveHorizon(readSafeToMoveDateRange());
+    void refreshSafeToMove();
+  });
+}
+wireSafeToMoveControls();
 
 async function viewReportsNext30Days() {
   reportsRangeUserChosen = true;

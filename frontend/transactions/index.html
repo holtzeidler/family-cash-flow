@@ -1314,6 +1314,26 @@
                 <div class="reports-card__head">
                   <h2 class="reports-card__title">Safe to Move</h2>
                   <p class="reports-card__desc">See how much extra cash you could move out of checking while maintaining your preferred balance through the selected date.</p>
+                </div>
+                <div class="reports-chart-shell">
+                  <div class="reports-chart-toolbar" data-safe-to-move-toolbar="1">
+                    <div class="reports-horizon" role="tablist" aria-label="Safe to Move horizon">
+                      <button type="button" class="reports-horizon__btn is-active" data-safe-days="30">30 days</button>
+                      <button type="button" class="reports-horizon__btn" data-safe-days="60">60 days</button>
+                      <button type="button" class="reports-horizon__btn" data-safe-days="90">90 days</button>
+                      <button type="button" class="reports-horizon__btn" data-safe-days="custom">Custom</button>
+                    </div>
+                    <label class="reports-chart-start">
+                      <span class="reports-chart-start__lbl">From</span>
+                      <input id="safeChartStart" type="date" />
+                    </label>
+                    <label class="reports-chart-start reports-chart-end" id="safeChartEndWrap" hidden>
+                      <span class="reports-chart-start__lbl">To</span>
+                      <input id="safeChartEnd" type="date" />
+                    </label>
+                    <input id="safeChartDaysRange" type="hidden" value="30" />
+                  </div>
+                  <div id="safeChartErr" class="error"></div>
                   <p class="reports-safe-horizon" id="reportsSafeTransferRange" hidden></p>
                   <p class="reports-safe-horizon__note" id="reportsSafeTransferHorizonNote" hidden></p>
                 </div>
@@ -2024,7 +2044,7 @@
     <script src="../sidebar-reconcile.js?v=4"></script>
     <script src="../tx-edit-scope.js?v=4"></script>
     <script src="../reconcile-record-tip.js?v=5"></script>
-    <script src="../app.js?v=656"></script>
+    <script src="../app.js?v=657"></script>
     <script src="../feedback.js?v=6" defer></script>
     <script src="../tour.js?v=28" defer></script>
   </body>

@@ -22,12 +22,15 @@ const api = new Function(
    ${sliceFn("reportsPlottableDayCount")}
    ${sliceFn("rollingPastRangeFrom")}
    ${sliceFn("forwardReportsRange")}
+   ${sliceFn("chartRangeEndIso")}
    ${sliceFn("chooseReportsOpeningRange")}
+   ${sliceFn("chooseSafeToMoveOpeningRange")}
    ${sliceFn("reportsBalanceSeriesFromCalendarDays")}
    ${sliceFn("calendarMonthDailyDays")}
    return {
      reportsPlottableDayCount,
      chooseReportsOpeningRange,
+     chooseSafeToMoveOpeningRange,
      reportsBalanceSeriesFromCalendarDays,
      calendarMonthDailyDays,
    };`
@@ -62,6 +65,11 @@ const TODAY = "2026-12-07";
   assert.strictEqual(established.end, TODAY);
   assert.strictEqual(established.days, 30);
   assert.strictEqual(api.reportsPlottableDayCount(established.start, established.end, "2026-10-01"), 30);
+  const safe = api.chooseSafeToMoveOpeningRange(TODAY, "2026-11-24", null);
+  assert.strictEqual(safe.kind, "forward");
+  assert.strictEqual(safe.start, TODAY);
+  assert.strictEqual(safe.end, "2027-01-05");
+  assert.strictEqual(safe.days, 30);
 }
 
 {
@@ -88,6 +96,27 @@ const TODAY = "2026-12-07";
   const forward = api.chooseReportsOpeningRange(TODAY, "2026-12-20", { kind: "forward", days: 30 });
   assert.strictEqual(forward.start, "2026-12-20");
   assert.strictEqual(forward.days, 30);
+  const safeForward = api.chooseSafeToMoveOpeningRange(TODAY, "2026-12-20", { kind: "forward", days: 60 });
+  assert.strictEqual(safeForward.kind, "forward");
+  assert.strictEqual(safeForward.start, "2026-12-20");
+  assert.strictEqual(safeForward.days, 60);
+  const safeCustom = api.chooseSafeToMoveOpeningRange(TODAY, TODAY, {
+    kind: "custom",
+    start: "2026-12-10",
+    end: "2026-12-20",
+  });
+  assert.strictEqual(safeCustom.kind, "custom");
+  assert.strictEqual(safeCustom.start, "2026-12-10");
+  assert.strictEqual(safeCustom.end, "2026-12-20");
+  assert.strictEqual(safeCustom.days, 11);
+  const safeAnchored = api.chooseSafeToMoveOpeningRange(TODAY, TODAY, {
+    kind: "anchored",
+    start: "2026-12-15",
+    days: 30,
+  });
+  assert.strictEqual(safeAnchored.start, "2026-12-15");
+  assert.strictEqual(safeAnchored.end, "2027-01-13");
+  assert.strictEqual(safeAnchored.days, 30);
 }
 
 {
