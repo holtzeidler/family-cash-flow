@@ -41,7 +41,7 @@
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
-    <link rel="stylesheet" href="../styles.css?v=983" />
+    <link rel="stylesheet" href="../styles.css?v=984" />
     <link rel="stylesheet" href="../calendar-mobile-add.css?v=1" />
     <link rel="stylesheet" href="../balance-check-in-mobile.css?v=1" />
   </head>
@@ -1168,33 +1168,47 @@
               <section class="card reports-card" id="reportWhatIf">
                 <div class="reports-card__head">
                   <h2 class="reports-card__title">What If?</h2>
-                  <p class="reports-card__desc">See how a potential expense could affect your cash flow before committing to it.</p>
+                  <p class="reports-card__desc">See the impact of a purchase before you commit.</p>
                 </div>
-                <div class="reports-chart-shell">
-                  <div class="reports-whatif__controls">
-                    <label class="reports-chart-start">
-                      <span class="reports-chart-start__lbl">Expense amount</span>
-                      <input id="whatIfAmount" class="reports-whatif__input reports-whatif__input--amount" type="text" inputmode="decimal" autocomplete="off" placeholder="$0.00" aria-describedby="whatIfNote" />
-                    </label>
-                    <label class="reports-chart-start">
-                      <span class="reports-chart-start__lbl">Payment date</span>
-                      <input id="whatIfDate" type="date" />
-                    </label>
-                    <label class="reports-chart-start">
-                      <span class="reports-chart-start__lbl">Description</span>
-                      <input id="whatIfDesc" class="reports-whatif__input reports-whatif__input--desc" type="text" maxlength="40" autocomplete="off" placeholder="Optional" />
-                    </label>
-                    <div class="reports-horizon" id="whatIfHorizon" role="group" aria-label="Forecast range">
-                      <button type="button" class="reports-horizon__btn" data-whatif-days="30" aria-pressed="false">Next 30 days</button>
-                      <button type="button" class="reports-horizon__btn" data-whatif-days="60" aria-pressed="false">Next 60 days</button>
-                      <button type="button" class="reports-horizon__btn is-active" data-whatif-days="90" aria-pressed="true">Next 90 days</button>
-                    </div>
-                    <button type="button" id="whatIfReset" class="reports-whatif__reset">Reset scenario</button>
+                <div class="reports-whatif__panel" role="group" aria-labelledby="whatIfPanelTitle">
+                  <div class="reports-whatif__panel-head">
+                    <h3 class="reports-whatif__panel-title" id="whatIfPanelTitle">What are you considering?</h3>
+                    <p class="reports-whatif__note" id="whatIfNote">Your actual forecast won't change.</p>
                   </div>
-                  <p class="reports-whatif__note" id="whatIfNote">This scenario will not change your actual forecast.</p>
-                  <p class="reports-range-meta"><span id="whatIfRangeText">—</span></p>
+                  <div class="reports-whatif__fields">
+                    <div class="reports-whatif__field reports-whatif__field--amount">
+                      <label class="reports-whatif__label" for="whatIfAmount">Expense amount</label>
+                      <div class="reports-whatif__money">
+                        <span class="reports-whatif__prefix" aria-hidden="true">$</span>
+                        <input id="whatIfAmount" class="reports-whatif__input reports-whatif__input--amount" type="text" inputmode="decimal" autocomplete="off" placeholder="0.00" aria-describedby="whatIfNote" />
+                      </div>
+                    </div>
+                    <div class="reports-whatif__field reports-whatif__field--date">
+                      <label class="reports-whatif__label" for="whatIfDate">Payment date</label>
+                      <input id="whatIfDate" class="reports-whatif__input reports-whatif__input--date" type="date" />
+                    </div>
+                    <div class="reports-whatif__field reports-whatif__field--desc">
+                      <label class="reports-whatif__label" for="whatIfDesc">Description (optional)</label>
+                      <input id="whatIfDesc" class="reports-whatif__input reports-whatif__input--desc" type="text" maxlength="40" autocomplete="off" placeholder="e.g. New laptop" />
+                    </div>
+                    <button type="button" id="whatIfReset" class="reports-whatif__reset">Reset</button>
+                  </div>
                   <div id="whatIfHint" class="reports-whatif__hint" role="status" aria-live="polite" hidden></div>
-                  <div id="whatIfStats" class="reports-kpi-strip" aria-live="polite" hidden></div>
+                </div>
+                <div class="reports-whatif__results" role="group" aria-labelledby="whatIfResultsTitle">
+                  <div class="reports-whatif__results-head">
+                    <h3 class="reports-whatif__results-title" id="whatIfResultsTitle">Impact on your forecast</h3>
+                    <div class="reports-whatif__range">
+                      <div class="reports-horizon" id="whatIfHorizon" role="group" aria-label="Forecast range">
+                        <button type="button" class="reports-horizon__btn" data-whatif-days="30" aria-pressed="false">Next 30 days</button>
+                        <button type="button" class="reports-horizon__btn" data-whatif-days="60" aria-pressed="false">Next 60 days</button>
+                        <button type="button" class="reports-horizon__btn is-active" data-whatif-days="90" aria-pressed="true">Next 90 days</button>
+                      </div>
+                      <span class="reports-whatif__range-text" id="whatIfRangeText">—</span>
+                    </div>
+                  </div>
+                  <div id="whatIfState" class="reports-whatif__state" role="status" aria-live="polite"></div>
+                  <div id="whatIfStats" class="reports-kpi-strip reports-whatif__stats" aria-live="polite" hidden></div>
                   <div id="whatIfTakeaway" class="reports-whatif__takeaway" role="status" aria-live="polite" hidden></div>
                   <div id="whatIfLegend" class="reports-whatif__legend" aria-hidden="true"></div>
                   <div id="whatIfChartWrap" class="projection-chart-wrap projection-chart-wrap--reports projection-chart-wrap--short reports-whatif__chart" hidden>
@@ -2085,7 +2099,7 @@
     <script src="../sidebar-reconcile.js?v=4"></script>
     <script src="../tx-edit-scope.js?v=4"></script>
     <script src="../reconcile-record-tip.js?v=5"></script>
-    <script src="../app.js?v=672"></script>
+    <script src="../app.js?v=673"></script>
     <script src="../feedback.js?v=6" defer></script>
     <script src="../tour.js?v=28" defer></script>
   </body>

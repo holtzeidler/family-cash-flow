@@ -66,6 +66,7 @@ function setup(opts) {
     "whatIfReset",
     "whatIfRangeText",
     "whatIfHint",
+    "whatIfState",
     "whatIfStats",
     "whatIfTakeaway",
     "whatIfLegend",
@@ -138,12 +139,18 @@ function setup(opts) {
     "refreshWhatIfReport",
     "destroyWhatIfChart",
     "whatIfKpi",
+    "whatIfResultCards",
     "renderWhatIfReport",
     "drawWhatIfChart",
   ]
     .map((n) => sliceFn(n, n === "refreshWhatIfReport" ? "async " : ""))
     .join("\n");
-  const stateDecl = app.match(/let whatIfDays = 90;[\s\S]*?let whatIfBaseline = [^;]+;/)[0];
+  const stateDecl =
+    app.match(/let whatIfDays = 90;[\s\S]*?let whatIfBaseline = [^;]+;/)[0] +
+    "\n" +
+    app.match(/const WHAT_IF_UNAVAILABLE_HTML = [^\n]+/)[0] +
+    "\n" +
+    app.match(/const WHAT_IF_BLUE = [^\n]+/)[0];
   const api = new Function(
     "document",
     "window",
@@ -212,27 +219,38 @@ const lastChart = (t) => t.charts[t.charts.length - 1];
     assert.ok(t.calls.length >= 3 && t.calls.length <= 5, "90 days span 3-4 months");
     t.calls.forEach((c) => assert.deepStrictEqual([c.fid, c.mode], [1, "both"]));
     assert.strictEqual(t.api.baseline.status, "ready");
-    assert.ok(/Next 90 days:/.test(t.els.whatIfRangeText.textContent), t.els.whatIfRangeText.textContent);
+    assert.ok(/^[A-Z][a-z]{2} \d+ – [A-Z][a-z]{2} \d+, \d{4}$|^[A-Z][a-z]{2} \d+ – [A-Z][a-z]{2} \d+$/.test(t.els.whatIfRangeText.textContent), t.els.whatIfRangeText.textContent);
+    assert.ok(!/Next 90 days/.test(t.els.whatIfRangeText.textContent), "the range is shown once, without repeating the preset name");
+    // Empty state: an invitation, with no hypothetical numbers, takeaway or chart.
     assert.strictEqual(t.els.whatIfStats.hidden, true, "no scenario until an amount is entered");
-    assert.ok(/Enter an amount/.test(t.els.whatIfHint.innerHTML));
-    let c = lastChart(t);
-    assert.deepStrictEqual(c.config.data.datasets.map((d) => d.label), ["Current forecast", "Preferred buffer"]);
+    assert.strictEqual(t.els.whatIfTakeaway.hidden, true);
+    assert.strictEqual(t.els.whatIfChartWrap.hidden, true, "no chart before a valid scenario");
+    assert.strictEqual(t.charts.length, 0, "nothing is drawn before a valid scenario");
+    assert.strictEqual(t.els.whatIfState.hidden, false);
+    assert.ok(/Enter an expense to see its impact/.test(t.els.whatIfState.innerHTML), t.els.whatIfState.innerHTML);
+    assert.strictEqual(t.els.whatIfHint.hidden, true, "no yellow instruction banner");
+    assert.ok(!/Enter an amount to see how it would change your balance/.test(t.els.whatIfHint.innerHTML + t.els.whatIfState.innerHTML));
+    let c;
 
     // 2. Typing updates the scenario immediately, with no further requests.
     const before = t.calls.length;
     typeInto(t.els.whatIfAmount, "200");
     c = lastChart(t);
-    assert.deepStrictEqual(c.config.data.datasets.map((d) => d.label), ["Current forecast", "With this expense", "Preferred buffer"]);
+    assert.deepStrictEqual(c.config.data.datasets.map((d) => d.label), ["Current forecast", "With expense", "Preferred buffer"]);
+    assert.strictEqual(t.els.whatIfState.hidden, true, "the invitation goes away once the scenario is valid");
     const scen = c.config.data.datasets[1];
     assert.ok(scen.borderDash && scen.borderDash.length, "what-if forecast is dashed");
+    assert.strictEqual(scen.borderColor, "#2F6FB0", "blue, clearly distinct from the green current line");
     assert.notStrictEqual(scen.borderColor, c.config.data.datasets[0].borderColor, "and contrasts with the current line");
     assert.deepStrictEqual(c.config.data.datasets[0].data.slice(0, 2), [1000, 1000]);
     assert.strictEqual(c.config.data.datasets[1].data[0], 800, "payment today lowers the balance from today");
     assert.ok(c.config.plugins.some((p) => p.id === "bwWhatIfMarker"), "expense date is marked on the chart");
     assert.strictEqual(t.els.whatIfStats.hidden, false);
-    assert.ok(/Lowest balance now/.test(t.els.whatIfStats.innerHTML) && /Lowest with this expense/.test(t.els.whatIfStats.innerHTML));
-    assert.ok(/Preferred buffer/.test(t.els.whatIfStats.innerHTML) && /Against your buffer/.test(t.els.whatIfStats.innerHTML));
-    assert.ok(/\$300\.00 above/.test(t.els.whatIfStats.innerHTML), t.els.whatIfStats.innerHTML);
+    const statsHtml = t.els.whatIfStats.innerHTML;
+    assert.ok(/Current lowest balance/.test(statsHtml) && /New lowest balance/.test(statsHtml), statsHtml);
+    assert.ok(/Remaining headroom/.test(statsHtml) && /Preferred buffer \$500\.00/.test(statsHtml), statsHtml);
+    assert.strictEqual((statsHtml.match(/class="reports-kpi /g) || []).length, 3, "three compact cards");
+    assert.ok(/\$300\.00/.test(statsHtml), statsHtml);
     assert.strictEqual(t.els.whatIfTakeaway.hidden, false);
     assert.ok(/stays above your preferred buffer through/.test(t.els.whatIfTakeaway.textContent));
     assert.ok(t.els.whatIfTakeaway.className.includes("--good"));
@@ -262,8 +280,9 @@ const lastChart = (t) => t.charts[t.charts.length - 1];
     assert.ok(/after this range/.test(t.els.whatIfHint.innerHTML), t.els.whatIfHint.innerHTML);
     const ext = /data-whatif-extend="(\d+)"/.exec(t.els.whatIfHint.innerHTML);
     assert.ok(ext && ext[1] === "60", "offers the smallest range that includes the date");
-    assert.strictEqual(lastChart(t).config.data.labels.length, 30, "chart shows the selected horizon");
-    t.els.whatIfHint.fire("click", { target: { closest: (s) => (s === "[data-whatif-extend]" ? { getAttribute: () => "60" } : null) } });
+    assert.strictEqual(t.els.whatIfChartWrap.hidden, true, "no chart for an invalid scenario");
+    assert.ok(/Complete your scenario/.test(t.els.whatIfState.innerHTML));
+    t.els.reportWhatIf.fire("click", { target: { closest: (s) => (s === "[data-whatif-extend]" ? { getAttribute: () => "60" } : null) } });
     assert.strictEqual(t.api.days, 60);
     assert.strictEqual(t.els.whatIfStats.hidden, false);
     assert.strictEqual(lastChart(t).config.data.labels.length, 60);
@@ -277,7 +296,8 @@ const lastChart = (t) => t.charts[t.charts.length - 1];
     assert.strictEqual(t.api.days, 90);
     assert.strictEqual(t.els.whatIfStats.hidden, true);
     assert.strictEqual(t.els.whatIfTakeaway.hidden, true);
-    assert.deepStrictEqual(lastChart(t).config.data.datasets.map((d) => d.label), ["Current forecast", "Preferred buffer"]);
+    assert.strictEqual(t.els.whatIfChartWrap.hidden, true);
+    assert.ok(/Enter an expense to see its impact/.test(t.els.whatIfState.innerHTML), "back to the invitation");
   }
 
   // 5. A newer scenario load always wins over an older, slower one.
@@ -300,6 +320,7 @@ const lastChart = (t) => t.charts[t.charts.length - 1];
     slowCalls.forEach((p) => p.run());
     await slow;
     assert.strictEqual(t.api.baseline.rows[0].end, "2000.00", "the older response did not overwrite the newer one");
+    typeInto(t.els.whatIfAmount, "100");
     assert.strictEqual(lastChart(t).config.data.datasets[0].data[0], 2000);
   }
 
@@ -311,7 +332,7 @@ const lastChart = (t) => t.charts[t.charts.length - 1];
     typeInto(t.els.whatIfAmount, "100");
     await t.api.refreshWhatIfReport();
     assert.strictEqual(t.api.baseline.status, "unavailable");
-    assert.ok(/Forecast unavailable/.test(t.els.whatIfHint.innerHTML) && /data-whatif-retry/.test(t.els.whatIfHint.innerHTML));
+    assert.ok(/Forecast unavailable/.test(t.els.whatIfState.innerHTML) && /data-whatif-retry/.test(t.els.whatIfState.innerHTML));
     assert.strictEqual(t.els.whatIfStats.hidden, true);
     assert.strictEqual(t.els.whatIfTakeaway.hidden, true);
     assert.strictEqual(t.els.whatIfChartWrap.hidden, true, "no chart is drawn from missing data");
@@ -322,7 +343,7 @@ const lastChart = (t) => t.charts[t.charts.length - 1];
     t.env.state.activeFamilyId = 2; // another family: the loaded baseline no longer applies
     t.api.renderWhatIfReport();
     assert.strictEqual(t.els.whatIfStats.hidden, true);
-    assert.ok(/Loading forecast/.test(t.els.whatIfChartEmpty.textContent));
+    assert.ok(/Loading your forecast/.test(t.els.whatIfState.innerHTML));
   }
 
   // 7. New customers: no forecast yet.
@@ -336,7 +357,7 @@ const lastChart = (t) => t.charts[t.charts.length - 1];
     t.api.baseline.rows.forEach((r) => (r.end = null));
     t.api.renderWhatIfReport();
     assert.strictEqual(t.els.whatIfStats.hidden, true);
-    assert.ok(/No forecast yet/.test(t.els.whatIfChartEmpty.textContent), t.els.whatIfChartEmpty.textContent);
+    assert.ok(/No forecast yet/.test(t.els.whatIfState.innerHTML), t.els.whatIfState.innerHTML);
   }
 
   // 8. Nothing is drawn or requested while the report is not on screen.
@@ -368,13 +389,19 @@ const lastChart = (t) => t.charts[t.charts.length - 1];
     const html = fs.readFileSync(path.join(__dirname, page, "index.html"), "utf8");
     assert.ok(html.includes('id="reportWhatIf"'), `${page}: What If? card present`);
     assert.ok(html.includes('<h2 class="reports-card__title">What If?</h2>'), `${page}: title`);
-    assert.ok(
-      html.includes("See how a potential expense could affect your cash flow before committing to it."),
-      `${page}: description`
-    );
-    assert.ok(html.includes("This scenario will not change your actual forecast."), `${page}: input note`);
+    assert.ok(html.includes("See the impact of a purchase before you commit."), `${page}: description`);
+    assert.ok(html.includes("Your actual forecast won't change."), `${page}: reassurance`);
     ["whatIfAmount", "whatIfDate", "whatIfDesc", "whatIfReset"].forEach((id) => assert.ok(html.includes(`id="${id}"`), `${page}: ${id}`));
-    assert.ok(html.includes("Reset scenario"), `${page}: reset control`);
+    assert.ok(html.includes('>What are you considering?</h3>') && html.includes('>Impact on your forecast</h3>'), `${page}: section headings`);
+    for (const lbl of ["Expense amount", "Payment date", "Description (optional)"]) {
+      assert.ok(new RegExp(`<label class="reports-whatif__label" for="whatIf[A-Za-z]+">${lbl.replace(/[()]/g, "\\$&")}</label>`).test(html), `${page}: persistent label ${lbl}`);
+    }
+    assert.ok(html.includes('class="reports-whatif__prefix"'), `${page}: dollar prefix`);
+    assert.ok(/<button type="button" id="whatIfReset" class="reports-whatif__reset">Reset<\/button>/.test(html), `${page}: reset control`);
+    const panelEnd = html.indexOf('class="reports-whatif__results"');
+    assert.ok(html.indexOf('id="whatIfReset"') < panelEnd && html.indexOf('id="whatIfHorizon"') > panelEnd, `${page}: reset is in the input panel, ranges in the results`);
+    assert.ok(!/Enter an amount to see how it would change your balance/.test(html), `${page}: no instruction banner`);
+    assert.ok(html.indexOf('id="whatIfTakeaway"') < html.indexOf('id="whatIfChartWrap"'), `${page}: conclusion sits above the chart`);
     assert.ok(/data-whatif-days="30"[^>]*>Next 30 days/.test(html) && /data-whatif-days="60"[^>]*>Next 60 days/.test(html), `${page}: 30/60 presets`);
     assert.ok(/is-active" data-whatif-days="90"[^>]*>Next 90 days/.test(html), `${page}: Next 90 days is the default`);
     assert.ok(!/data-whatif-days="custom"/.test(html), `${page}: no custom range`);
@@ -384,7 +411,7 @@ const lastChart = (t) => t.charts[t.charts.length - 1];
   // Scope for the first version: one hypothetical expense only.
   const card = fs.readFileSync(path.join(__dirname, "reports", "index.html"), "utf8");
   const section = card.slice(card.indexOf('id="reportWhatIf"'), card.indexOf('id="reportCashTiming"'));
-  assert.ok(!/income|recurring|save scenario|convert|add to forecast/i.test(section.replace(/This scenario will not change your actual forecast\./, "")), "no income, recurring, saved or convert options");
+  assert.ok(!/income|recurring|save scenario|convert|add to forecast/i.test(section.replace(/Your actual forecast won't change\./, "")), "no income, recurring, saved or convert options");
 
   console.log("what-if-report.test.js ok");
 })().catch((err) => {

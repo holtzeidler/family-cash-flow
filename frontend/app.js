@@ -28982,6 +28982,7 @@ function whatIfEls() {
     reset: byId("whatIfReset"),
     rangeText: byId("whatIfRangeText"),
     hint: byId("whatIfHint"),
+    notice: byId("whatIfState"),
     stats: byId("whatIfStats"),
     takeaway: byId("whatIfTakeaway"),
     legend: byId("whatIfLegend"),
@@ -29039,7 +29040,7 @@ function wireWhatIfReport() {
     resetWhatIfInputs();
     setWhatIfDays(window.BwWhatIf.DEFAULT_HORIZON);
   });
-  e.hint?.addEventListener("click", (ev) => {
+  e.card.addEventListener("click", (ev) => {
     const extend = ev.target.closest("[data-whatif-extend]");
     if (extend) {
       setWhatIfDays(Number(extend.getAttribute("data-whatif-extend")));
@@ -29106,6 +29107,31 @@ function whatIfKpi(label, value, sub, extraClass) {
     </div>`;
 }
 
+const WHAT_IF_UNAVAILABLE_HTML = `Your forecast could not be loaded. <button type="button" class="reports-whatif__link" data-whatif-retry>Try again</button>`;
+
+/**
+ * The three result cards for a valid scenario: lowest balance now, lowest with the expense, and where that
+ * lowest point sits against the preferred buffer (headroom or shortfall, with the buffer itself as the sub line).
+ * Pure: takes the evaluated result and a date formatter, returns plain card descriptions.
+ */
+function whatIfResultCards(r, fmtDay) {
+  const money = (c) => window.BwWhatIf.fmtCents(c);
+  const scenTone =
+    r.scenarioState === "negative" ? "risk" : r.scenarioState === "below" || r.scenarioState === "at" || r.scenarioState === "zero" ? "warn" : "calm";
+  let gap = { label: "Preferred buffer", value: "Not set", sub: "Set one in Settings", tone: "neutral" };
+  if (r.bufferCents != null) {
+    const bufferSub = `Preferred buffer ${money(r.bufferCents)}`;
+    if (r.gapCents > 0) gap = { label: "Remaining headroom", value: money(r.gapCents), sub: bufferSub, tone: "calm" };
+    else if (r.gapCents === 0) gap = { label: "Against your buffer", value: "Exactly at buffer", sub: bufferSub, tone: "warn" };
+    else gap = { label: "Shortfall", value: money(-r.gapCents), sub: bufferSub, tone: r.scenarioState === "negative" ? "risk" : "warn" };
+  }
+  return [
+    { label: "Current lowest balance", value: money(r.baseLow.cents), sub: fmtDay(r.baseLow.date), tone: "neutral" },
+    { label: "New lowest balance", value: money(r.scenarioLow.cents), sub: fmtDay(r.scenarioLow.date), tone: scenTone },
+    gap,
+  ];
+}
+
 function renderWhatIfReport() {
   const e = whatIfEls();
   const W = window.BwWhatIf;
@@ -29114,8 +29140,9 @@ function renderWhatIfReport() {
   const ready = b.status === "ready" && b.fid === Number(state.activeFamilyId || 0);
   const range = W.rangeFor(b.todayIso || toISODate(new Date()), getFamilyEarliestStartingBalanceIso(), whatIfDays);
   const startYear = Number(range.startIso.slice(0, 4));
+  // The preset buttons already name the range, so the dates appear once.
   if (e.rangeText) {
-    e.rangeText.textContent = `Next ${whatIfDays} days: ${W.fmtDate(range.startIso, startYear)} – ${W.fmtDate(range.endIso, startYear)}`;
+    e.rangeText.textContent = `${W.fmtDate(range.startIso, startYear)} – ${W.fmtDate(range.endIso, startYear)}`;
   }
 
   const setHint = (html) => {
@@ -29123,7 +29150,7 @@ function renderWhatIfReport() {
     e.hint.innerHTML = html;
     e.hint.hidden = !html;
   };
-  const clearResults = () => {
+  const hideResults = () => {
     if (e.stats) {
       e.stats.innerHTML = "";
       e.stats.hidden = true;
@@ -29132,31 +29159,30 @@ function renderWhatIfReport() {
       e.takeaway.textContent = "";
       e.takeaway.hidden = true;
     }
-  };
-  const showEmpty = (msg) => {
-    if (e.empty) {
-      e.empty.textContent = msg || "";
-      e.empty.style.display = msg ? "flex" : "none";
-    }
-  };
-  const noChart = (msg) => {
     destroyWhatIfChart();
     if (e.legend) e.legend.innerHTML = "";
-    if (e.wrap) e.wrap.hidden = !msg;
-    showEmpty(msg);
+    if (e.wrap) e.wrap.hidden = true;
+    if (e.empty) e.empty.style.display = "none";
+  };
+  // Results area before there is anything valid to show: an invitation, a loading note or an unavailable notice.
+  const showState = (kind, title, bodyHtml) => {
+    hideResults();
+    if (!e.notice) return;
+    e.notice.hidden = false;
+    e.notice.className = `reports-whatif__state reports-whatif__state--${kind}`;
+    e.notice.innerHTML = `<p class="reports-whatif__state-title">${escapeHtml(title)}</p>${bodyHtml ? `<p class="reports-whatif__state-body">${bodyHtml}</p>` : ""}`;
+  };
+  const hideState = () => {
+    if (e.notice) {
+      e.notice.hidden = true;
+      e.notice.innerHTML = "";
+    }
   };
 
   if (!ready || b.status === "loading") {
-    clearResults();
     setHint("");
-    if (b.status === "unavailable") {
-      setHint(
-        `Forecast unavailable. Your forecast could not be loaded. <button type="button" class="reports-whatif__link" data-whatif-retry>Try again</button>`
-      );
-      noChart("");
-    } else {
-      noChart("Loading forecast…");
-    }
+    if (b.status === "unavailable") showState("error", "Forecast unavailable", WHAT_IF_UNAVAILABLE_HTML);
+    else showState("loading", "Loading your forecast…", "");
     return;
   }
 
@@ -29172,78 +29198,52 @@ function renderWhatIfReport() {
 
   if (ev.status === "unavailable") {
     // Missing days are never filled in or approximated.
-    clearResults();
-    setHint(
-      `Forecast unavailable. Your forecast could not be loaded. <button type="button" class="reports-whatif__link" data-whatif-retry>Try again</button>`
-    );
-    noChart("");
+    setHint("");
+    showState("error", "Forecast unavailable", WHAT_IF_UNAVAILABLE_HTML);
     return;
   }
   if (ev.status === "empty") {
-    clearResults();
     setHint("");
-    noChart(ev.hint);
+    showState("idle", "No forecast yet", escapeHtml(ev.hint));
+    return;
+  }
+  if (ev.status !== "ok") {
+    // No hypothetical numbers exist until the inputs are valid.
+    if (ev.status === "needs_amount") {
+      setHint("");
+      showState("idle", "Enter an expense to see its impact", "We\u2019ll compare your lowest balance with and without it.");
+    } else {
+      let html = escapeHtml(ev.hint);
+      if (ev.status === "after_range" && ev.extendToDays) {
+        html += ` <button type="button" class="reports-whatif__link" data-whatif-extend="${ev.extendToDays}">Show next ${ev.extendToDays} days</button>`;
+      }
+      setHint(html);
+      showState("idle", "Complete your scenario to see its impact", "We\u2019ll compare your lowest balance with and without it.");
+    }
     return;
   }
 
-  if (ev.status === "ok") {
-    setHint("");
-    const r = ev.result;
-    const money = (c) => W.fmtCents(c);
-    const baseLowSub = W.fmtDate(r.baseLow.date, startYear);
-    const scenSub = `on ${W.fmtDate(r.scenarioLow.date, startYear)}`;
-    const scenClass =
-      r.scenarioState === "negative" ? " reports-kpi--risk" : r.scenarioState === "below" || r.scenarioState === "at" || r.scenarioState === "zero" ? " reports-kpi--warn" : " reports-kpi--calm";
-    let gapValue = "—";
-    let gapSub = "No preferred buffer set";
-    let gapClass = " reports-kpi--neutral";
-    if (r.bufferCents != null) {
-      if (r.gapCents > 0) {
-        gapValue = `${money(r.gapCents)} above`;
-        gapSub = "At the lowest point";
-        gapClass = " reports-kpi--calm";
-      } else if (r.gapCents === 0) {
-        gapValue = "At your buffer";
-        gapSub = "At the lowest point";
-        gapClass = " reports-kpi--warn";
-      } else {
-        gapValue = `${money(-r.gapCents)} below`;
-        gapSub = "At the lowest point";
-        gapClass = r.scenarioState === "negative" ? " reports-kpi--risk" : " reports-kpi--warn";
-      }
-    }
-    if (e.stats) {
-      e.stats.innerHTML = [
-        whatIfKpi("Lowest balance now", money(r.baseLow.cents), baseLowSub, ""),
-        whatIfKpi("Lowest with this expense", money(r.scenarioLow.cents), scenSub, scenClass),
-        whatIfKpi(
-          "Preferred buffer",
-          r.bufferCents != null ? money(r.bufferCents) : "Not set",
-          r.bufferCents != null ? "Your saved buffer" : "Set in Settings",
-          " reports-kpi--floor"
-        ),
-        whatIfKpi("Against your buffer", gapValue, gapSub, gapClass),
-      ].join("");
-      e.stats.hidden = false;
-    }
-    if (e.takeaway) {
-      e.takeaway.textContent = r.takeaway.text;
-      e.takeaway.className = `reports-whatif__takeaway reports-whatif__takeaway--${r.takeaway.tone}`;
-      e.takeaway.hidden = false;
-    }
-  } else {
-    clearResults();
-    let html = escapeHtml(ev.hint);
-    if (ev.status === "after_range" && ev.extendToDays) {
-      html += ` <button type="button" class="reports-whatif__link" data-whatif-extend="${ev.extendToDays}">Show next ${ev.extendToDays} days</button>`;
-    }
-    setHint(html);
+  setHint("");
+  hideState();
+  const r = ev.result;
+  const cards = whatIfResultCards(r, (iso) => W.fmtDate(iso, startYear));
+  if (e.stats) {
+    e.stats.innerHTML = cards
+      .map((c) => whatIfKpi(c.label, c.value, c.sub, ` reports-kpi--${c.tone}`))
+      .join("");
+    e.stats.hidden = false;
   }
-
+  if (e.takeaway) {
+    e.takeaway.textContent = r.takeaway.text;
+    e.takeaway.className = `reports-whatif__takeaway reports-whatif__takeaway--${r.takeaway.tone}`;
+    e.takeaway.hidden = false;
+  }
   if (e.wrap) e.wrap.hidden = false;
-  showEmpty("");
+  if (e.empty) e.empty.style.display = "none";
   drawWhatIfChart(ev);
 }
+
+const WHAT_IF_BLUE = "#2F6FB0";
 
 function drawWhatIfChart(ev) {
   const e = whatIfEls();
@@ -29283,11 +29283,11 @@ function drawWhatIfChart(ev) {
   ];
   if (hasScenario) {
     datasets.push({
-      label: "With this expense",
+      label: "With expense",
       data: scenario,
-      borderColor: "rgba(180, 83, 9, 0.95)",
+      borderColor: WHAT_IF_BLUE,
       borderWidth: 2.75,
-      borderDash: [6, 4],
+      borderDash: [7, 5],
       fill: false,
       tension: 0.12,
       pointRadius: 0,
@@ -29328,7 +29328,7 @@ function drawWhatIfChart(ev) {
       const x = scales.x.getPixelForValue(expenseIdx);
       if (!Number.isFinite(x)) return;
       ctx.save();
-      ctx.strokeStyle = "rgba(180, 83, 9, 0.75)";
+      ctx.strokeStyle = WHAT_IF_BLUE;
       ctx.lineWidth = 1.5;
       ctx.setLineDash([2, 3]);
       ctx.beginPath();
@@ -29342,14 +29342,14 @@ function drawWhatIfChart(ev) {
       const padX = 6;
       const boxW = w + padX * 2;
       const boxX = x + boxW + 4 > chartArea.right ? x - boxW - 4 : x + 4;
-      ctx.fillStyle = "rgba(255, 251, 235, 0.96)";
-      ctx.strokeStyle = "rgba(180, 83, 9, 0.35)";
+      ctx.fillStyle = "rgba(239, 246, 255, 0.97)";
+      ctx.strokeStyle = "rgba(47, 111, 176, 0.45)";
       ctx.lineWidth = 1;
       ctx.beginPath();
       ctx.rect(boxX, chartArea.top + 2, boxW, 18);
       ctx.fill();
       ctx.stroke();
-      ctx.fillStyle = "rgba(124, 45, 18, 0.95)";
+      ctx.fillStyle = "#1e4f84";
       ctx.fillText(markerLabel, boxX + padX, chartArea.top + 6);
       ctx.restore();
     },
@@ -29411,7 +29411,7 @@ function drawWhatIfChart(ev) {
     const item = (cls, label) => `<span class="reports-whatif__legend-item"><i class="reports-whatif__swatch ${cls}"></i>${escapeHtml(label)}</span>`;
     e.legend.innerHTML = [
       item("reports-whatif__swatch--current", "Current forecast"),
-      hasScenario ? item("reports-whatif__swatch--whatif", "With this expense") : "",
+      hasScenario ? item("reports-whatif__swatch--whatif", "With expense") : "",
       buffer != null ? item("reports-whatif__swatch--buffer", "Preferred buffer") : "",
     ].join("");
   }

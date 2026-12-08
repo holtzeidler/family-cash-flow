@@ -38235,62 +38235,142 @@ body[data-bw-view] #sidebarBodyMonth .total--net .v.danger{
   }
 }
 
-/* What If? report. Reuses the Reports toolbar, KPI tiles and chart wrap; only the pieces below are new. */
-#reportWhatIf .reports-whatif__controls {
+/* What If? An interactive scenario panel above separate results. Reuses the Reports KPI tiles and chart wrap. */
+#reportWhatIf .reports-whatif__panel {
+  margin-top: 4px;
+  padding: 16px 18px 14px;
+  border-radius: 14px;
+  border: 1px solid rgba(11, 61, 46, 0.16);
+  background: rgba(11, 61, 46, 0.035);
+}
+#reportWhatIf .reports-whatif__panel-head {
   display: flex;
   flex-wrap: wrap;
-  align-items: center;
-  gap: 6px 8px;
-  margin-bottom: 6px;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 2px 12px;
+  margin-bottom: 12px;
 }
-#reportWhatIf .reports-whatif__input {
+#reportWhatIf .reports-whatif__panel-title {
+  margin: 0;
+  font-size: 1rem;
+  font-weight: 700;
+  letter-spacing: -0.015em;
+  color: rgba(11, 61, 46, 0.96);
+}
+#reportWhatIf .reports-whatif__note {
+  margin: 0;
+  font-size: 0.78rem;
+  font-weight: 500;
+  color: rgba(71, 85, 105, 0.9);
+}
+#reportWhatIf .reports-whatif__fields {
+  display: grid;
+  grid-template-columns: minmax(190px, 1.15fr) minmax(158px, 0.85fr) minmax(170px, 1.4fr) auto;
+  gap: 12px 14px;
+  align-items: end;
+}
+#reportWhatIf .reports-whatif__field {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
   min-width: 0;
-  padding: 0;
-  border: none;
-  border-radius: 0;
-  background: transparent;
+}
+#reportWhatIf .reports-whatif__label {
+  font-size: 0.78rem;
+  font-weight: 650;
+  color: rgba(30, 41, 59, 0.92);
+}
+#reportWhatIf .reports-whatif__input,
+#reportWhatIf .reports-whatif__money {
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 0;
+  height: 44px;
+  padding: 0 12px;
+  border: 1.5px solid rgba(51, 65, 85, 0.42);
+  border-radius: 10px;
+  background: #fff;
   font: inherit;
-  font-size: 0.74rem;
+  font-size: 1rem;
+  font-weight: 550;
+  color: rgba(15, 23, 42, 0.96);
   font-variant-numeric: tabular-nums;
 }
-#reportWhatIf .reports-whatif__input--amount {
-  width: 86px;
+#reportWhatIf .reports-whatif__input::placeholder {
+  font-weight: 450;
+  color: rgba(100, 116, 139, 0.7);
 }
-#reportWhatIf .reports-whatif__input--desc {
-  width: 140px;
+#reportWhatIf .reports-whatif__input:hover,
+#reportWhatIf .reports-whatif__money:hover {
+  border-color: rgba(11, 61, 46, 0.6);
+}
+#reportWhatIf .reports-whatif__input:focus,
+#reportWhatIf .reports-whatif__money:focus-within {
+  outline: none;
+  border-color: rgba(11, 61, 46, 0.95);
+  box-shadow: 0 0 0 3px rgba(11, 61, 46, 0.2);
+}
+/* The amount leads: taller, larger type and a visible dollar prefix. */
+#reportWhatIf .reports-whatif__money {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  height: 52px;
+  border-color: rgba(11, 61, 46, 0.55);
+  border-width: 2px;
+}
+#reportWhatIf .reports-whatif__prefix {
+  font-size: 1.4rem;
+  font-weight: 650;
+  color: rgba(11, 61, 46, 0.86);
+}
+#reportWhatIf .reports-whatif__money .reports-whatif__input {
+  flex: 1 1 auto;
+  height: 100%;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  font-size: 1.5rem;
+  font-weight: 700;
+  letter-spacing: -0.015em;
+}
+#reportWhatIf .reports-whatif__money .reports-whatif__input:focus {
+  box-shadow: none;
 }
 #reportWhatIf .reports-whatif__reset {
   appearance: none;
-  padding: 4px 9px;
-  border-radius: 8px;
-  border: 1px solid rgba(17, 24, 39, 0.1);
-  background: rgba(255, 255, 255, 0.84);
+  height: 44px;
+  padding: 0 14px;
+  border-radius: 10px;
+  border: 1px solid transparent;
+  background: transparent;
   font: inherit;
-  font-size: 0.74rem;
-  font-weight: 550;
-  color: rgba(75, 85, 99, 0.86);
+  font-size: 0.85rem;
+  font-weight: 600;
+  color: rgba(71, 85, 105, 0.95);
+  text-decoration: underline;
+  text-underline-offset: 3px;
   cursor: pointer;
 }
 #reportWhatIf .reports-whatif__reset:hover {
-  background: rgba(11, 61, 46, 0.04);
+  background: rgba(11, 61, 46, 0.06);
+  color: rgba(11, 61, 46, 0.96);
 }
-#reportWhatIf .reports-whatif__note {
-  margin: 0 0 6px;
-  font-size: 0.72rem;
-  line-height: 1.38;
-  font-weight: 500;
-  color: rgba(100, 116, 139, 0.82);
+#reportWhatIf .reports-whatif__reset:focus-visible {
+  outline: none;
+  box-shadow: 0 0 0 3px rgba(11, 61, 46, 0.25);
 }
+/* Input problems are an inline note, not a warning banner. */
 #reportWhatIf .reports-whatif__hint {
-  margin: 8px 0 0;
-  padding: 6px 9px;
-  border-radius: 9px;
-  border: 1px solid rgba(180, 83, 9, 0.14);
-  background: rgba(255, 251, 235, 0.68);
-  font-size: 0.78rem;
+  margin: 10px 0 0;
+  padding: 0 0 0 10px;
+  border-left: 3px solid rgba(180, 83, 9, 0.55);
+  font-size: 0.82rem;
   line-height: 1.4;
   font-weight: 500;
-  color: rgba(51, 65, 85, 0.9);
+  color: rgba(51, 65, 85, 0.95);
 }
 #reportWhatIf .reports-whatif__link {
   appearance: none;
@@ -38303,60 +38383,165 @@ body[data-bw-view] #sidebarBodyMonth .total--net .v.danger{
   text-decoration: underline;
   cursor: pointer;
 }
+#reportWhatIf .reports-whatif__results {
+  margin-top: 18px;
+  padding-top: 14px;
+  border-top: 1px solid rgba(17, 24, 39, 0.1);
+}
+#reportWhatIf .reports-whatif__results-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 14px;
+  margin-bottom: 10px;
+}
+#reportWhatIf .reports-whatif__results-title {
+  margin: 0;
+  font-size: 1rem;
+  font-weight: 700;
+  letter-spacing: -0.015em;
+  color: rgba(15, 23, 42, 0.92);
+}
+#reportWhatIf .reports-whatif__range {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 10px;
+}
+#reportWhatIf .reports-whatif__range-text {
+  font-size: 0.78rem;
+  font-weight: 550;
+  color: rgba(71, 85, 105, 0.92);
+  white-space: nowrap;
+}
+/* Empty, loading and unavailable states: neutral and inviting, never a warning. */
+#reportWhatIf .reports-whatif__state {
+  padding: 22px 16px;
+  border-radius: 12px;
+  border: 1.5px dashed rgba(100, 116, 139, 0.35);
+  background: rgba(248, 250, 252, 0.7);
+  text-align: center;
+}
+#reportWhatIf .reports-whatif__state[hidden] {
+  display: none;
+}
+#reportWhatIf .reports-whatif__state-title {
+  margin: 0;
+  font-size: 0.95rem;
+  font-weight: 650;
+  color: rgba(30, 41, 59, 0.92);
+}
+#reportWhatIf .reports-whatif__state-body {
+  margin: 4px 0 0;
+  font-size: 0.82rem;
+  line-height: 1.4;
+  color: rgba(100, 116, 139, 0.95);
+}
+#reportWhatIf .reports-whatif__state--error {
+  border-style: solid;
+  border-color: rgba(100, 116, 139, 0.3);
+}
+#reportWhatIf .reports-whatif__stats {
+  margin-top: 0;
+}
 #reportWhatIf .reports-kpi-strip {
-  margin-top: 8px;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+#reportWhatIf .reports-kpi__value {
+  font-size: 1.25rem;
 }
 #reportWhatIf .reports-whatif__takeaway {
-  margin: 8px 0 0;
-  padding: 7px 10px;
-  border-radius: 9px;
-  border: 1px solid rgba(17, 24, 39, 0.07);
-  background: rgba(248, 250, 252, 0.82);
-  font-size: 0.82rem;
-  line-height: 1.42;
+  margin: 10px 0 0;
+  padding: 11px 14px;
+  border-radius: 10px;
+  border: 1px solid rgba(17, 24, 39, 0.09);
+  border-left-width: 4px;
+  background: #fff;
+  font-size: 0.95rem;
+  line-height: 1.45;
   font-weight: 600;
-  color: rgba(15, 23, 42, 0.9);
+  color: rgba(15, 23, 42, 0.94);
 }
 #reportWhatIf .reports-whatif__takeaway--good {
-  border-color: rgba(4, 120, 87, 0.14);
-  background: rgba(236, 253, 245, 0.68);
+  border-color: rgba(4, 120, 87, 0.2);
+  border-left-color: rgba(4, 120, 87, 0.75);
 }
 #reportWhatIf .reports-whatif__takeaway--warn {
-  border-color: rgba(180, 83, 9, 0.16);
-  background: rgba(255, 251, 235, 0.72);
+  border-color: rgba(180, 83, 9, 0.2);
+  border-left-color: rgba(202, 138, 4, 0.8);
 }
 #reportWhatIf .reports-whatif__takeaway--bad {
-  border-color: rgba(185, 28, 28, 0.22);
-  background: rgba(254, 226, 226, 0.78);
+  border-color: rgba(167, 55, 68, 0.22);
+  border-left-color: rgba(167, 55, 68, 0.75);
 }
 #reportWhatIf .reports-whatif__legend {
   display: flex;
   flex-wrap: wrap;
-  gap: 2px 14px;
-  margin: 10px 0 4px;
-  font-size: 0.72rem;
+  gap: 2px 16px;
+  margin: 12px 0 4px;
+  font-size: 0.75rem;
   font-weight: 550;
-  color: rgba(71, 85, 105, 0.9);
+  color: rgba(71, 85, 105, 0.92);
 }
 #reportWhatIf .reports-whatif__legend:empty {
   display: none;
 }
 #reportWhatIf .reports-whatif__swatch {
   display: inline-block;
-  width: 20px;
+  width: 22px;
   height: 0;
   margin-right: 6px;
   vertical-align: middle;
   border-top: 3px solid rgba(11, 61, 46, 0.88);
 }
 #reportWhatIf .reports-whatif__swatch--whatif {
-  border-top: 3px dashed rgba(180, 83, 9, 0.95);
+  border-top: 3px dashed #2F6FB0;
 }
 #reportWhatIf .reports-whatif__swatch--buffer {
   border-top: 2px dashed rgba(51, 65, 85, 0.62);
 }
 #reportWhatIf .reports-whatif__chart {
-  height: 280px;
+  height: 220px;
+}
+@media (max-width: 860px) {
+  #reportWhatIf .reports-whatif__fields {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  }
+  #reportWhatIf .reports-whatif__field--amount,
+  #reportWhatIf .reports-whatif__field--desc {
+    grid-column: 1 / -1;
+  }
+  #reportWhatIf .reports-whatif__reset {
+    justify-self: start;
+  }
+}
+@media (max-width: 560px) {
+  #reportWhatIf .reports-whatif__panel {
+    padding: 14px 12px 12px;
+  }
+  #reportWhatIf .reports-whatif__fields {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  #reportWhatIf .reports-whatif__field--date {
+    grid-column: 1 / -1;
+  }
+  #reportWhatIf .reports-whatif__input,
+  #reportWhatIf .reports-whatif__money {
+    font-size: 16px;
+  }
+  #reportWhatIf .reports-whatif__chart {
+    height: 200px;
+  }
+  #reportWhatIf .reports-kpi-strip {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  #reportWhatIf .reports-kpi__value {
+    font-size: 1.1rem;
+  }
+  #reportWhatIf .reports-whatif__range-text {
+    white-space: normal;
+  }
 }
 
 /* Transactions (desktop): content sits against the sidebar like Forecast instead of floating in the middle of a wide column. */
