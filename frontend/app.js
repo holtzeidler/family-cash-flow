@@ -11589,6 +11589,39 @@ function forwardReportsRange(todayIso, earliestStartIso, days) {
 }
 
 /**
+ * Plain-language direction for an inclusive date range, judged only by the dates themselves
+ * so it stays true for preset, hand-edited From and custom ranges alike.
+ * Past N days ends today. Next N days starts today. Dates in between say so.
+ */
+function describeReportsRange(startIso, endIso, todayIso) {
+  if (!startIso || !endIso || !todayIso || endIso < startIso) return { direction: "", label: "" };
+  const n = daysInclusiveBetween(startIso, endIso);
+  const days = `${n} ${n === 1 ? "day" : "days"}`;
+  if (startIso === todayIso && endIso === todayIso) return { direction: "today", label: "Today" };
+  if (endIso === todayIso) return { direction: "past", label: `Past ${days}` };
+  if (startIso === todayIso) return { direction: "forward", label: `Next ${days}` };
+  if (startIso > todayIso) return { direction: "forward", label: `Upcoming ${days}` };
+  if (endIso < todayIso) return { direction: "past", label: `Past dates (${days})` };
+  return { direction: "mixed", label: `Past and upcoming dates (${days})` };
+}
+
+/**
+ * Where the lowest balance in the selected range sits against the saved preferred buffer.
+ * Compared in whole cents. A buffer of zero or less counts as not set.
+ */
+function reportsBufferState(lowBalance, buffer) {
+  const low = Math.round(Number(lowBalance) * 100);
+  if (!Number.isFinite(low)) return "";
+  const bufNum = Number(buffer);
+  const hasBuffer = buffer != null && buffer !== "" && Number.isFinite(bufNum) && bufNum > 0;
+  if (low < 0) return "negative";
+  if (!hasBuffer) return low === 0 ? "zero" : "above_zero";
+  const buf = Math.round(bufNum * 100);
+  if (low < buf) return "below";
+  return low === buf ? "at" : "above";
+}
+
+/**
  * Opening range for Reports.
  * A saved choice wins. Otherwise a customer with at least two weeks of forecast history
  * keeps the historical 30-day window. A newer customer starts on the next 30 days.
@@ -11786,17 +11819,55 @@ function readCommittedChartRange() {
 let chartRangeDraft = { start: "", days: 365 };
 let chartRangeOutsideAbort = null;
 
-function syncChartRangeDisplay() {
-  let text = "—";
-  if (chartStart?.value) {
-    const { start, endIso } = readReportsDateRange();
-    if (start && endIso && endIso >= start) {
-      text = `${formatChartRangeLongLabel(start)} – ${formatChartRangeLongLabel(endIso)}`;
-    }
+/** Fill a range line with the direction (Past 60 days, Next 30 days…) and the exact dates. */
+function paintReportsRangeLine(el, startIso, endIso) {
+  if (!el) return;
+  const hasRange = !!(startIso && endIso && endIso >= startIso);
+  if (!hasRange) {
+    el.textContent = "—";
+    return;
   }
-  document.querySelectorAll("[data-reports-range-display]").forEach((el) => {
-    el.textContent = text;
+  const { label } = describeReportsRange(startIso, endIso, toISODate(new Date()));
+  el.replaceChildren();
+  if (label) {
+    const kind = document.createElement("strong");
+    kind.className = "reports-range-meta__kind";
+    kind.textContent = label;
+    el.appendChild(kind);
+    el.appendChild(document.createTextNode(" "));
+  }
+  const dates = document.createElement("span");
+  dates.className = "reports-range-meta__dates";
+  dates.textContent = `${formatChartRangeLongLabel(startIso)} – ${formatChartRangeLongLabel(endIso)}`;
+  el.appendChild(dates);
+}
+
+/**
+ * A Past 30/60/90 button stays lit only while the range really is that many days ending today.
+ * A hand-edited From date or a stale window shows no preset, so the label never overstates the range.
+ */
+function syncReportsPresetHighlight(range) {
+  if (isChartCustomRangeActive()) return;
+  const { start, endIso, days } = range;
+  const todayIso = toISODate(new Date());
+  const match =
+    start && endIso && endIso === todayIso && [30, 60, 90].includes(days)
+      ? document.querySelector(`.reports-horizon__btn[data-report-days="${days}"]`)
+      : null;
+  document.querySelectorAll(".reports-horizon__btn[data-report-days]").forEach((b) => {
+    if (b.dataset.reportDays === "custom") return;
+    b.classList.toggle("is-active", !!match && b.dataset.reportDays === match.dataset.reportDays);
   });
+}
+
+function syncChartRangeDisplay() {
+  const range = readReportsDateRange();
+  const hasStart = !!chartStart?.value;
+  document.querySelectorAll("[data-reports-range-display]").forEach((el) => {
+    if (hasStart) paintReportsRangeLine(el, range.start, range.endIso);
+    else el.textContent = "—";
+  });
+  if (hasStart) syncReportsPresetHighlight(range);
 }
 
 function presetMatchesDraft(rangeId) {
@@ -15113,7 +15184,7 @@ function registerProjectionAnnotationPlugins() {
             ctx.setLineDash([]);
           }
           const label =
-            floorLabelCustom || `Minimum balance $${formatChartMoneyShort(floor)}`;
+            floorLabelCustom || `Preferred buffer $${formatChartMoneyShort(floor)}`;
           ctx.font =
             '700 9.5px ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif';
           ctx.textBaseline = "bottom";
@@ -26188,6 +26259,8 @@ function buildCashInsightsForSurface({ daily, startIso = "", endIso = "", surfac
   const todayIso = toISODate(new Date());
   const referenceIso = rangeEnd < todayIso ? rangeEnd : (rangeStart > todayIso ? rangeStart : todayIso);
   const floor = readStoredMinBalanceThresholdForReports();
+  // The Balance Trendline calls the saved floor a preferred buffer; other surfaces keep their wording.
+  const floorTerm = surface === "reports" ? "preferred buffer" : "minimum balance";
   const insights = [];
   let positiveLowInsight = null;
 
@@ -26202,7 +26275,7 @@ function buildCashInsightsForSurface({ daily, startIso = "", endIso = "", surfac
       title: "Cash pressure ahead",
       message:
         floor != null
-          ? `Cash gets tight on ${fmtMonthDay(nextLow.date)}, when your projected balance dips below your $${fmtMoney(floor)} minimum balance at ${fmtMoney0SignedDollar(nextLow.amount)}.`
+          ? `Cash gets tight on ${fmtMonthDay(nextLow.date)}, when your projected balance dips below your $${fmtMoney(floor)} ${floorTerm} at ${fmtMoney0SignedDollar(nextLow.amount)}.`
           : `Cash gets tight on ${fmtMonthDay(nextLow.date)}, when your projected balance reaches ${fmtMoney0SignedDollar(nextLow.amount)}.`,
       date: nextLow.date,
       amount: nextLow.amount,
@@ -26231,9 +26304,11 @@ function buildCashInsightsForSurface({ daily, startIso = "", endIso = "", surfac
               : "info",
         title: "Tightest day in range",
         message:
-          floor != null && low.amount >= floor
-            ? `Your tightest day is ${fmtMonthDay(low.date)}, and the projected balance still stays above your $${fmtMoney(floor)} minimum balance.`
-            : `Your tightest day is ${fmtMonthDay(low.date)}, with a projected balance of ${fmtMoney0SignedDollar(low.amount)}.`,
+          floor != null && Math.round(low.amount * 100) > Math.round(floor * 100)
+            ? `Your tightest day is ${fmtMonthDay(low.date)}, and the projected balance still stays above your $${fmtMoney(floor)} ${floorTerm}.`
+            : floor != null && Math.round(low.amount * 100) === Math.round(floor * 100)
+              ? `Your tightest day is ${fmtMonthDay(low.date)}, when the projected balance is exactly at your $${fmtMoney(floor)} ${floorTerm}.`
+              : `Your tightest day is ${fmtMonthDay(low.date)}, with a projected balance of ${fmtMoney0SignedDollar(low.amount)}.`,
         date: low.date,
         amount: low.amount,
       });
@@ -26440,27 +26515,36 @@ function renderReportsBalanceLegend(daily, dateLabels, values) {
     ? `−$${fmtMoney(Math.abs(Number(values[lowIdx]) || 0))}`
     : `$${fmtMoney(Number(values[lowIdx]) || 0)}`;
 
-  let statusLabel = "Status";
-  let statusValue = "Above zero";
-  let statusSub = "Stays above zero in this window";
+  // Status describes the selected date range only, never the whole forecast.
+  const bufferState = reportsBufferState(values[lowIdx], thr);
+  let statusValue = "Above your buffer";
+  let statusSub = "Stays above your buffer in this range";
   let statusClass = " reports-kpi--calm";
   if (hasNeg && firstNeg >= 0) {
-    statusLabel = "Negative starting";
-    statusValue = fmtMonthDay(String(dateLabels[firstNeg] || ""));
+    statusValue = "Negative balance projected";
     statusSub = recoveryPos >= 0
-      ? `Recovers by ${fmtMonthDay(String(dateLabels[recoveryPos] || ""))}`
-      : `Below zero through ${fmtMonthDay(String(dateLabels[lastNegIdx] || ""))}`;
+      ? `From ${fmtMonthDay(String(dateLabels[firstNeg] || ""))}. Recovers by ${fmtMonthDay(String(dateLabels[recoveryPos] || ""))}`
+      : `From ${fmtMonthDay(String(dateLabels[firstNeg] || ""))}. Below zero through ${fmtMonthDay(String(dateLabels[lastNegIdx] || ""))}`;
     statusClass = " reports-kpi--risk";
-  } else if (thr != null && Number.isFinite(thr) && thr > 0 && Number(values[lowIdx]) < thr) {
-    statusLabel = "Minimum balance";
-    statusValue = "Near minimum balance";
-    statusSub = `${fmtMonthDay(lowIso)} at ${lowValue}`;
+  } else if (bufferState === "below") {
+    statusValue = "Below your buffer";
+    statusSub = `Lowest in range: ${lowValue} on ${fmtMonthDay(lowIso)}`;
     statusClass = " reports-kpi--warn";
+  } else if (bufferState === "at") {
+    statusValue = "At your buffer";
+    statusSub = `Lowest in range equals your buffer on ${fmtMonthDay(lowIso)}`;
+  } else if (bufferState === "zero") {
+    statusValue = "At $0";
+    statusSub = `Reaches $0 on ${fmtMonthDay(lowIso)}, never below. No buffer set`;
+    statusClass = " reports-kpi--warn";
+  } else if (bufferState === "above_zero") {
+    statusValue = "Above $0";
+    statusSub = "Stays above $0 in this range. No buffer set";
   }
 
   const lowClass = hasNeg
     ? " reports-kpi--risk"
-    : thr != null && Number.isFinite(thr) && thr > 0 && Number(values[lowIdx]) < thr
+    : bufferState === "below" || bufferState === "zero"
       ? " reports-kpi--warn"
       : "";
 
@@ -26475,7 +26559,7 @@ function renderReportsBalanceLegend(daily, dateLabels, values) {
     ? `$${fmtMoney(thr)}`
     : "Not set";
   const floorSub = thr != null && Number.isFinite(thr) && thr > 0
-    ? "Saved minimum balance"
+    ? "Your saved buffer"
     : "Set in Settings";
 
   const kpi = (label, value, sub, extraClass = "") => `
@@ -26486,12 +26570,19 @@ function renderReportsBalanceLegend(daily, dateLabels, values) {
     </div>
   `;
 
+  const scopeRange = readReportsDateRange();
+  const scopeText =
+    scopeRange.start && scopeRange.endIso && scopeRange.endIso >= scopeRange.start
+      ? `Summary and status cover only ${formatChartRangeLongLabel(scopeRange.start)} – ${formatChartRangeLongLabel(scopeRange.endIso)}, not your whole forecast.`
+      : "Summary and status cover only the selected date range, not your whole forecast.";
+
   el.innerHTML = `
+    <p class="reports-kpi-scope">${escapeHtml(scopeText)}</p>
     <div class="reports-kpi-strip">
-      ${kpi("Lowest Balance", lowValue, fmtMonthDay(lowIso), lowClass)}
-      ${kpi(statusLabel, statusValue, statusSub, statusClass)}
-      ${kpi("Largest Outflow", outflowValue, outflowSub, " reports-kpi--neutral")}
-      ${kpi("Minimum balance", floorValue, floorSub, " reports-kpi--floor")}
+      ${kpi("Lowest balance", lowValue, `${fmtMonthDay(lowIso)}, lowest in range`, lowClass)}
+      ${kpi("Status in range", statusValue, statusSub, statusClass)}
+      ${kpi("Largest outflow", outflowValue, outflowSub, " reports-kpi--neutral")}
+      ${kpi("Preferred buffer", floorValue, floorSub, " reports-kpi--floor")}
     </div>
   `;
 }
@@ -26568,11 +26659,11 @@ function syncSafeToMoveHorizon(range) {
   const endIso = range?.endIso || "";
   const hasRange = !!(start && endIso && endIso >= start);
   if (rangeEl) {
-    rangeEl.textContent = hasRange
-      ? `${formatChartRangeLongLabel(start)} – ${formatChartRangeLongLabel(endIso)}`
-      : "";
+    if (hasRange) paintReportsRangeLine(rangeEl, start, endIso);
+    else rangeEl.textContent = "";
     rangeEl.hidden = !hasRange;
   }
+  if (hasRange) syncSafeToMovePresetHighlight(range);
   if (noteEl) {
     const text = hasRange ? safeToMoveHorizonNote(endIso) : "";
     noteEl.textContent = text;
@@ -28943,7 +29034,7 @@ function drawProjectionChart(daily) {
               return `Day net ${sign}$${fmtMoney(Math.abs(net))}`;
             },
             label: (ctx) => {
-              if (ctx.dataset.label === "Minimum") return ` Minimum balance $${fmtMoney(ctx.parsed.y)}`;
+              if (ctx.dataset.label === "Minimum") return ` Preferred buffer $${fmtMoney(ctx.parsed.y)}`;
               return ` Balance $${fmtMoney(ctx.parsed.y)}`;
             },
           },
@@ -29273,6 +29364,18 @@ function setSafeToMoveHorizonActive(key) {
   toolbar.querySelectorAll(".reports-horizon__btn[data-safe-days]").forEach((btn) => {
     btn.classList.toggle("is-active", String(btn.dataset.safeDays || "") === String(key || ""));
   });
+}
+
+/** A Next 30/60/90 button stays lit only while the range is that many days from today (or the starting balance date). */
+function syncSafeToMovePresetHighlight(range) {
+  if (isSafeToMoveCustomRangeActive()) return;
+  const days = Number(range?.days);
+  let key = "";
+  if (range?.start && [30, 60, 90].includes(days)) {
+    const forward = forwardReportsRange(toISODate(new Date()), getFamilyEarliestStartingBalanceIso(), days);
+    if (forward.start === range.start) key = String(days);
+  }
+  setSafeToMoveHorizonActive(key);
 }
 
 function syncSafeToMoveCustomUi() {

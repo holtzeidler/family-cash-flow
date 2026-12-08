@@ -7725,6 +7725,7 @@ body[data-bw-view="calendar"] .calendar-panel-sticky-zone{
   font-weight: 550;
   padding: 4px 9px;
   cursor: pointer;
+  white-space: nowrap;
   color: rgba(75, 85, 99, 0.78);
 }
 .reports-horizon__btn:hover{
@@ -7765,7 +7766,8 @@ body[data-bw-view="calendar"] .calendar-panel-sticky-zone{
 .reports-chart-end{
   margin-left: 0;
 }
-.reports-chart-toolbar:has(.reports-horizon__btn[data-report-days="custom"].is-active) .reports-range-meta{
+/* Custom shows its own From/To fields, so only the dates repeat; the Past/Next label stays. */
+.reports-chart-toolbar:has(.reports-horizon__btn[data-report-days="custom"].is-active) .reports-range-meta__dates{
   display: none;
 }
 .reports-range-meta{
@@ -7774,11 +7776,26 @@ body[data-bw-view="calendar"] .calendar-panel-sticky-zone{
   border-radius: 8px;
   border: 1px solid rgba(17, 24, 39, 0.055);
   background: rgba(255, 255, 255, 0.74);
-  font-size: 0.68rem;
+  font-size: 0.72rem;
   font-weight: 500;
-  color: rgba(100, 116, 139, 0.62);
+  color: rgba(51, 65, 85, 0.86);
   line-height: 1.2;
   white-space: nowrap;
+}
+.reports-range-meta__kind{
+  margin-right: 3px;
+  font-weight: 700;
+  color: rgba(11, 61, 46, 0.96);
+}
+.reports-safe-horizon .reports-range-meta__kind{
+  margin-right: 5px;
+}
+.reports-kpi-scope{
+  margin: 0 0 5px;
+  font-size: 0.68rem;
+  line-height: 1.35;
+  font-weight: 500;
+  color: rgba(71, 85, 105, 0.82);
 }
 .reports-legend{
   margin-bottom: 6px;
@@ -10910,9 +10927,16 @@ body[data-bw-view="reports"] .reports-mobile-nav__select:focus-visible{
   body[data-bw-view="reports"] .reports-horizon__btn{
     flex: 1 1 0;
     min-width: 0;
-    padding: 7px 2px;
+    padding: 7px 3px;
     font-size: 12.5px;
+    line-height: 1.2;
     text-align: center;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+  body[data-bw-view="reports"] .reports-range-meta__kind{
+    display: block;
+    margin: 0 0 1px;
   }
   body[data-bw-view="reports"] .reports-chart-start{
     display: flex;
