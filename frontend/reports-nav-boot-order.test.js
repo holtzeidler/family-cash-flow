@@ -59,4 +59,50 @@ assert.ok(
   "Safe to Move must not be redrawn from the Balance Trendline daily balances"
 );
 
+
+// The load-time view switch must not pick a Reports date range before a family exists.
+// Both ids are 0 then, and two zeros used to count as a match: a premature forward default
+// was applied and the real, family-aware default (saved choice, history) never ran.
+{
+  const fnSrc = (name) => {
+    const start = src.indexOf(`\nfunction ${name}(`) + 1;
+    return src.slice(start, src.indexOf("\n}\n", start) + 3);
+  };
+  const run = (family) => {
+    const calls = [];
+    const api = new Function(
+      "state",
+      "calls",
+      `let reportsOpeningRangeApplied = false;
+       let reportsRangeUserChosen = false;
+       const chartStart = {};
+       const toISODate = () => "2026-12-08";
+       const getFamilyEarliestStartingBalanceIso = () => "2026-09-01";
+       const readReportsRangePref = () => null;
+       const chooseReportsOpeningRange = (t, e, p) => ({ kind: "rolling", days: 30, fam: state.activeFamilyId });
+       const applyReportsRangeChoice = (c) => calls.push(c);
+       ${fnSrc("ensureReportsOpeningRange")}
+       return { ensure: ensureReportsOpeningRange, applied: () => reportsOpeningRangeApplied };`
+    )(family, calls);
+    return { api, calls };
+  };
+  const boot = run({ activeFamilyId: 0, accountsLoadedFid: 0 });
+  boot.api.ensure();
+  assert.strictEqual(boot.calls.length, 0, "no range is chosen before a family is known");
+  assert.strictEqual(boot.api.applied(), false, "the opening range stays unapplied until a family loads");
+  const nullBoot = run({ activeFamilyId: null, accountsLoadedFid: undefined });
+  nullBoot.api.ensure();
+  assert.strictEqual(nullBoot.calls.length, 0);
+  const loaded = run({ activeFamilyId: 7, accountsLoadedFid: 7 });
+  loaded.api.ensure();
+  loaded.api.ensure();
+  assert.strictEqual(loaded.calls.length, 1, "chosen once, after the family's accounts load");
+  const waiting = run({ activeFamilyId: 7, accountsLoadedFid: 0 });
+  waiting.api.ensure();
+  assert.strictEqual(waiting.calls.length, 0, "waits for the family's accounts");
+
+  const safeSrc = fnSrc("ensureSafeToMoveOpeningRange");
+  assert.ok(/if \(!state\.activeFamilyId\) return;/.test(safeSrc), "Safe to Move also waits for a family");
+}
+
 console.log("reports-nav-boot-order.test.js passed");
