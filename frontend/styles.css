@@ -38293,6 +38293,130 @@ body[data-bw-view] #sidebarBodyMonth .total--net .v.danger{
   }
 }
 
+/* What If? report. Reuses the Reports toolbar, KPI tiles and chart wrap; only the pieces below are new. */
+#reportWhatIf .reports-whatif__controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 8px;
+  margin-bottom: 6px;
+}
+#reportWhatIf .reports-whatif__input {
+  min-width: 0;
+  padding: 0;
+  border: none;
+  border-radius: 0;
+  background: transparent;
+  font: inherit;
+  font-size: 0.74rem;
+  font-variant-numeric: tabular-nums;
+}
+#reportWhatIf .reports-whatif__input--amount {
+  width: 86px;
+}
+#reportWhatIf .reports-whatif__input--desc {
+  width: 140px;
+}
+#reportWhatIf .reports-whatif__reset {
+  appearance: none;
+  padding: 4px 9px;
+  border-radius: 8px;
+  border: 1px solid rgba(17, 24, 39, 0.1);
+  background: rgba(255, 255, 255, 0.84);
+  font: inherit;
+  font-size: 0.74rem;
+  font-weight: 550;
+  color: rgba(75, 85, 99, 0.86);
+  cursor: pointer;
+}
+#reportWhatIf .reports-whatif__reset:hover {
+  background: rgba(11, 61, 46, 0.04);
+}
+#reportWhatIf .reports-whatif__note {
+  margin: 0 0 6px;
+  font-size: 0.72rem;
+  line-height: 1.38;
+  font-weight: 500;
+  color: rgba(100, 116, 139, 0.82);
+}
+#reportWhatIf .reports-whatif__hint {
+  margin: 8px 0 0;
+  padding: 6px 9px;
+  border-radius: 9px;
+  border: 1px solid rgba(180, 83, 9, 0.14);
+  background: rgba(255, 251, 235, 0.68);
+  font-size: 0.78rem;
+  line-height: 1.4;
+  font-weight: 500;
+  color: rgba(51, 65, 85, 0.9);
+}
+#reportWhatIf .reports-whatif__link {
+  appearance: none;
+  border: 0;
+  padding: 0;
+  background: none;
+  font: inherit;
+  font-weight: 650;
+  color: rgba(11, 61, 46, 0.96);
+  text-decoration: underline;
+  cursor: pointer;
+}
+#reportWhatIf .reports-kpi-strip {
+  margin-top: 8px;
+}
+#reportWhatIf .reports-whatif__takeaway {
+  margin: 8px 0 0;
+  padding: 7px 10px;
+  border-radius: 9px;
+  border: 1px solid rgba(17, 24, 39, 0.07);
+  background: rgba(248, 250, 252, 0.82);
+  font-size: 0.82rem;
+  line-height: 1.42;
+  font-weight: 600;
+  color: rgba(15, 23, 42, 0.9);
+}
+#reportWhatIf .reports-whatif__takeaway--good {
+  border-color: rgba(4, 120, 87, 0.14);
+  background: rgba(236, 253, 245, 0.68);
+}
+#reportWhatIf .reports-whatif__takeaway--warn {
+  border-color: rgba(180, 83, 9, 0.16);
+  background: rgba(255, 251, 235, 0.72);
+}
+#reportWhatIf .reports-whatif__takeaway--bad {
+  border-color: rgba(185, 28, 28, 0.22);
+  background: rgba(254, 226, 226, 0.78);
+}
+#reportWhatIf .reports-whatif__legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 14px;
+  margin: 10px 0 4px;
+  font-size: 0.72rem;
+  font-weight: 550;
+  color: rgba(71, 85, 105, 0.9);
+}
+#reportWhatIf .reports-whatif__legend:empty {
+  display: none;
+}
+#reportWhatIf .reports-whatif__swatch {
+  display: inline-block;
+  width: 20px;
+  height: 0;
+  margin-right: 6px;
+  vertical-align: middle;
+  border-top: 3px solid rgba(11, 61, 46, 0.88);
+}
+#reportWhatIf .reports-whatif__swatch--whatif {
+  border-top: 3px dashed rgba(180, 83, 9, 0.95);
+}
+#reportWhatIf .reports-whatif__swatch--buffer {
+  border-top: 2px dashed rgba(51, 65, 85, 0.62);
+}
+#reportWhatIf .reports-whatif__chart {
+  height: 280px;
+}
+
 /* ==========================================================================
    Desktop sidebar visual refinement (presentation only).
    Scoped to the desktop sidebar (>= 1121px, i.e. the two-column .app-layout).
