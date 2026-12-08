@@ -3350,6 +3350,45 @@ function calendarMonthDailyKey(fid, mode, ym) {
   return `${Number(fid)}|${mode}|${ym}`;
 }
 
+/** A balance figure from the server: a finite number or a numeric string. Anything else is not a balance. */
+function strictMoneyValue(v) {
+  if (typeof v === "number") return Number.isFinite(v);
+  if (typeof v === "string") return v.trim() !== "" && Number.isFinite(Number(v));
+  return false;
+}
+
+/**
+ * True when every row is a dated day carrying real balances, or a day with no forecast yet (end is null,
+ * as before the starting-balance date). A row that is missing its balances, or whose balances are not
+ * numbers, is a damaged reply. It must never be read as zero.
+ */
+function monthDailyRowsTrustworthy(days) {
+  if (!Array.isArray(days)) return false;
+  for (const row of days) {
+    if (!row || typeof row !== "object") return false;
+    if (!normalizeIsoDate(row.date)) return false;
+    if (row.end === undefined) return false;
+    if (row.end === null) continue;
+    if (!strictMoneyValue(row.end) || !strictMoneyValue(row.start) || !strictMoneyValue(row.tx_net)) return false;
+  }
+  return true;
+}
+
+/**
+ * How a calendar-month-daily reply reads for month `ym`:
+ * "rows" is a usable list that covers the month (quiet months and pre-start days included),
+ * "empty" is a well-formed list with no days (real only for a family with no accounts),
+ * "invalid" is a missing, malformed, or incomplete reply and is never financial data.
+ */
+function classifyMonthDailyReply(data, ym) {
+  const days = calendarMonthDailyDays(data);
+  if (!days || !monthDailyRowsTrustworthy(days)) return "invalid";
+  if (days.length === 0) return "empty";
+  const prefix = `${ym}-`;
+  const coversMonth = days.some((row) => normalizeIsoDate(row.date).startsWith(prefix));
+  return coversMonth ? "rows" : "invalid";
+}
+
 function clearCashHealthData() {
   calendarDataEpoch += 1;
   calendarMonthDailyCache.clear();
@@ -3455,6 +3494,9 @@ function requestCalendarMonthDaily(fid, mode, ym, options) {
   if (padMonths) qs.push("pad_months=1");
   const req = api(`/api/families/${fid}/calendar-month-daily?${qs.join("&")}`, "GET")
     .then((data) => {
+      // A reply without a usable day list, or with damaged balances, is a failed load. It is never cached.
+      const replyDays = calendarMonthDailyDays(data);
+      if (!replyDays || !monthDailyRowsTrustworthy(replyDays)) throw new Error("Forecast unavailable");
       if (calendarMonthDailyInflight.get(padKey) === req) {
         rememberCalendarMonthDailyPayload(fid, mode, ym, data?.days, { padMonths });
       }
@@ -8864,7 +8906,8 @@ async function warmCalendarMonthView(ym) {
     const prevExpected = acceptedMonthItemList(prevExp);
     const nextExpected = acceptedMonthItemList(nextExp);
     if (!actualItems || !expectedItems || !prevActual || !nextActual || !prevExpected || !nextExpected) return;
-    if (!primary || !Array.isArray(primary.days)) return;
+    // A warmed month is painted as complete later, so only a full server list is kept.
+    if (classifyMonthDailyReply(primary, month) !== "rows") return;
     if (calendarDataEpoch !== epochAtStart) return;
     const daily = dailyBalanceMapFromDays([
       ...(primary.days || []),
@@ -22060,21 +22103,6 @@ async function loadCalendarMonthDaily(gen, options) {
       });
     }
   };
-  const fillInMonthGapsFromClient = () => {
-    // Only backfill days inside the requested month — never adjacent/out-of-month
-    // wrap days (client approx has no reliable prior-month carry). Never invent
-    // balances before the family's starting-balance date (those would read as $0).
-    try {
-      const wrap = computeCalendarVisibleDailyBalancesClient();
-      const prefix = `${month}-`;
-      const earliest = getFamilyEarliestStartingBalanceIso();
-      for (const [iso, row] of wrap.entries()) {
-        if (!iso.startsWith(prefix)) continue;
-        if (earliest && iso < earliest) continue;
-        if (!nextBalances.has(iso)) nextBalances.set(iso, row);
-      }
-    } catch (_) {}
-  };
   const prev = shiftMonthStr(month, -1);
   const next = shiftMonthStr(month, 1);
   // One padded request covers the visible month plus wrap months. Falling back to
@@ -22098,15 +22126,27 @@ async function loadCalendarMonthDaily(gen, options) {
     }
     const results = await Promise.allSettled(tasks);
     if (!stillCurrent()) return;
-    if (includePrimary && results[0] && results[0].status === "rejected") {
-      return noteCalendarBalancesFailed(month);
-    }
     let applied = adjacentOnly && nextBalances.size > 0;
+    if (includePrimary) {
+      // The visible month is shown only from a complete server reply. A failed, missing, malformed, or
+      // unexpectedly empty reply is a failed load; it is never replaced with client-side estimates.
+      const primary = results[0];
+      if (!primary || primary.status === "rejected") return noteCalendarBalancesFailed(month);
+      const verdict = classifyMonthDailyReply(primary.value, month);
+      if (verdict === "invalid") return noteCalendarBalancesFailed(month);
+      if (verdict === "empty") {
+        // Empty is real only when the family has no accounts. With accounts, it is incomplete data.
+        const noAccounts = await emptyMonthDailyMeansNoAccounts();
+        if (!stillCurrent()) return;
+        if (!noAccounts) return noteCalendarBalancesFailed(month);
+      }
+      applied = true;
+    }
     let usedPaddedPrimary = false;
     for (const res of results) {
       if (res.status !== "fulfilled") continue;
-      const days = res.value?.days;
-      if (!Array.isArray(days) || days.length === 0) continue;
+      const days = calendarMonthDailyDays(res.value);
+      if (!days || days.length === 0 || !monthDailyRowsTrustworthy(days)) continue;
       if (includePrimary && includeAdjacent) usedPaddedPrimary = true;
       applyDayRows(days, { onlyMissing: adjacentOnly });
       applied = true;
@@ -22123,15 +22163,14 @@ async function loadCalendarMonthDaily(gen, options) {
         if (!stillCurrent()) return;
         for (const res of extra) {
           if (res.status !== "fulfilled") continue;
-          const days = res.value?.days;
-          if (!Array.isArray(days) || days.length === 0) continue;
+          const days = calendarMonthDailyDays(res.value);
+          if (!days || days.length === 0 || !monthDailyRowsTrustworthy(days)) continue;
           applyDayRows(days, { onlyMissing: true });
           applied = true;
         }
       }
     }
     if (applied) {
-      if (includePrimary) fillInMonthGapsFromClient();
       if (!stillCurrent()) return;
       state.monthDailyBalances = nextBalances;
       if (includePrimary) {
@@ -22147,13 +22186,22 @@ async function loadCalendarMonthDaily(gen, options) {
     if (stillCurrent() && includePrimary) return noteCalendarBalancesFailed(month);
     return;
   }
-  if (!stillCurrent() || adjacentOnly) return;
-  computeMonthDailyBalancesLegacy();
-  calendarDataHealth.balances = "ok";
-  noteCalendarGoodLoad("balances", month, epochAtStart);
-  paintCalendarDataBanner();
-  recomputeLastReconciledIso();
-  paintSidebarReconcileRow();
+}
+
+/**
+ * A daily-balance reply with no days is real only for a family with no accounts. Settles that from the
+ * accounts already loaded, and asks for them once when they have not arrived yet. Unknown means no.
+ */
+async function emptyMonthDailyMeansNoAccounts() {
+  if (familyHasNoAccounts()) return true;
+  const fid = Number(state.activeFamilyId || 0);
+  if (!fid || Number(state.accountsLoadedFid) === fid) return false;
+  try {
+    await loadAccounts();
+  } catch (_) {
+    return false;
+  }
+  return Number(state.activeFamilyId || 0) === fid && familyHasNoAccounts();
 }
 
 /** Phones land the first Forecast paint on today. Explicit Today / date focus / the tour still scroll on purpose. */
@@ -22922,14 +22970,6 @@ async function loadMonthAndCalendar(options) {
       calendarDataHealth.items = "ok";
       noteCalendarGoodLoad("items", viewedYm, epochAtStart);
     }
-    if (
-      (!state.monthDailyBalances || state.monthDailyBalances.size === 0) &&
-      calendarDataHealth.balances === "ok"
-    ) {
-      try {
-        computeMonthDailyBalancesLegacy();
-      } catch (_) {}
-    }
     paintCalendarDataBanner();
     if (calendarDataHealth.items === "ok") {
       state.calendarItemsMonth = viewedYm;
@@ -23050,11 +23090,6 @@ async function loadMonthAndCalendar(options) {
       requestCashFlowForecastChartRefresh();
     }
   }
-}
-
-/** Client-only fallback when calendar-month-daily API is unavailable (approximate). */
-function computeMonthDailyBalancesLegacy() {
-  state.monthDailyBalances = computeCalendarVisibleDailyBalancesClient();
 }
 
 /**
