@@ -1,4 +1,5 @@
-// Forecast sidebar refinement: presentation only, scoped to the desktop Forecast (calendar) sidebar.
+// Shared financial summary sidebar (desktop): one set of rules for every page that shows the cards.
+// Presentation only. Forecast and Transactions render identically; Reports keeps its navigation-only sidebar.
 var fs = require("fs");
 var path = require("path");
 var assert = require("assert");
@@ -7,9 +8,9 @@ var summary = require("./cash-health-summary.js");
 var css = fs.readFileSync(path.join(__dirname, "styles.css"), "utf8");
 var app = fs.readFileSync(path.join(__dirname, "app.js"), "utf8");
 
-var marker = "Forecast sidebar only (body[data-bw-view=\"calendar\"])";
+var marker = "Shared financial summary sidebar (Cash Health";
 var at = css.indexOf(marker);
-assert.ok(at > 0, "Forecast-only section present");
+assert.ok(at > 0, "shared summary section present");
 var tail = css.slice(css.lastIndexOf("/*", at));
 // It lives inside the final desktop-only media block (nothing after it but that block's closing brace).
 assert.strictEqual(tail.slice(tail.lastIndexOf("}") + 1).trim(), "", "section is at the end of the desktop block");
@@ -19,15 +20,16 @@ var rules = (inner.match(/[^{}]+\{[^{}]*\}/g) || []).map(function (r) {
 });
 assert.ok(rules.length > 20, "expected the Forecast-only rule set");
 
-var S = 'body[data-bw-view="calendar"] .app-layout .sidebar';
+var S = 'body[data-bw-view] .app-layout .sidebar';
 rules.forEach(function (r) {
   r.sel.split(",").forEach(function (raw) {
     var sel = raw.trim();
-    assert.ok(sel.indexOf(S) === 0, "Forecast-only selector: " + sel);
+    assert.ok(sel.indexOf(S) === 0, "shared sidebar selector (no page scope): " + sel);
     assert.ok(!/transactions|settings|reports|reimbursements/.test(sel), "no other page: " + sel);
   });
 });
 assert.ok(!/@media|grid-template-columns|width:\s*\d+px/.test(inner.replace(/width: 1px/g, "")), "no layout/width/media changes");
+assert.ok(!/calendar|transactions|settings|reimbursements/.test(inner), "no page-specific rules in the shared section");
 function rootRule() {
   return rules.filter(function (r) {
     return r.sel === S;
@@ -46,7 +48,7 @@ function rule(selPart, propRe) {
   var k = rule(".cash-health-card--negative .cash-health-card__kicker");
   assert.ok(/position:\s*absolute/.test(k.body) && /clip/.test(k.body) && /width:\s*1px/.test(k.body), "visually hidden technique");
   assert.ok(!/display:\s*none|visibility:\s*hidden|font-size:\s*0/.test(k.body), "not removed from the accessibility tree");
-  assert.ok(/--sb-primary-size:\s*20px/.test(rootRule().body), "amount ~20px");
+  assert.ok(/--sb-primary-size:\s*20px/.test(css), "amount ~20px (shared token)");
   var lab = rule("#sidebarMonthLow .cash-health-month-low__label");
   var px = function (b) { return parseFloat(/font-size:\s*([\d.]+)px/.exec(b)[1]); };
   // Lowest balance: amount and date share one size (12-13px) and regular weight; no bold.
@@ -97,7 +99,7 @@ function rule(selPart, propRe) {
   assert.ok(/pending-count__p\s*\{/.test(inner) && /display:\s*none/.test(rule(".pending-count__p").body), "parentheses hidden only in the Forecast sidebar");
   assert.ok(!/background:/.test(rule("#sidebarPendingTxCard:not(.sidebar-pending--empty)").body), "no card background tint");
   assert.ok(/margin-top:\s*var\(--sb-card-gap\)/.test(rule("#sidebarPendingTxCard:not(.sidebar-pending--empty)").body), "gap above Needs Review (was overridden to 0)");
-  assert.ok(/--sb-card-gap:\s*12px/.test(rootRule().body), "card gap 12px");
+  assert.ok(/--sb-card-gap:\s*12px/.test(css), "card gap 12px (shared token)");
   var name = rule("#sidebarPendingTxCard .pending-attn-name");
   assert.ok(/font-size:\s*14\.5px/.test(name.body), "names slightly larger");
 }
@@ -127,6 +129,7 @@ assert.ok(/id="sidebarReconcileDetail"/.test(fs.readFileSync(path.join(__dirname
 {
   var calHtml = fs.readFileSync(path.join(__dirname, "calendar", "index.html"), "utf8");
   assert.ok(/<div class="totals" id="totals">/.test(calHtml), "Forecast uses the non-compact totals markup");
+  assert.ok(/<div class="totals" id="totals">/.test(fs.readFileSync(path.join(__dirname, "transactions", "index.html"), "utf8")), "Transactions renders the same .total markup");
   assert.ok(/incomeEl\.className = "total total--income"/.test(app) && /expenseEl\.className = "total total--expense"/.test(app), ".total rows are what render there");
   assert.ok(!/totals-compact/.test(inner), "no dead compact-markup rules in the Forecast section");
   var T = "#sidebarBodyMonth ";
@@ -176,7 +179,7 @@ assert.ok(/id="sidebarReconcileDetail"/.test(fs.readFileSync(path.join(__dirname
     });
     return best;
   }
-  var T2 = 'body[data-bw-view="calendar"] .app-layout .sidebar #sidebarBodyMonth ';
+  var T2 = 'body[data-bw-view] .app-layout .sidebar #sidebarBodyMonth ';
   var expense = function (one) { return /#sidebarBodyMonth/.test(one) && /total--expense|\.v\.danger|\.total \.v|\.v\b/.test(one) && !/totals-compact|total--net|total--income/.test(one) && !/reports"\]|settings"\]/.test(one); };
   assert.ok(spec(T2 + ".total--expense .v.danger") > strongest("color", expense), "expense colour beats every competing rule");
   var kEl = function (one) { return /#sidebarBodyMonth/.test(one) && /\.k$/.test(one.trim()) && !/totals-compact|total--/.test(one) && !/reports"\]|settings"\]/.test(one); };
@@ -244,6 +247,32 @@ function mix(a, b, pct) {
 [["accent heading / count", "#0B3D2E"], ["support text", "#5b6778"], ["ink", "#1e293b"], ["muted negative", mix("#a73744", "#78716c", 0.72)], ["income green", "#005a4a"]].forEach(function (c) {
   assert.ok(contrast(c[1]) >= 4.5, c[0] + " contrast " + contrast(c[1]).toFixed(2) + " >= 4.5");
 });
+
+// 5b. Consistency across pages + Reports exception + Transactions content alignment.
+{
+  var T = css;
+  // Every summary card rule is shared; page-scoped legacy rules cannot out-rank them for the same properties.
+  ["calendar", "transactions"].forEach(function (p) {
+    var html = fs.readFileSync(path.join(__dirname, p, "index.html"), "utf8");
+    ["sidebarCashHealthCard", "sidebarPendingTxCard", "sidebarReconcileRow", "sidebarBodyMonth", "sidebarMonthLow"].forEach(function (id) {
+      assert.ok(html.indexOf('id="' + id + '"') > 0, p + ": " + id);
+    });
+  });
+  var hint = rules.filter(function (r) {
+    return /\.sidebar-fqh__row$/.test(r.sel);
+  })[0];
+  assert.ok(/font-size:\s*10\.25px/.test(hint.body), "hint rows same scale on every page (Transactions used 9.5px)");
+  // Reports keeps navigation only.
+  assert.ok(/body\[data-bw-view="reports"\] #sidebarCashHealthCard,\s*body\[data-bw-view="reports"\] \.sidebar \.sidebar-section\[data-sidebar-key="month"\]\s*\{\s*display:\s*none\s*!important/.test(css), "Reports hides the summary cards");
+  // Transactions content: left-aligned against the sidebar on desktop only.
+  var tm = css.indexOf("/* Transactions (desktop): content sits against the sidebar");
+  assert.ok(tm > 0, "transactions alignment block");
+  var tmBlock = css.slice(tm, css.indexOf("/* ==========", tm));
+  assert.ok(/@media \(min-width: 1121px\)/.test(tmBlock), "desktop only (mobile/tablet unchanged)");
+  assert.ok(/\.main-column\s*\{\s*align-items:\s*stretch/.test(tmBlock), "content no longer centred in the wide column");
+  assert.ok(/margin-left:\s*0/.test(tmBlock) && /margin-right:\s*auto/.test(tmBlock), "panel starts at the sidebar gutter");
+  assert.ok(!/grid-template-columns|[\s;{](max-)?width:/.test(tmBlock), "sidebar width and content max-width untouched");
+}
 
 // 6. Scope: tour highlights and non-Forecast sidebars untouched.
 assert.ok(css.indexOf("#sidebarPendingTxCard.bw-tour-target--needs-review") > 0, "tour highlight rules kept");
