@@ -11481,7 +11481,7 @@ function refreshSidebarForecastHints() {
   const latestRec = mEnd ? tmLatestReconciledIsoBefore(mEnd) : tmLatestReconciledIsoBefore(toISODate(new Date()));
   if (latestRec) {
     parts.push(
-      `<div class="sidebar-fqh__row"><span class="sidebar-fqh__k">Reconciled through</span><span class="sidebar-fqh__v">${fmtDateMedDisplay(latestRec)}</span></div>`
+      `<div class="sidebar-fqh__row sidebar-fqh__row--reconciled"><span class="sidebar-fqh__k">Reconciled through</span><span class="sidebar-fqh__v">${fmtDateMedDisplay(latestRec)}</span></div>`
     );
   }
   if (mStart && mEnd) {
@@ -22136,6 +22136,16 @@ function renderSidebarPendingTransactionsForMonth() {
     sidebarPendingStatus.textContent = text || "";
     sidebarPendingStatus.hidden = !text;
   };
+  // The count keeps its parentheses in the markup (hidden from assistive tech); the desktop Forecast
+  // sidebar styles it as a small count indicator and hides the parentheses, other views show "(2)".
+  const setPendingCount = (n) => {
+    if (!sidebarPendingStatus) return;
+    sidebarPendingStatus.innerHTML =
+      '<span class="pending-count__p" aria-hidden="true">(</span>' +
+      `<span class="pending-count__n">${Number(n)}</span>` +
+      '<span class="pending-count__p" aria-hidden="true">)</span>';
+    sidebarPendingStatus.hidden = false;
+  };
   const hideNeedsReview = () => {
     setPendingStatus("");
     sidebarPendingTxList.innerHTML = "";
@@ -22188,7 +22198,7 @@ function renderSidebarPendingTransactionsForMonth() {
   if (sidebarPendingTxCard) sidebarPendingTxCard.hidden = false;
 
   setTitle();
-  setPendingStatus(`(${reviewRows.length})`);
+  setPendingCount(reviewRows.length);
   const visibleRows =
     typeof visibleNeedsReviewRows === "function"
       ? visibleNeedsReviewRows(reviewRows, { expanded: needsReviewShowAll })
