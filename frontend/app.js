@@ -11566,9 +11566,7 @@ function getYtdDaysFromChartStart() {
   if (!chartStart?.value) return 365;
   const s = new Date(`${chartStart.value}T12:00:00`);
   if (Number.isNaN(s.getTime())) return 365;
-  const y = s.getFullYear();
-  const end = new Date(y, 11, 31);
-  const days = Math.floor((end - s) / 864e5) + 1;
+  const days = daysInclusiveBetween(chartStart.value, `${s.getFullYear()}-12-31`);
   return Math.max(1, Math.min(4000, days));
 }
 
@@ -11596,12 +11594,16 @@ function isoAddDays(iso, delta) {
   return toISODate(d);
 }
 
+/** Whole calendar days in [startIso, endIso], inclusive. Uses UTC calendar dates so a 23h/25h
+ *  daylight-saving day can never change the count (elapsed-hour math undercounted spring ranges). */
 function daysInclusiveBetween(startIso, endIso) {
-  const a = isoAtNoon(startIso).getTime();
-  const b = isoAtNoon(endIso).getTime();
+  const pa = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(startIso || ""));
+  const pb = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(endIso || ""));
+  if (!pa || !pb) return 1;
+  const a = Date.UTC(Number(pa[1]), Number(pa[2]) - 1, Number(pa[3]));
+  const b = Date.UTC(Number(pb[1]), Number(pb[2]) - 1, Number(pb[3]));
   if (!Number.isFinite(a) || !Number.isFinite(b)) return 1;
-  const n = Math.floor((b - a) / 864e5) + 1;
-  return Math.max(1, n);
+  return Math.max(1, Math.round((b - a) / 864e5) + 1);
 }
 
 function chartRangeEndIso(startIso, days) {
