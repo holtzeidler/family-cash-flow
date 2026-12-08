@@ -11441,16 +11441,15 @@ function paintSidebarMonthLow() {
   const whenEl = document.createElement("span");
   whenEl.className = "cash-health-month-low__when";
   const whenFull = fmtDateMedDisplay(low.iso);
+  whenEl.textContent = ` on ${whenFull}`;
   const whenParts = /^(.*?)(,\s*\d{4})$/.exec(whenFull);
-  if (whenParts && String(low.iso).slice(0, 4) === String(new Date().getFullYear())) {
+  if (whenParts && String(low.iso).slice(0, 4) === String(new Date().getFullYear()) && typeof whenEl.appendChild === "function") {
     // Same calendar year as today: the year sits in its own span so the desktop Forecast sidebar can omit it.
-    whenEl.appendChild(document.createTextNode(` on ${whenParts[1]}`));
+    whenEl.textContent = ` on ${whenParts[1]}`;
     const yearEl = document.createElement("span");
     yearEl.className = "cash-health-month-low__year";
     yearEl.textContent = whenParts[2];
     whenEl.appendChild(yearEl);
-  } else {
-    whenEl.textContent = ` on ${whenFull}`;
   }
   if (typeof valueEl.replaceChildren === "function") valueEl.replaceChildren(amountEl, whenEl);
   else valueEl.textContent = `${amountEl.textContent}${whenEl.textContent}`;

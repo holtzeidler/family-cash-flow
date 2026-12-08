@@ -215,9 +215,9 @@ assert.ok(/id="sidebarReconcileDetail"/.test(fs.readFileSync(path.join(__dirname
     return whenEl;
   }
   var cur = run("2026-12-20", 2026);
-  assert.strictEqual(cur.kids[0].text, " on Dec 20", "current year: date without year");
-  assert.strictEqual(cur.kids[1].className, "cash-health-month-low__year");
-  assert.strictEqual(cur.kids[1].textContent, ", 2026", "year kept in its own (CSS-hidden) span");
+  assert.strictEqual(cur.textContent, " on Dec 20", "current year: date without year");
+  assert.strictEqual(cur.kids[0].className, "cash-health-month-low__year");
+  assert.strictEqual(cur.kids[0].textContent, ", 2026", "year kept in its own (CSS-hidden) span");
   var other = run("2027-01-04", 2026);
   assert.strictEqual(other.textContent, " on Jan 4, 2027", "other years keep the year");
   assert.strictEqual(other.kids.length, 0);
