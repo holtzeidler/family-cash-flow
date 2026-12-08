@@ -67,8 +67,11 @@ assert.ok(pages.length >= 4);
 for (const page of pages) {
   const html = fs.readFileSync(path.join(__dirname, page, "index.html"), "utf8");
   for (const n of [30, 60, 90]) {
+    // Balance Trendline looks ahead; Income vs. Expense and Transaction Breakdown look back.
     const past = new RegExp(`data-report-days="${n}">Past ${n} days</button>`, "g");
-    assert.strictEqual((html.match(past) || []).length, 3, `${page}: Past ${n} days on all three shared reports`);
+    assert.strictEqual((html.match(past) || []).length, 2, `${page}: Past ${n} days on the two historical reports`);
+    const next = new RegExp(`data-report-days="${n}">Next ${n} days</button>`, "g");
+    assert.strictEqual((html.match(next) || []).length, 1, `${page}: Next ${n} days on the Balance Trendline`);
     assert.ok(html.includes(`data-safe-days="${n}">Next ${n} days</button>`), `${page}: Next ${n} days`);
     assert.ok(
       !new RegExp(`data-(report|safe)-days="${n}">${n} days<`).test(html),

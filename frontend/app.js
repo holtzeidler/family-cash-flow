@@ -4433,52 +4433,119 @@ const transactionViewPanel = document.getElementById("transactionViewPanel");
 const settingsViewPanel = document.getElementById("settingsViewPanel");
 const reportsViewPanel = document.getElementById("reportsViewPanel");
 const reimbursementsViewPanel = document.getElementById("reimbursementsViewPanel");
-function isChartCustomRangeActive() {
-  return !!document.querySelector('.reports-horizon__btn[data-report-days="custom"].is-active');
+/**
+ * Reports date ranges.
+ * Two independent scopes:
+ *   "trend"   - Balance Trendline (#chartStart / #chartEnd / #chartDaysRange), forward-looking by default.
+ *   "history" - Income vs. Expense and Transaction Breakdown, which share one range and stay historical.
+ * Safe to Move has its own controls and is not part of either scope.
+ */
+function reportsRangeScopeOfEl(el) {
+  const id = el && el.id;
+  return id === "chartStart" || id === "chartEnd" || id === "chartRangeDisplayText" ? "trend" : "history";
 }
 
-function setReportsChartHorizonActive(btn) {
-  const key = btn ? String(btn.dataset.reportDays || "") : "";
-  document.querySelectorAll(".reports-horizon__btn[data-report-days]").forEach((b) => {
-    b.classList.toggle("is-active", !!key && String(b.dataset.reportDays || "") === key);
-  });
+function reportsRangeEls(scope) {
+  const pick = (ids) => ids.map((id) => document.getElementById(id)).filter(Boolean);
+  if (scope === "trend") {
+    return { starts: pick(["chartStart"]), ends: pick(["chartEnd"]), wraps: pick(["chartEndWrap"]) };
+  }
+  return {
+    starts: pick(["ieChartStart", "tbChartStart"]),
+    ends: pick(["ieChartEnd", "tbChartEnd"]),
+    wraps: pick(["ieChartEndWrap", "tbChartEndWrap"]),
+  };
 }
 
-function ensureChartEndForCustom() {
-  if (!chartEnd || !chartStart?.value) return;
-  const days = Number(chartDaysRange?.value);
-  if (Number.isFinite(days) && days >= 1) {
-    chartEnd.value = chartRangeEndIso(chartStart.value, days);
+function reportsRangeToolbars(scope) {
+  return reportsRangeEls(scope)
+    .starts.map((el) => el.closest(".reports-chart-toolbar"))
+    .filter(Boolean);
+}
+
+function isReportsRangeCustom(scope) {
+  return reportsRangeToolbars(scope).some(
+    (t) => !!t.querySelector('.reports-horizon__btn[data-report-days="custom"].is-active')
+  );
+}
+
+function setReportsRangeHorizonActive(scope, key) {
+  const k = key == null ? "" : String(key);
+  for (const t of reportsRangeToolbars(scope)) {
+    t.querySelectorAll(".reports-horizon__btn[data-report-days]").forEach((b) => {
+      b.classList.toggle("is-active", !!k && String(b.dataset.reportDays || "") === k);
+    });
+  }
+}
+
+function getReportsRangeDays(scope) {
+  const n = scope === "trend" ? Number(chartDaysRange?.value) : Number(reportsHistoryDays);
+  return Number.isFinite(n) && n >= 1 ? n : 30;
+}
+
+function setReportsRangeDays(scope, days) {
+  const n = Number(days);
+  const count = Number.isFinite(n) && n >= 1 ? Math.floor(n) : 30;
+  if (scope === "trend") {
+    if (chartDaysRange) chartDaysRange.value = String(count);
+    if (chartDaysLabel) chartDaysLabel.textContent = `${count} days`;
+  } else {
+    reportsHistoryDays = count;
+  }
+}
+
+function setReportsRangeDates(scope, startIso, endIso) {
+  const { starts, ends } = reportsRangeEls(scope);
+  for (const el of starts) el.value = startIso;
+  for (const el of ends) el.value = endIso;
+}
+
+function showReportsRangeError(scope, msg) {
+  if (scope === "trend") {
+    show(chartErr, msg);
     return;
   }
-  if (!chartEnd.value) chartEnd.value = chartRangeEndIso(chartStart.value, 30);
+  show(incomeExpenseErr, msg);
+  show(document.getElementById("txnBreakdownErr"), msg);
+}
+
+function markReportsRangeChosen(scope) {
+  if (scope === "trend") trendRangeUserChosen = true;
+  else reportsRangeUserChosen = true;
+}
+
+function ensureReportsRangeEndForCustom(scope) {
+  const { starts, ends } = reportsRangeEls(scope);
+  const start = starts[0]?.value;
+  if (!start || !ends.length) return;
+  const end = chartRangeEndIso(start, getReportsRangeDays(scope));
+  for (const el of ends) el.value = end;
 }
 
 function syncReportsChartCustomUi() {
-  const custom = isChartCustomRangeActive();
-  for (const el of [chartEndWrap, document.getElementById("ieChartEndWrap"), document.getElementById("tbChartEndWrap")]) {
-    if (el) el.hidden = !custom;
+  for (const scope of ["trend", "history"]) {
+    const custom = isReportsRangeCustom(scope);
+    for (const el of reportsRangeEls(scope).wraps) el.hidden = !custom;
   }
 }
 
-function syncReportsChartDateMirrors() {
-  const ieStart = document.getElementById("ieChartStart");
-  const ieEnd = document.getElementById("ieChartEnd");
-  const tbStart = document.getElementById("tbChartStart");
-  const tbEnd = document.getElementById("tbChartEnd");
-  if (ieStart && chartStart && ieStart !== chartStart) ieStart.value = chartStart.value;
-  if (ieEnd && chartEnd && ieEnd !== chartEnd) ieEnd.value = chartEnd.value;
-  if (tbStart && chartStart && tbStart !== chartStart) tbStart.value = chartStart.value;
-  if (tbEnd && chartEnd && tbEnd !== chartEnd) tbEnd.value = chartEnd.value;
+function syncReportsChartDateMirrors(scope) {
+  const scopes = scope ? [scope] : ["trend", "history"];
+  for (const s of scopes) {
+    const { starts, ends } = reportsRangeEls(s);
+    for (const el of starts.slice(1)) el.value = starts[0].value;
+    for (const el of ends.slice(1)) el.value = ends[0].value;
+  }
 }
 
-function readReportsDateRange() {
-  const start = chartStart?.value || "";
+function readReportsDateRange(scope) {
+  const s = scope === "trend" ? "trend" : "history";
+  const { starts, ends } = reportsRangeEls(s);
+  const start = starts[0]?.value || "";
+  let days = getReportsRangeDays(s);
   let endIso = "";
-  let days = Number(chartDaysRange?.value);
-  if (!Number.isFinite(days) || days < 1) days = 30;
-  if (isChartCustomRangeActive() && chartEnd?.value) {
-    endIso = chartEnd.value;
+  if (isReportsRangeCustom(s) && ends[0]?.value) {
+    endIso = ends[0].value;
     if (start) days = daysInclusiveBetween(start, endIso);
   } else if (start) {
     endIso = chartRangeEndIso(start, days);
@@ -4486,65 +4553,54 @@ function readReportsDateRange() {
   return { start, endIso, days };
 }
 
-async function applyReportsChartRange({ refreshBalance = true, refreshIncomeExpense = true, refreshTxnBreakdown = true } = {}) {
-  show(chartErr, "");
-  show(incomeExpenseErr, "");
-  show(document.getElementById("txnBreakdownErr"), "");
-  if (isChartCustomRangeActive()) {
-    const cs = chartStart?.value;
-    const ce = chartEnd?.value;
+async function applyReportsChartRange({ scope } = {}) {
+  const s = scope === "trend" ? "trend" : "history";
+  showReportsRangeError(s, "");
+  const { starts, ends } = reportsRangeEls(s);
+  if (isReportsRangeCustom(s)) {
+    const cs = starts[0]?.value;
+    const ce = ends[0]?.value;
     if (!cs || !ce) throw new Error("Select start and end dates.");
     if (ce < cs) throw new Error("End date must be on or after start date.");
     const days = daysInclusiveBetween(cs, ce);
     if (days > 4000) throw new Error("Range cannot exceed 4000 days.");
-    if (chartDaysRange) chartDaysRange.value = String(days);
-    if (chartDaysLabel) chartDaysLabel.textContent = `${days} days`;
-  } else if (!chartStart?.value) {
+    setReportsRangeDays(s, days);
+  } else if (!starts[0]?.value) {
     throw new Error("Start date is required.");
   }
-  syncReportsChartDateMirrors();
+  syncReportsChartDateMirrors(s);
   syncReportsChartCustomUi();
   syncChartRangeDisplay();
   const tasks = [];
-  if (refreshBalance) tasks.push(refreshProjectionChart());
-  if (refreshIncomeExpense && incomeExpenseChartCanvas) tasks.push(refreshIncomeExpenseReport());
-  if (refreshTxnBreakdown && document.getElementById("txnBreakdownChartCanvas")) {
-    tasks.push(refreshTxnBreakdownReport());
+  if (s === "trend") {
+    tasks.push(refreshProjectionChart());
+  } else {
+    if (incomeExpenseChartCanvas) tasks.push(refreshIncomeExpenseReport());
+    if (document.getElementById("txnBreakdownChartCanvas")) tasks.push(refreshTxnBreakdownReport());
   }
   await Promise.all(tasks);
 }
 
 function onReportsChartDateInputChanged(changedEl) {
-  const ieStart = document.getElementById("ieChartStart");
-  const ieEnd = document.getElementById("ieChartEnd");
-  const tbStart = document.getElementById("tbChartStart");
-  const tbEnd = document.getElementById("tbChartEnd");
-  if (changedEl === ieStart && ieStart && chartStart) chartStart.value = ieStart.value;
-  else if (changedEl === tbStart && tbStart && chartStart) chartStart.value = tbStart.value;
-  else if (changedEl === chartStart && chartStart) {
-    if (ieStart) ieStart.value = chartStart.value;
-    if (tbStart) tbStart.value = chartStart.value;
+  const scope = reportsRangeScopeOfEl(changedEl);
+  const { starts, ends } = reportsRangeEls(scope);
+  if (starts.includes(changedEl)) {
+    for (const el of starts) if (el !== changedEl) el.value = changedEl.value;
+  } else if (ends.includes(changedEl)) {
+    for (const el of ends) if (el !== changedEl) el.value = changedEl.value;
   }
-  if (changedEl === ieEnd && ieEnd && chartEnd) chartEnd.value = ieEnd.value;
-  else if (changedEl === tbEnd && tbEnd && chartEnd) chartEnd.value = tbEnd.value;
-  else if (changedEl === chartEnd && chartEnd) {
-    if (ieEnd) ieEnd.value = chartEnd.value;
-    if (tbEnd) tbEnd.value = chartEnd.value;
+  const custom = isReportsRangeCustom(scope);
+  if (custom && starts[0]?.value && ends[0]?.value && ends[0].value < starts[0].value) {
+    for (const el of ends) el.value = starts[0].value;
   }
-  if (isChartCustomRangeActive() && chartStart?.value && chartEnd?.value && chartEnd.value < chartStart.value) {
-    chartEnd.value = chartStart.value;
-    if (ieEnd) ieEnd.value = chartEnd.value;
-    if (tbEnd) tbEnd.value = chartEnd.value;
+  if (custom && starts[0]?.value && ends[0]?.value) {
+    markReportsRangeChosen(scope);
+    const pref = { kind: "custom", start: starts[0].value, end: ends[0].value };
+    if (scope === "trend") writeTrendRangePref(pref);
+    else writeReportsRangePref(pref);
   }
-  if (isChartCustomRangeActive() && chartStart?.value && chartEnd?.value) {
-    reportsRangeUserChosen = true;
-    writeReportsRangePref({ kind: "custom", start: chartStart.value, end: chartEnd.value });
-  }
-  applyReportsChartRange({ refreshBalance: true, refreshIncomeExpense: true, refreshTxnBreakdown: true }).catch((err) => {
-    const msg = err.message || "Failed to update reports";
-    show(chartErr, msg);
-    show(incomeExpenseErr, msg);
-    show(document.getElementById("txnBreakdownErr"), msg);
+  applyReportsChartRange({ scope }).catch((err) => {
+    showReportsRangeError(scope, err.message || "Failed to update reports");
   });
 }
 
@@ -4554,39 +4610,39 @@ function wireReportsChartHorizon() {
     if (toolbar.dataset.safeToMoveToolbar === "1") continue;
     if (toolbar.dataset.bwHorizonBound === "1") continue;
     toolbar.dataset.bwHorizonBound = "1";
+    const scope = toolbar.querySelector("#chartStart") ? "trend" : "history";
     toolbar.addEventListener("click", async (e) => {
       const btn = e.target.closest(".reports-horizon__btn[data-report-days]");
       if (!btn || !toolbar.contains(btn)) return;
       const raw = String(btn.dataset.reportDays || "");
       if (raw === "custom") {
-        reportsRangeUserChosen = true;
-        setReportsChartHorizonActive(btn);
+        markReportsRangeChosen(scope);
+        setReportsRangeHorizonActive(scope, "custom");
         syncReportsChartCustomUi();
-        ensureChartEndForCustom();
+        ensureReportsRangeEndForCustom(scope);
         try {
-          await applyReportsChartRange({ refreshBalance: true, refreshIncomeExpense: true, refreshTxnBreakdown: true });
+          await applyReportsChartRange({ scope });
         } catch (err) {
-          const msg = err.message || "Failed to update chart";
-          show(chartErr, msg);
-          show(incomeExpenseErr, msg);
-          show(document.getElementById("txnBreakdownErr"), msg);
+          showReportsRangeError(scope, err.message || "Failed to update chart");
         }
         return;
       }
       const d = Number(raw);
       if (!Number.isFinite(d) || d < 1) return;
-      reportsRangeUserChosen = true;
-      applyReportsHorizonPresetDays(d);
-      writeReportsRangePref({ kind: "rolling", days: d });
-      setReportsChartHorizonActive(btn);
+      markReportsRangeChosen(scope);
+      if (scope === "trend") {
+        applyTrendForwardPreset(d);
+        writeTrendRangePref({ kind: "forward", days: d });
+      } else {
+        applyReportsHorizonPresetDays(d);
+        writeReportsRangePref({ kind: "rolling", days: d });
+      }
+      setReportsRangeHorizonActive(scope, raw);
       syncReportsChartCustomUi();
       try {
-        await applyReportsChartRange({ refreshBalance: true, refreshIncomeExpense: true, refreshTxnBreakdown: true });
+        await applyReportsChartRange({ scope });
       } catch (err) {
-        const msg = err.message || "Failed to update chart";
-        show(chartErr, msg);
-        show(incomeExpenseErr, msg);
-        show(document.getElementById("txnBreakdownErr"), msg);
+        showReportsRangeError(scope, err.message || "Failed to update chart");
       }
     });
   }
@@ -5021,6 +5077,11 @@ function rememberTopViewHistory(view) {
 // then, the call throws, and the Reports menu is never built.
 let reportsRangeUserChosen = false;
 let reportsOpeningRangeApplied = false;
+// Balance Trendline keeps its own range state, separate from Income vs. Expense and
+// Transaction Breakdown (which share the two flags above and `reportsHistoryDays`).
+let trendRangeUserChosen = false;
+let trendOpeningRangeApplied = false;
+let reportsHistoryDays = 30;
 
 function setActiveTopView(view) {
   const v =
@@ -11471,21 +11532,21 @@ if (chartDaysRange && chartDaysLabel) {
 }
 chartStart?.addEventListener("change", () => onReportsChartDateInputChanged(chartStart));
 chartEnd?.addEventListener("change", () => {
-  if (!isChartCustomRangeActive()) return;
+  if (!isReportsRangeCustom("trend")) return;
   onReportsChartDateInputChanged(chartEnd);
 });
 const ieChartStartEl = document.getElementById("ieChartStart");
 const ieChartEndEl = document.getElementById("ieChartEnd");
 ieChartStartEl?.addEventListener("change", () => onReportsChartDateInputChanged(ieChartStartEl));
 ieChartEndEl?.addEventListener("change", () => {
-  if (!isChartCustomRangeActive()) return;
+  if (!isReportsRangeCustom("history")) return;
   onReportsChartDateInputChanged(ieChartEndEl);
 });
 const tbChartStartEl = document.getElementById("tbChartStart");
 const tbChartEndEl = document.getElementById("tbChartEnd");
 tbChartStartEl?.addEventListener("change", () => onReportsChartDateInputChanged(tbChartStartEl));
 tbChartEndEl?.addEventListener("change", () => {
-  if (!isChartCustomRangeActive()) return;
+  if (!isReportsRangeCustom("history")) return;
   onReportsChartDateInputChanged(tbChartEndEl);
 });
 
@@ -11547,13 +11608,18 @@ function chartRangeRollingPast(days) {
   };
 }
 
+/** Income vs. Expense and Transaction Breakdown presets: the last N days ending today. */
 function applyReportsHorizonPresetDays(days) {
   const { start, end, days: n } = chartRangeRollingPast(days);
-  if (chartStart) chartStart.value = start;
-  if (chartEnd) chartEnd.value = end;
-  if (chartDaysRange) chartDaysRange.value = String(n);
-  if (chartDaysLabel) chartDaysLabel.textContent = `${n} days`;
-  syncReportsChartDateMirrors();
+  setReportsRangeDates("history", start, end);
+  setReportsRangeDays("history", n);
+}
+
+/** Balance Trendline presets: the next N days from today, or from the starting-balance date when that is ahead. */
+function applyTrendForwardPreset(days) {
+  const r = forwardReportsRange(toISODate(new Date()), getFamilyEarliestStartingBalanceIso(), days);
+  setReportsRangeDates("trend", r.start, r.end);
+  setReportsRangeDays("trend", r.days);
 }
 
 /** Days of forecast inside an inclusive range. Dates before the starting balance do not count. */
@@ -11645,6 +11711,38 @@ function chooseReportsOpeningRange(todayIso, earliestStartIso, savedPref) {
   const past = rollingPastRangeFrom(todayIso, 30);
   if (reportsPlottableDayCount(past.start, past.end, earliestStartIso) >= 14) return past;
   return forwardReportsRange(todayIso, earliestStartIso, 30);
+}
+
+/**
+ * Opening range for the Balance Trendline.
+ * A saved choice of its own wins. Otherwise every customer, new or established, starts on the
+ * next 30 days. The old shared Reports range is never read here, so an earlier historical
+ * choice does not carry over.
+ */
+function chooseTrendlineOpeningRange(todayIso, earliestStartIso, savedPref) {
+  const saved = savedPref && typeof savedPref === "object" ? savedPref : null;
+  if (saved && saved.kind === "custom" && saved.start && saved.end && saved.end >= saved.start) {
+    return {
+      kind: "custom",
+      start: saved.start,
+      end: saved.end,
+      days: daysInclusiveBetween(saved.start, saved.end),
+    };
+  }
+  if (saved && saved.kind === "forward") {
+    return forwardReportsRange(todayIso, earliestStartIso, saved.days);
+  }
+  return forwardReportsRange(todayIso, earliestStartIso, 30);
+}
+
+/** Which Next 30/60/90 preset a Balance Trendline range is exactly, or 0 when it is none of them. */
+function reportsTrendPresetMatch(startIso, endIso, todayIso, earliestStartIso) {
+  if (!startIso || !endIso) return 0;
+  for (const days of [30, 60, 90]) {
+    const r = forwardReportsRange(todayIso, earliestStartIso, days);
+    if (r.start === startIso && r.end === endIso) return days;
+  }
+  return 0;
 }
 
 /**
@@ -11846,28 +11944,30 @@ function paintReportsRangeLine(el, startIso, endIso) {
  * A Past 30/60/90 button stays lit only while the range really is that many days ending today.
  * A hand-edited From date or a stale window shows no preset, so the label never overstates the range.
  */
-function syncReportsPresetHighlight(range) {
-  if (isChartCustomRangeActive()) return;
+function syncReportsPresetHighlight(scope, range) {
+  if (isReportsRangeCustom(scope)) return;
   const { start, endIso, days } = range;
   const todayIso = toISODate(new Date());
-  const match =
-    start && endIso && endIso === todayIso && [30, 60, 90].includes(days)
-      ? document.querySelector(`.reports-horizon__btn[data-report-days="${days}"]`)
-      : null;
-  document.querySelectorAll(".reports-horizon__btn[data-report-days]").forEach((b) => {
-    if (b.dataset.reportDays === "custom") return;
-    b.classList.toggle("is-active", !!match && b.dataset.reportDays === match.dataset.reportDays);
-  });
+  let match = 0;
+  if (scope === "trend") {
+    match = reportsTrendPresetMatch(start, endIso, todayIso, getFamilyEarliestStartingBalanceIso());
+  } else if (start && endIso && endIso === todayIso && [30, 60, 90].includes(days)) {
+    match = days;
+  }
+  setReportsRangeHorizonActive(scope, match ? String(match) : "");
 }
 
 function syncChartRangeDisplay() {
-  const range = readReportsDateRange();
-  const hasStart = !!chartStart?.value;
-  document.querySelectorAll("[data-reports-range-display]").forEach((el) => {
-    if (hasStart) paintReportsRangeLine(el, range.start, range.endIso);
-    else el.textContent = "—";
-  });
-  if (hasStart) syncReportsPresetHighlight(range);
+  for (const scope of ["trend", "history"]) {
+    const range = readReportsDateRange(scope);
+    const hasStart = !!reportsRangeEls(scope).starts[0]?.value;
+    document.querySelectorAll("[data-reports-range-display]").forEach((el) => {
+      if (reportsRangeScopeOfEl(el) !== scope) return;
+      if (hasStart) paintReportsRangeLine(el, range.start, range.endIso);
+      else el.textContent = "—";
+    });
+    if (hasStart) syncReportsPresetHighlight(scope, range);
+  }
 }
 
 function presetMatchesDraft(rangeId) {
@@ -11971,11 +12071,11 @@ async function applyChartRangeFromPopover() {
     return;
   }
   show(chartErr, "");
-  reportsRangeUserChosen = true;
+  trendRangeUserChosen = true;
   chartStart.value = start;
   chartDaysRange.value = String(days);
   if (chartEnd) chartEnd.value = chartRangeEndIso(start, days);
-  writeReportsRangePref({ kind: "custom", start, end: chartRangeEndIso(start, days) });
+  writeTrendRangePref({ kind: "custom", start, end: chartRangeEndIso(start, days) });
   if (chartDaysLabel) chartDaysLabel.textContent = `${days} days`;
   document.querySelectorAll(".chart-duration-btn").forEach((b) => b.classList.remove("is-active"));
   closeChartRangePopover();
@@ -15810,7 +15910,7 @@ async function refreshIncomeExpenseReport() {
     }
   };
   try {
-    const { start, endIso } = readReportsDateRange();
+    const { start, endIso } = readReportsDateRange("history");
     if (!start || !endIso) throw new Error("Select a valid date range.");
     const items = await fetchIncomeExpenseReportItems(start, endIso);
     if (gen !== incomeExpenseReportGen) return;
@@ -15875,11 +15975,11 @@ document.querySelector(".chart-duration-bar")?.addEventListener("click", async (
     const d = daysForPreset(preset);
     chartDaysRange.value = String(d);
     if (chartDaysLabel) chartDaysLabel.textContent = `${d} days`;
-    reportsRangeUserChosen = true;
+    trendRangeUserChosen = true;
     if (chartStart?.value) {
       const end = chartRangeEndIso(chartStart.value, d);
       if (chartEnd) chartEnd.value = end;
-      writeReportsRangePref({ kind: "custom", start: chartStart.value, end });
+      writeTrendRangePref({ kind: "custom", start: chartStart.value, end });
     }
     document.querySelectorAll(".chart-duration-btn").forEach((b) => b.classList.toggle("is-active", b === btn));
     await refreshProjectionChart();
@@ -25269,7 +25369,7 @@ function drawTxnBreakdownChart(rows) {
     if (emptyEl) {
       emptyEl.style.display = "block";
       const earliest = getFamilyEarliestStartingBalanceIso();
-      const range = readReportsDateRange();
+      const range = readReportsDateRange("history");
       emptyEl.textContent =
         earliest && range.endIso && range.endIso < earliest
           ? `No transactions in this range. It ends before your starting balance on ${formatChartRangeLongLabel(earliest)}.`
@@ -25537,7 +25637,7 @@ function renderTxnBreakdownFromCache() {
   renderTxnBreakdownTxList(lastTxnBreakdownTxCache);
   const caption = document.getElementById("txnBreakdownChartCaption");
   if (caption) {
-    const { start, endIso } = readReportsDateRange();
+    const { start, endIso } = readReportsDateRange("history");
     const rangeTxt = start && endIso ? `${formatChartRangeLongLabel(start)} – ${formatChartRangeLongLabel(endIso)}` : "selected range";
     if (txnBreakdownUi.level === "groups") {
       caption.textContent = `${txnBreakdownFlowLabel(flow)} by group · ${rangeTxt}`;
@@ -25586,7 +25686,7 @@ async function refreshTxnBreakdownReport() {
   if (!state.categoryTree?.groups?.length) {
     try { await loadCategories(); } catch (_) {}
   }
-  const { start, endIso } = readReportsDateRange();
+  const { start, endIso } = readReportsDateRange("history");
   if (!start || !endIso) return;
   const gen = ++txnBreakdownReportGen;
   try {
@@ -26569,7 +26669,7 @@ function renderReportsBalanceLegend(daily, dateLabels, values) {
     </div>
   `;
 
-  const scopeRange = readReportsDateRange();
+  const scopeRange = readReportsDateRange("trend");
   const scopeText =
     scopeRange.start && scopeRange.endIso && scopeRange.endIso >= scopeRange.start
       ? `Summary and status cover only ${formatChartRangeLongLabel(scopeRange.start)} – ${formatChartRangeLongLabel(scopeRange.endIso)}, not your whole forecast.`
@@ -28805,7 +28905,7 @@ function drawProjectionChart(daily) {
     clearProjectionChartAside();
     return;
   }
-  const requested = readReportsDateRange();
+  const requested = readReportsDateRange("trend");
   const clipped =
     !!earliestStartIso &&
     !!requested.start &&
@@ -29275,7 +29375,12 @@ function readReportsRangePref() {
     const raw = localStorage.getItem(REPORTS_RANGE_PREF_PREFIX + String(state.activeFamilyId));
     if (!raw) return null;
     const parsed = JSON.parse(raw);
-    return parsed && typeof parsed === "object" ? parsed : null;
+    if (!parsed || typeof parsed !== "object") return null;
+    // This key was shared by every report until the Balance Trendline got its own range.
+    // A forward choice saved here came from the Balance Trendline, so Income vs. Expense
+    // and Transaction Breakdown ignore it and stay historical.
+    if (parsed.kind === "forward") return null;
+    return parsed;
   } catch (_) {
     return null;
   }
@@ -29288,42 +29393,74 @@ function writeReportsRangePref(pref) {
   } catch (_) {}
 }
 
-function applyReportsRangeChoice(choice) {
-  if (!choice || !chartStart) return;
-  if (choice.kind === "rolling") {
-    const match = document.querySelector(`.reports-horizon__btn[data-report-days="${choice.days}"]`);
-    setReportsChartHorizonActive(match || document.querySelector('.reports-horizon__btn[data-report-days="30"]'));
+// A new key, so no customer inherits the old shared range on the Balance Trendline.
+const TRENDLINE_RANGE_PREF_PREFIX = "bw_trendline_range_v1_";
+
+function readTrendRangePref() {
+  if (!state.activeFamilyId) return null;
+  try {
+    const raw = localStorage.getItem(TRENDLINE_RANGE_PREF_PREFIX + String(state.activeFamilyId));
+    if (!raw) return null;
+    const parsed = JSON.parse(raw);
+    return parsed && typeof parsed === "object" ? parsed : null;
+  } catch (_) {
+    return null;
+  }
+}
+
+function writeTrendRangePref(pref) {
+  if (!state.activeFamilyId || !pref) return;
+  try {
+    localStorage.setItem(TRENDLINE_RANGE_PREF_PREFIX + String(state.activeFamilyId), JSON.stringify(pref));
+  } catch (_) {}
+}
+
+/** Put an opening or saved choice into the controls of one report scope. */
+function applyReportsRangeChoice(scope, choice) {
+  if (!choice) return;
+  const { starts } = reportsRangeEls(scope);
+  if (!starts.length) return;
+  if (scope === "trend") {
+    setReportsRangeDates("trend", choice.start, choice.end);
+    setReportsRangeDays("trend", choice.days);
+    setReportsRangeHorizonActive("trend", choice.kind === "custom" ? "custom" : "");
+  } else if (choice.kind === "rolling") {
     applyReportsHorizonPresetDays(choice.days);
+    setReportsRangeHorizonActive("history", [30, 60, 90].includes(choice.days) ? String(choice.days) : "30");
   } else {
-    const customBtn = document.querySelector('.reports-horizon__btn[data-report-days="custom"]');
-    setReportsChartHorizonActive(customBtn);
-    chartStart.value = choice.start;
-    if (chartEnd) chartEnd.value = choice.end;
-    if (chartDaysRange) chartDaysRange.value = String(choice.days);
-    if (chartDaysLabel) chartDaysLabel.textContent = `${choice.days} days`;
+    setReportsRangeHorizonActive("history", "custom");
+    setReportsRangeDates("history", choice.start, choice.end);
+    setReportsRangeDays("history", choice.days);
   }
   syncReportsChartCustomUi();
-  syncReportsChartDateMirrors();
+  syncReportsChartDateMirrors(scope);
   syncChartRangeDisplay();
 }
 
 function ensureReportsOpeningRange() {
-  if (reportsOpeningRangeApplied || reportsRangeUserChosen || !chartStart) return;
+  const hasTrend = !!chartStart;
+  const hasHistory = !!document.getElementById("ieChartStart") || !!document.getElementById("tbChartStart");
+  if (!hasTrend && !hasHistory) return;
   // The view switch at script load runs before any family is known. Two zeros are not a match.
   if (!state.activeFamilyId) return;
   if (Number(state.accountsLoadedFid || 0) !== Number(state.activeFamilyId || 0)) return;
-  reportsOpeningRangeApplied = true;
-  const choice = chooseReportsOpeningRange(
-    toISODate(new Date()),
-    getFamilyEarliestStartingBalanceIso(),
-    readReportsRangePref()
-  );
-  applyReportsRangeChoice(choice);
+  const todayIso = toISODate(new Date());
+  const earliestIso = getFamilyEarliestStartingBalanceIso();
+  if (hasTrend && !trendOpeningRangeApplied && !trendRangeUserChosen) {
+    trendOpeningRangeApplied = true;
+    applyReportsRangeChoice("trend", chooseTrendlineOpeningRange(todayIso, earliestIso, readTrendRangePref()));
+  }
+  if (hasHistory && !reportsOpeningRangeApplied && !reportsRangeUserChosen) {
+    reportsOpeningRangeApplied = true;
+    applyReportsRangeChoice("history", chooseReportsOpeningRange(todayIso, earliestIso, readReportsRangePref()));
+  }
 }
 
 function resetReportsOpeningRange() {
   reportsOpeningRangeApplied = false;
   reportsRangeUserChosen = false;
+  trendOpeningRangeApplied = false;
+  trendRangeUserChosen = false;
   resetSafeToMoveOpeningRange();
 }
 
@@ -29566,20 +29703,21 @@ function wireSafeToMoveControls() {
 wireSafeToMoveControls();
 
 async function viewReportsNext30Days() {
-  reportsRangeUserChosen = true;
+  trendRangeUserChosen = true;
   const choice = forwardReportsRange(toISODate(new Date()), getFamilyEarliestStartingBalanceIso(), 30);
-  writeReportsRangePref({ kind: "forward", days: 30 });
-  applyReportsRangeChoice(choice);
+  writeTrendRangePref({ kind: "forward", days: 30 });
+  applyReportsRangeChoice("trend", choice);
   try {
-    await applyReportsChartRange({ refreshBalance: true, refreshIncomeExpense: true, refreshTxnBreakdown: true });
+    await applyReportsChartRange({ scope: "trend" });
   } catch (err) {
     show(chartErr, err.message || "Failed to update chart");
   }
 }
 
+/** Placeholder ranges before the family loads. The real opening ranges replace them once accounts are known. */
 function setDefaultChartStart() {
-  const days = Number(chartDaysRange?.value);
-  applyReportsHorizonPresetDays(Number.isFinite(days) && days >= 1 ? days : 30);
+  applyTrendForwardPreset(30);
+  applyReportsHorizonPresetDays(30);
 }
 
 function setDefaultAccountStartDate() {

@@ -40,7 +40,13 @@ for (const fn of ["setActiveTopView", "ensureReportsOpeningRange"]) {
 }
 
 // The two flags that broke Reports navigation must be declared before the boot call.
-for (const name of ["reportsOpeningRangeApplied", "reportsRangeUserChosen"]) {
+for (const name of [
+  "reportsOpeningRangeApplied",
+  "reportsRangeUserChosen",
+  "trendOpeningRangeApplied",
+  "trendRangeUserChosen",
+  "reportsHistoryDays",
+]) {
   assert.ok(declared.has(name), `${name} declaration missing`);
   assert.ok(declared.get(name) < bootCall, `${name} must be declared before the initial view call`);
 }
@@ -75,28 +81,42 @@ assert.ok(
       "calls",
       `let reportsOpeningRangeApplied = false;
        let reportsRangeUserChosen = false;
+       let trendOpeningRangeApplied = false;
+       let trendRangeUserChosen = false;
        const chartStart = {};
+       const document = { getElementById: (id) => (id === "ieChartStart" ? {} : null) };
        const toISODate = () => "2026-12-08";
        const getFamilyEarliestStartingBalanceIso = () => "2026-09-01";
        const readReportsRangePref = () => null;
+       const readTrendRangePref = () => null;
        const chooseReportsOpeningRange = (t, e, p) => ({ kind: "rolling", days: 30, fam: state.activeFamilyId });
-       const applyReportsRangeChoice = (c) => calls.push(c);
+       const chooseTrendlineOpeningRange = (t, e, p) => ({ kind: "forward", days: 30, fam: state.activeFamilyId });
+       const applyReportsRangeChoice = (scope, c) => calls.push({ scope, ...c });
        ${fnSrc("ensureReportsOpeningRange")}
-       return { ensure: ensureReportsOpeningRange, applied: () => reportsOpeningRangeApplied };`
+       return {
+         ensure: ensureReportsOpeningRange,
+         applied: () => reportsOpeningRangeApplied && trendOpeningRangeApplied,
+         anyApplied: () => reportsOpeningRangeApplied || trendOpeningRangeApplied,
+       };`
     )(family, calls);
     return { api, calls };
   };
   const boot = run({ activeFamilyId: 0, accountsLoadedFid: 0 });
   boot.api.ensure();
   assert.strictEqual(boot.calls.length, 0, "no range is chosen before a family is known");
-  assert.strictEqual(boot.api.applied(), false, "the opening range stays unapplied until a family loads");
+  assert.strictEqual(boot.api.anyApplied(), false, "no opening range is applied until a family loads");
   const nullBoot = run({ activeFamilyId: null, accountsLoadedFid: undefined });
   nullBoot.api.ensure();
   assert.strictEqual(nullBoot.calls.length, 0);
   const loaded = run({ activeFamilyId: 7, accountsLoadedFid: 7 });
   loaded.api.ensure();
   loaded.api.ensure();
-  assert.strictEqual(loaded.calls.length, 1, "chosen once, after the family's accounts load");
+  assert.deepStrictEqual(
+    loaded.calls.map((c) => c.scope).sort(),
+    ["history", "trend"],
+    "each report scope is chosen exactly once, after the family's accounts load"
+  );
+  assert.strictEqual(loaded.api.applied(), true);
   const waiting = run({ activeFamilyId: 7, accountsLoadedFid: 0 });
   waiting.api.ensure();
   assert.strictEqual(waiting.calls.length, 0, "waits for the family's accounts");
