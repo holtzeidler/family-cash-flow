@@ -98,7 +98,7 @@
                 <button type="button" id="sidebarBalanceThresholdHint" class="sidebar-balance-threshold-hint-inline" hidden></button>
               </div>
               <div class="sidebar-section-body sidebar-cash-health__body">
-                <div class="sidebar-balance-threshold-alerts sidebar-cash-health__alerts" id="sidebarBalanceThresholdAlerts" aria-label="Balance threshold alerts">
+                <div class="sidebar-balance-threshold-alerts sidebar-cash-health__alerts" id="sidebarBalanceThresholdAlerts" aria-label="Preferred buffer alerts">
                   <div id="sidebarLowBalanceBanner" class="calendar-low-balance calendar-low-balance--sidebar calendar-low-balance--inset" style="display: none" role="status"></div>
                   <div id="sidebarHighBalanceBanner" class="calendar-low-balance calendar-low-balance--sidebar calendar-low-balance--high calendar-low-balance--inset" style="display: none" role="status"></div>
                 </div>
@@ -874,14 +874,14 @@
                       </span>
                       <div class="prefs-card__head-text">
                         <h3 class="prefs-card__title" id="prefsForecastBehaviorTitle">Forecast defaults</h3>
-                        <p class="prefs-card__lede">Threshold and how balances read in the app.</p>
+                        <p class="prefs-card__lede">Your preferred buffer and how balances read in the app.</p>
                       </div>
                     </header>
 
                     <div class="prefs-stack">
                       <div class="prefs-field-group">
                         <div class="prefs-field">
-                          <label class="prefs-field__label" for="balanceThresholdMin">Minimum balance</label>
+                          <label class="prefs-field__label" for="balanceThresholdMin">Preferred buffer</label>
                           <div class="prefs-field__control prefs-field__control--threshold">
                             <div class="money-input threshold-input prefs-money">
                               <span class="money-input__prefix" aria-hidden="true">$</span>
@@ -948,7 +948,7 @@
                       <li class="prefs-toggle prefs-toggle--row">
                         <div class="prefs-toggle__main">
                           <span class="prefs-toggle__label">Low balance</span>
-                          <span class="prefs-toggle__hint">When projected cash falls below your minimum.</span>
+                          <span class="prefs-toggle__hint">When projected cash falls below your preferred buffer.</span>
                         </div>
                         <label class="prefs-switch" aria-label="Low balance alerts">
                           <input type="checkbox" id="prefAlertLowBalance" checked />
@@ -1003,7 +1003,7 @@
                       </span>
                       <div class="prefs-tour-inline__copy">
                         <h3 class="prefs-card__title prefs-card__title--inline" id="prefsTourTitle">Product tour</h3>
-                        <p class="prefs-tour-inline__lede">Calendar, thresholds, and reconciliation (~1 min).</p>
+                        <p class="prefs-tour-inline__lede">Calendar, preferred buffer, and reconciliation (~1 min).</p>
                       </div>
                       <button type="button" id="prefRestartTourBtn" class="prefs-tour-cta" data-bw-tour-restart>Start tour</button>
                     </div>
@@ -1317,7 +1317,7 @@
               <section class="card reports-card" id="reportSafeTransfer">
                 <div class="reports-card__head">
                   <h2 class="reports-card__title">Safe to Move</h2>
-                  <p class="reports-card__desc">See how much extra cash you could move out of checking while maintaining your preferred balance through the selected date.</p>
+                  <p class="reports-card__desc">See how much extra cash you could move out of checking while maintaining your preferred buffer through the selected date.</p>
                 </div>
                 <div class="reports-chart-shell">
                   <div class="reports-chart-toolbar" data-safe-to-move-toolbar="1">
@@ -1380,8 +1380,8 @@
                 </div>
                 <div class="reports-risk-legend reports-risk-legend--compact" aria-hidden="true">
                   <span><i class="reports-risk-dot reports-risk-dot--safe"></i> Comfortable</span>
-                  <span><i class="reports-risk-dot reports-risk-dot--caution"></i> Near minimum</span>
-                  <span><i class="reports-risk-dot reports-risk-dot--below"></i> Below minimum</span>
+                  <span><i class="reports-risk-dot reports-risk-dot--caution"></i> Near your buffer</span>
+                  <span><i class="reports-risk-dot reports-risk-dot--below"></i> Below your buffer</span>
                   <span><i class="reports-risk-dot reports-risk-dot--neg"></i> Negative</span>
                 </div>
               </section>
@@ -2048,7 +2048,7 @@
     <script src="../sidebar-reconcile.js?v=4"></script>
     <script src="../tx-edit-scope.js?v=4"></script>
     <script src="../reconcile-record-tip.js?v=5"></script>
-    <script src="../app.js?v=661"></script>
+    <script src="../app.js?v=662"></script>
     <script src="../feedback.js?v=6" defer></script>
     <script src="../tour.js?v=28" defer></script>
   </body>

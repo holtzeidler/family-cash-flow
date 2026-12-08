@@ -95,7 +95,7 @@
       findTarget: findCashHealthTarget,
       title: "Know before your balance gets too low",
       body:
-        "Cash Health shows the status of your forecast and the lowest projected balance in the next stretch of days.\n\nIf a future projected balance would fall below the minimum you chose, BalanceWhiz will flag it here. That can happen later even when things look healthy today.",
+        "Cash Health shows the status of your forecast and the lowest projected balance in the next stretch of days.\n\nIf a future projected balance would fall below the preferred buffer you chose, BalanceWhiz will flag it here. That can happen later even when things look healthy today.",
       helperExample: readTourMinimumBalanceExample,
       note: "You can change this anytime.",
       ctaLabel: "Next",
@@ -292,7 +292,7 @@
     if (!fam || fam.balance_threshold_min == null || fam.balance_threshold_min === "") return null;
     const amount = formatTourMoney(fam.balance_threshold_min);
     if (!amount) return null;
-    return { label: "Your minimum balance", amount };
+    return { label: "Your preferred buffer", amount };
   }
 
   function readTourReconcilePreview() {
@@ -968,7 +968,7 @@
         wrap.className = "bw-tour-tooltip__helper-example";
         const lab = document.createElement("span");
         lab.className = "bw-tour-tooltip__helper-example-label";
-        lab.textContent = String(helperExample.label || "Your minimum balance");
+        lab.textContent = String(helperExample.label || "Your preferred buffer");
         const amt = document.createElement("span");
         amt.className = "bw-tour-tooltip__helper-example-amount";
         amt.textContent = String(helperExample.amount);

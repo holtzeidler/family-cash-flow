@@ -123,7 +123,7 @@ assert.ok(
   assert.ok(app.includes("`Preferred buffer $${formatChartMoneyShort(floor)}`"), "chart line label");
   assert.ok(app.includes("` Preferred buffer $${fmtMoney(ctx.parsed.y)}`"), "chart tooltip");
   const insights = sliceFn("buildCashInsightsForSurface");
-  assert.ok(insights.includes('surface === "reports" ? "preferred buffer" : "minimum balance"'));
+  assert.ok(insights.includes('const floorTerm = "preferred buffer";'));
   assert.ok(!/\$\{fmtMoney\(floor\)\} minimum balance/.test(insights), "insight copy uses floorTerm");
 }
 

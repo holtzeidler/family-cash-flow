@@ -121,7 +121,7 @@
         return (
           "Looking at the full forecast, this household can move " +
           dollars(transfer.amount) +
-          " into savings, cover its upcoming expenses and stay above its preferred checking balance. That's the power of knowing what's ahead."
+          " into savings, cover its upcoming expenses and stay above its preferred buffer. That's the power of knowing what's ahead."
         );
       },
       spot: "",

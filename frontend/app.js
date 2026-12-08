@@ -1204,8 +1204,8 @@ function showBalanceThresholdNoOpFeedback({ errEl, saveBtn, savedMsg, minVal }) 
   if (savedMsg) {
     savedMsg.textContent =
       minVal != null
-        ? `Minimum balance $${formatBalanceThresholdInputValue(minVal, String(minVal))} is already saved.`
-        : "Enter a minimum balance amount, then click Save.";
+        ? `Preferred buffer $${formatBalanceThresholdInputValue(minVal, String(minVal))} is already saved.`
+        : "Enter a preferred buffer amount, then click Save.";
     savedMsg.hidden = false;
     if (balanceThresholdSavedHideTimer) clearTimeout(balanceThresholdSavedHideTimer);
     balanceThresholdSavedHideTimer = window.setTimeout(() => {
@@ -3784,7 +3784,7 @@ function renderCashHealth() {
     const warn = copy.tone !== "healthy";
     const alertsOn = readPrefAlertLowBalanceEnabled();
     renderCashHealthThresholdDetail(summary);
-    setSidebarBalanceThresholdHint(summary.hasMinimum ? "" : "Set a minimum balance");
+    setSidebarBalanceThresholdHint(summary.hasMinimum ? "" : "Set a preferred buffer");
     if (!warn && forecastIntroApplies()) {
       showForecastGettingStartedBanner();
     } else if (!alertsOn && (warn || summary.hasMinimum)) {
@@ -4075,7 +4075,7 @@ async function saveBalanceThresholds(opts = {}) {
   const fidNum = activeFamilyIdForBalanceThresholds();
   if (!fidNum) {
     hideThresholdSavedFeedback();
-    if (!silent) show(errEl, "Select an active family to save balance thresholds.");
+    if (!silent) show(errEl, "Select an active family to save your preferred buffer.");
     return;
   }
   const minParsed = parseBalanceThresholdFieldRaw(minEl?.value ?? "");
@@ -4085,7 +4085,7 @@ async function saveBalanceThresholds(opts = {}) {
     if (!silent) {
       show(
         errEl,
-        "Use plain numbers for thresholds (optional $ and commas). Fix invalid entries, or leave a field blank to turn off that alert."
+        "Use plain numbers for your preferred buffer (optional $ and commas). Fix invalid entries, or leave a field blank to turn off that alert."
       );
     }
     return;
@@ -4096,7 +4096,7 @@ async function saveBalanceThresholds(opts = {}) {
   const nextMax = maxParsed.empty ? null : maxParsed.num;
   if (!silent && minParsed.empty && currentMin == null) {
     hideThresholdSavedFeedback();
-    show(errEl, "Enter a minimum balance amount to save.");
+    show(errEl, "Enter a preferred buffer amount to save.");
     try {
       errEl?.scrollIntoView?.({ block: "nearest", behavior: "smooth" });
     } catch (_) {}
@@ -4133,7 +4133,7 @@ async function saveBalanceThresholds(opts = {}) {
       saveBtn,
       savedMsg,
       savedText: silent ? "" : "Saved.",
-      toastText: silent ? "" : "Safe balance threshold saved.",
+      toastText: silent ? "" : "Preferred buffer saved.",
       familyPatch: updated,
       showSavedFeedback: !silent,
       showToast: !silent,
@@ -4141,7 +4141,7 @@ async function saveBalanceThresholds(opts = {}) {
   } catch (e) {
     if (silent) return;
     hideThresholdSavedFeedback();
-    show(errEl, e.message || "Could not save thresholds.");
+    show(errEl, e.message || "Could not save your preferred buffer.");
     try {
       errEl?.scrollIntoView?.({ block: "nearest", behavior: "smooth" });
     } catch (_) {}
@@ -11279,7 +11279,7 @@ function refreshTmInsights() {
     cards.push(
       tmInsightCard(
         "",
-        `${floorDays} ${noun} below your minimum balance.`,
+        `${floorDays} ${noun} below your preferred buffer.`,
         "tm-insight-card--compact tm-insight-card--risk"
       )
     );
@@ -11372,7 +11372,7 @@ function refreshSidebarForecastHints() {
     const floorDays = tmCountDaysBelowFloorInRange(mStart, mEnd);
     if (floorDays > 0) {
       parts.push(
-        `<div class="sidebar-fqh__row"><span class="sidebar-fqh__k">Cash pressure</span><span class="sidebar-fqh__v">${floorDays} ${floorDays === 1 ? "day" : "days"} below your minimum balance</span></div>`
+        `<div class="sidebar-fqh__row"><span class="sidebar-fqh__k">Cash pressure</span><span class="sidebar-fqh__v">${floorDays} ${floorDays === 1 ? "day" : "days"} below your preferred buffer</span></div>`
       );
     }
   }
@@ -22682,7 +22682,7 @@ function cashHealthStripEl() {
 function cashHealthStripKicker(copy) {
   if (!copy) return "";
   if (copy.tone === "negative") return "Negative";
-  if (copy.tone === "below") return "Below minimum";
+  if (copy.tone === "below") return "Below your buffer";
   return copy.kicker || copy.headline || "Cash Health";
 }
 
@@ -24619,7 +24619,7 @@ function renderCalendar() {
           : "";
       const warnIcon =
         belowFloor && !negativeBal && !dayBalVerified
-          ? `<span class="cal-balance-warn-icon" aria-hidden="true" title="Below your minimum balance"><svg viewBox="0 0 16 16" width="9" height="9" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M8 2.25L14 13.75H2L8 2.25z" stroke="currentColor" stroke-width="1.2" stroke-linejoin="round" fill="none"/><path d="M8 6.25v3M8 11.1v.01" stroke="currentColor" stroke-width="1.2" stroke-linecap="round"/></svg></span>`
+          ? `<span class="cal-balance-warn-icon" aria-hidden="true" title="Below your preferred buffer"><svg viewBox="0 0 16 16" width="9" height="9" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M8 2.25L14 13.75H2L8 2.25z" stroke="currentColor" stroke-width="1.2" stroke-linejoin="round" fill="none"/><path d="M8 6.25v3M8 11.1v.01" stroke="currentColor" stroke-width="1.2" stroke-linecap="round"/></svg></span>`
           : "";
       const reconciledMark = !dayBalVerified && isReconciled ? buildCalBalanceReconciledMark() : "";
       const statusPill = dayBalVerified
@@ -25686,7 +25686,7 @@ function describeSafeToMove(rows, series, floor, recoveryIncome) {
   const recoveryLine = recoveryIdx >= 0 ? safeToMoveRecoveryLine(rows[recoveryIdx]?.date, recoveryIncome) : "";
   if (belowIdx >= 0) {
     return {
-      summaryLead: `Your projected balance drops below your preferred checking balance on ${fmtMonthDay(rows[belowIdx].date)}.`,
+      summaryLead: `Your projected balance drops below your preferred buffer on ${fmtMonthDay(rows[belowIdx].date)}.`,
       summaryNote: "",
       recoveryLine,
       annotations: [],
@@ -25697,7 +25697,7 @@ function describeSafeToMove(rows, series, floor, recoveryIncome) {
     return {
       summaryLead: `No extra cash available to move on ${fmtMonthDay(rows[tightIdx].date)}.`,
       summaryNote:
-        "$0 available to move means there is no extra cash to transfer while maintaining your preferred checking balance. It does not mean your account is empty.",
+        "$0 available to move means there is no extra cash to transfer while maintaining your preferred buffer. It does not mean your account is empty.",
       recoveryLine,
       annotations: [
         {
@@ -25816,7 +25816,7 @@ function pressureSeverityMeta(after, floor) {
   if (after < target) {
     return {
       key: "below",
-      label: floor != null ? "Below minimum balance" : "Below zero",
+      label: floor != null ? "Below your buffer" : "Below zero",
       balClass: "reports-pressure-bal--below",
       levelClass: "reports-pressure-level--below",
       accentClass: "reports-pressure-row--accent-below",
@@ -25870,7 +25870,7 @@ function computePressureRecoveryLabel(daily, impactIso, afterBal) {
   }
   if (afterBal >= target) {
     return {
-      label: thr != null ? "Above minimum" : "In the black",
+      label: thr != null ? "Above your buffer" : "In the black",
       cls: "reports-pressure-rec--ok",
       state: "covered",
     };
@@ -25890,7 +25890,7 @@ function computePressureRecoveryLabel(daily, impactIso, afterBal) {
     }
   }
   return {
-    label: thr != null ? "Below minimum" : "Below zero",
+    label: thr != null ? "Below your buffer" : "Below zero",
     cls: "reports-pressure-rec--stale",
     state: "stale",
   };
@@ -25904,7 +25904,7 @@ function pressureStatusColumnText(rec, thr) {
     const m = /^Recovers\s+(.+)$/.exec(String(rec.label || ""));
     return m ? `Recovers ${m[1]}` : String(rec.label);
   }
-  if (rec.state === "stale") return thr != null ? "Below min" : "Below zero";
+  if (rec.state === "stale") return thr != null ? "Below buffer" : "Below zero";
   if (rec.state === "outside") return "Outside range";
   if (rec.state === "unavailable") return "—";
   return String(rec.label);
@@ -25931,7 +25931,7 @@ function pressureWhyItMatters(hit, floor, lowestHit) {
     }
     if (recovery?.state === "stale") {
       return floor != null
-        ? "Creates the lowest balance point and stays below your minimum balance in this range."
+        ? "Creates the lowest balance point and stays below your preferred buffer in this range."
         : "Creates the lowest balance point and stays below zero in this range.";
     }
     return "Creates the lowest projected balance point in this range.";
@@ -25939,11 +25939,11 @@ function pressureWhyItMatters(hit, floor, lowestHit) {
   if (after < target) {
     if (recovery?.state === "date") {
       return floor != null
-        ? `Pushes projected cash below your minimum balance until ${recovery.label}.`
+        ? `Pushes projected cash below your preferred buffer until ${recovery.label}.`
         : `Pushes projected cash below zero until ${recovery.label}.`;
     }
     return floor != null
-      ? "Pushes projected cash below your minimum balance with no recovery shown in this range."
+      ? "Pushes projected cash below your preferred buffer with no recovery shown in this range."
       : "Pushes projected cash below zero with no recovery shown in this range.";
   }
   if (recovery?.state === "date" && floor != null && after < floor * 1.15) {
@@ -26259,8 +26259,7 @@ function buildCashInsightsForSurface({ daily, startIso = "", endIso = "", surfac
   const todayIso = toISODate(new Date());
   const referenceIso = rangeEnd < todayIso ? rangeEnd : (rangeStart > todayIso ? rangeStart : todayIso);
   const floor = readStoredMinBalanceThresholdForReports();
-  // The Balance Trendline calls the saved floor a preferred buffer; other surfaces keep their wording.
-  const floorTerm = surface === "reports" ? "preferred buffer" : "minimum balance";
+    const floorTerm = "preferred buffer";
   const insights = [];
   let positiveLowInsight = null;
 
@@ -26535,11 +26534,11 @@ function renderReportsBalanceLegend(daily, dateLabels, values) {
     statusSub = `Lowest in range equals your buffer on ${fmtMonthDay(lowIso)}`;
   } else if (bufferState === "zero") {
     statusValue = "At $0";
-    statusSub = `Reaches $0 on ${fmtMonthDay(lowIso)}, never below. No buffer set`;
+    statusSub = `Reaches $0 on ${fmtMonthDay(lowIso)}, never below. No preferred buffer set`;
     statusClass = " reports-kpi--warn";
   } else if (bufferState === "above_zero") {
     statusValue = "Above $0";
-    statusSub = "Stays above $0 in this range. No buffer set";
+    statusSub = "Stays above $0 in this range. No preferred buffer set";
   }
 
   const lowClass = hasNeg
@@ -26760,7 +26759,7 @@ function drawReportsSafeTransferChart(daily) {
   const earliest = getFamilyEarliestStartingBalanceIso();
   const rows = safeToMoveRowsFromDaily(daily, earliest);
   if (floor == null) {
-    setSafeToMoveChartEmpty("Set a preferred checking balance in Settings to see Safe to Move.");
+    setSafeToMoveChartEmpty("Set a preferred buffer in Settings to see Safe to Move.");
     syncSafeToMoveRangeNote("");
     if (statsEl) statsEl.innerHTML = "";
     renderReportsSafeTransferNarrative(null);
@@ -26855,7 +26854,7 @@ function drawReportsSafeTransferChart(daily) {
             title: (items) => formatProjectionTooltipDate(labels[items[0]?.dataIndex ?? 0]),
             label: (item) => {
               const i = item.dataIndex ?? 0;
-              if (below[i]) return " Below your preferred checking balance";
+              if (below[i]) return " Below your preferred buffer";
               if (Number(item.parsed.y) <= 0.5) return " No extra cash available to move";
               return ` Available to move ${fmtMoneyCompactTile(item.parsed.y)}`;
             },
@@ -26990,9 +26989,9 @@ function riskSeverityClass(bal, thr, worstNeg) {
 function riskPressureThresholdLabel(bal, thr, severityClass) {
   if (bal < 0) return "Negative balance";
   if (severityClass === "reports-risk-cell--below-soft" || severityClass === "reports-risk-cell--below-deep") {
-    return "Below minimum balance";
+    return "Below your buffer";
   }
-  if (severityClass === "reports-risk-cell--caution") return "Near minimum balance";
+  if (severityClass === "reports-risk-cell--caution") return "Near your buffer";
   return "Comfortable";
 }
 
@@ -27003,14 +27002,14 @@ function riskPressureAriaLabel(iso, bal, thr, severityClass, firstStressIso, rec
   s += ` ${st}`;
   const gap = thr != null ? bal - thr : null;
   if (thr != null && gap != null) {
-    if (gap < 0) s += ` (${fmtMoney0(Math.abs(gap))} below ${fmtMoney0(thr)} minimum).`;
-    else s += ` (${fmtMoney0(gap)} above ${fmtMoney0(thr)} minimum).`;
+    if (gap < 0) s += ` (${fmtMoney0(Math.abs(gap))} below your ${fmtMoney0(thr)} preferred buffer).`;
+    else s += ` (${fmtMoney0(gap)} above your ${fmtMoney0(thr)} preferred buffer).`;
   }
   if (firstStressIso && iso === firstStressIso) {
-    s += " First day projected below cushion.";
+    s += " First day projected below your preferred buffer.";
   }
   if (recoveryIso && iso === recoveryIso) {
-    s += " Cushion restores this day.";
+    s += " Preferred buffer restored this day.";
   }
   s += " Show details.";
   return s;
@@ -27040,13 +27039,13 @@ function buildRiskPressureHoverTipHtml(payload, firstStressIso) {
     if (gap < 0) {
       parts.push(
         `<div class="reports-risk-tip__muted">${escapeHtml(
-          `$${fmtMoney0(Math.abs(gap))} below your $${fmtMoney0(thr)} minimum balance.`,
+          `$${fmtMoney0(Math.abs(gap))} below your $${fmtMoney0(thr)} preferred buffer.`,
         )}</div>`,
       );
     } else if (gap >= 0) {
       parts.push(
         `<div class="reports-risk-tip__muted">${escapeHtml(
-          `$${fmtMoney0(gap)} above your $${fmtMoney0(thr)} minimum balance.`,
+          `$${fmtMoney0(gap)} above your $${fmtMoney0(thr)} preferred buffer.`,
         )}</div>`,
       );
     }
@@ -27107,7 +27106,7 @@ function riskActionGuidance(payload, primaryExpense) {
     return `Add or move cash before ${when} to keep this day out of the red.`;
   }
   if (payload?.thr != null && payload?.balance < payload.thr) {
-    return `Shift a little cash before ${when} to stay above your minimum balance.`;
+    return `Shift a little cash before ${when} to stay above your preferred buffer.`;
   }
   return "Keep upcoming large payments and inflows in sync so this day stays comfortable.";
 }
@@ -27307,20 +27306,20 @@ function renderRiskHeatmapDetail(payload) {
   let gapHtml = "";
   let statusLine = "";
   const threshLabel = riskPressureThresholdLabel(Number(payload.balance), payload.thr, String(payload.severityClass || ""));
-  if (threshLabel === "Near minimum balance") {
+  if (threshLabel === "Near your buffer") {
     statusLine = `<div class="reports-risk-detail__status">${escapeHtml(threshLabel)}</div>`;
   }
   if (payload.thr != null) {
     const gap = payload.balance - payload.thr;
     if (gap < 0) {
-      gapHtml = `<div class="reports-risk-detail__gap">Below your $${fmtMoney0(payload.thr)} minimum balance by $${fmtMoney0(Math.abs(gap))}.</div>`;
+      gapHtml = `<div class="reports-risk-detail__gap">Below your $${fmtMoney0(payload.thr)} preferred buffer by $${fmtMoney0(Math.abs(gap))}.</div>`;
     } else {
-      gapHtml = `<div class="reports-risk-detail__gap">Above your $${fmtMoney0(payload.thr)} minimum balance by $${fmtMoney0(gap)}.</div>`;
+      gapHtml = `<div class="reports-risk-detail__gap">Above your $${fmtMoney0(payload.thr)} preferred buffer by $${fmtMoney0(gap)}.</div>`;
     }
   } else if (payload.balance < 0) {
     gapHtml = `<div class="reports-risk-detail__gap">Projected checking balance crosses below zero.</div>`;
   } else if (threshLabel !== "Comfortable") {
-    gapHtml = `<div class="reports-risk-detail__gap">Set a minimum balance in Settings to flag cushion versus negative.</div>`;
+    gapHtml = `<div class="reports-risk-detail__gap">Set a preferred buffer in Settings to tell low days from negative ones.</div>`;
   }
 
   const outs = (payload.events || [])
@@ -27459,7 +27458,7 @@ function renderRiskHeatmapActionPanel(items, occByIso, thr, todayIso, worstIso) 
       );
     } else {
       suggestions.push(
-        `No paycheck is projected before ${escapeHtml(fmtMonthDay(troubleIso))} — a transfer from savings ahead of that date would keep you above your minimum balance.`
+        `No paycheck is projected before ${escapeHtml(fmtMonthDay(troubleIso))} — a transfer from savings ahead of that date would keep you above your preferred buffer.`
       );
     }
   }
@@ -27588,21 +27587,21 @@ function renderReportsRiskHeatmap(daily, viewYm = riskCalendarViewYm || defaultR
   if (bestLen >= 2 && bestStartIso) {
     setInsight(
       (thr != null
-        ? `Projected below your $${fmtMoney(thr)} minimum balance for ${bestLen} straight days beginning ${fmtMonthDay(bestStartIso)}.`
+        ? `Projected below your $${fmtMoney(thr)} preferred buffer for ${bestLen} straight days beginning ${fmtMonthDay(bestStartIso)}.`
         : `Projected negative balance for ${bestLen} straight days beginning ${fmtMonthDay(bestStartIso)}.`) + recoverySuffix,
       false,
     );
   } else if (bestLen === 1 && bestStartIso) {
     setInsight(
       (thr != null
-        ? `Projected below your $${fmtMoney(thr)} minimum balance on ${fmtMonthDay(bestStartIso)}.`
+        ? `Projected below your $${fmtMoney(thr)} preferred buffer on ${fmtMonthDay(bestStartIso)}.`
         : `Projected negative balance on ${fmtMonthDay(bestStartIso)}.`) + recoverySuffix,
       false,
     );
   } else if (!hasAnyBalance) {
     /* insight already set above */
   } else if (thr != null) {
-    setInsight(`Stays above your $${fmtMoney(thr)} minimum balance in ${monthLabel}.`, false);
+    setInsight(`Stays above your $${fmtMoney(thr)} preferred buffer in ${monthLabel}.`, false);
   } else {
     const anyNeg = items.some((row) => {
       const bal = riskHeatmapDayBalance(row);
@@ -27610,8 +27609,8 @@ function renderReportsRiskHeatmap(daily, viewYm = riskCalendarViewYm || defaultR
     });
     setInsight(
       anyNeg
-        ? "Set a minimum balance in Settings to flag cushion risk and below-target streaks."
-        : `No projected negative days in ${monthLabel}. Set a minimum balance in Settings to tune cushion bands.`,
+        ? "Set a preferred buffer in Settings to flag low-balance risk and below-buffer streaks."
+        : `No projected negative days in ${monthLabel}. Set a preferred buffer in Settings to tune warning bands.`,
       false
     );
   }
@@ -28615,7 +28614,7 @@ function renderReportsCashPressure(daily, options) {
       why,
     )}</div></td>`;
 
-    const floorTip = floor != null ? `Minimum balance: $${fmtMoney(floor)}` : "No minimum balance — pressure uses $0.";
+    const floorTip = floor != null ? `Preferred buffer: $${fmtMoney(floor)}` : "No preferred buffer — pressure uses $0.";
     const tipBits = [
       floorTip,
       `Payment −$${fmtMoney(h.amt)} on ${fmtMonthDay(h.iso)}`,
@@ -30303,7 +30302,7 @@ async function main() {
           await saveBalanceThresholds();
         } catch (e) {
           const els = balanceThresholdFieldEls();
-          show(els.err, e.message || "Could not save thresholds.");
+          show(els.err, e.message || "Could not save your preferred buffer.");
           try {
             els.err?.scrollIntoView?.({ block: "nearest", behavior: "smooth" });
           } catch (_) {}

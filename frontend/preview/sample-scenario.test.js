@@ -81,7 +81,7 @@ if (intro.indexOf("Start my free forecast") === -1) fail("tour signup");
 if (intro.indexOf("See a planned savings transfer") !== -1) fail("old transfer heading");
 if (week.indexOf("rgba(185, 28, 28") !== -1) fail("red tour highlight");
 if (week.indexOf("Put $2,000 to work.") === -1) fail("week insight");
-if (week.indexOf("preferred checking balance.") === -1 || week.indexOf("checking cushion") !== -1) fail("week insight balance");
+if (week.indexOf("preferred buffer.") === -1 || week.indexOf("preferred checking balance") !== -1) fail("week insight balance");
 if (week.indexOf("What your forecast tells you") === -1) fail("week insight eyebrow");
 if (month.indexOf("#92400e") !== -1) fail("positive cushion is still orange");
 if (transfer.note.indexOf("does not move the money") === -1) fail("transfer note");

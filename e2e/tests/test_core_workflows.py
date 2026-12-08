@@ -462,7 +462,7 @@ def test_expense_recalculates_forecast_and_survives_reload(page, guard):
     page.reload()
     show_month(page, start[:7], expense_day)
     expect(cell).to_have_text(money("500.00"))
-    expect(page.locator("#sidebarBalanceThresholdAlerts")).to_contain_text("Below your minimum balance")
+    expect(page.locator("#sidebarBalanceThresholdAlerts")).to_contain_text("Below your preferred buffer")
     guard.assert_clean()
 
 
