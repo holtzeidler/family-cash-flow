@@ -35,13 +35,15 @@ assert.ok(!/@media|@keyframes|@import|@font-face/.test(inner), "no nested at-rul
 assert.ok(!/mobile-summary-collapsed|bw-mobile|\.mobile-/.test(inner), "mobile rules untouched");
 
 var scope = "body[data-bw-view] .app-layout .sidebar";
+var forecastScope = 'body[data-bw-view="calendar"] .app-layout .sidebar';
 var rules = inner.match(/[^{}]+\{[^{}]*\}/g) || [];
 assert.ok(rules.length > 30, "expected the full set of refinement rules");
 rules.forEach(function (rule) {
   var selectors = rule.slice(0, rule.indexOf("{")).split(",");
   selectors.forEach(function (raw) {
     var sel = raw.replace(/\/\*[\s\S]*?\*\//g, "").trim();
-    assert.ok(sel.indexOf(scope) === 0, "selector is sidebar-scoped: " + sel);
+    // The refinement covers every page sidebar; the trailing Forecast-only section is scoped to the calendar view.
+    assert.ok(sel.indexOf(scope) === 0 || sel.indexOf(forecastScope) === 0, "selector is sidebar-scoped: " + sel);
     assert.ok(!/#reportsLeftNav|reports-left-nav/.test(sel), "Reports submenu is not restyled: " + sel);
   });
 });
