@@ -38292,3 +38292,402 @@ body[data-bw-view] #sidebarBodyMonth .total--net .v.danger{
     padding: 4px 0 28px 4px;
   }
 }
+
+/* ==========================================================================
+   Desktop sidebar visual refinement (presentation only).
+   Scoped to the desktop sidebar (>= 1121px, i.e. the two-column .app-layout).
+   Tablet / mobile layouts (<= 1120px) are untouched. Do not add global rules here.
+   Structure: Cash Health, Needs Review, Reconciliation and Monthly Cash Flow are
+   four separate cards; the Reports submenu keeps its own styling.
+   ========================================================================== */
+@media (min-width: 1121px) {
+  body[data-bw-view] .app-layout .sidebar {
+    --sb-heading-size: 11.5px;
+    --sb-heading-weight: 500;
+    --sb-heading-tracking: 0.07em;
+    --sb-heading-color: #64748b;
+    --sb-body-size: 14px;
+    --sb-body-weight: 500;
+    --sb-body-color: #1e293b;
+    --sb-label-size: 13.5px;
+    --sb-label-weight: 400;
+    --sb-label-color: #334155;
+    --sb-support-size: 12.5px;
+    --sb-support-weight: 400;
+    --sb-support-color: #5b6778;
+    --sb-amount-size: 16px;
+    --sb-amount-weight: 600;
+    --sb-primary-size: 23px;
+    --sb-card-bg: #fff;
+    --sb-card-border: rgba(15, 23, 42, 0.08);
+    --sb-card-radius: 12px;
+    --sb-card-pad-x: 14px;
+    --sb-card-pad-y: 12px;
+    --sb-card-gap: 10px;
+    gap: var(--sb-card-gap);
+  }
+  body[data-bw-view] .app-layout .sidebar .sidebar-sticky-head {
+    gap: var(--sb-card-gap);
+  }
+
+  /* --- Card surface: Cash Health pieces, Needs Review, Reconciliation, Monthly --- */
+  body[data-bw-view] .app-layout .sidebar #sidebarPendingTxCard,
+  body[data-bw-view] .app-layout .sidebar #sidebarReconcileRow,
+  body[data-bw-view] .app-layout .sidebar .card[data-sidebar-key="month"],
+  body[data-bw-view] .app-layout .sidebar #sidebarCashHealthCard::before {
+    background: var(--sb-card-bg);
+    border: 1px solid var(--sb-card-border);
+    border-radius: var(--sb-card-radius);
+    box-shadow: none;
+  }
+  body[data-bw-view] .app-layout .sidebar #sidebarPendingTxCard:not(.sidebar-pending--empty),
+  body[data-bw-view] .app-layout .sidebar #sidebarReconcileRow {
+    box-sizing: border-box;
+    padding: var(--sb-card-pad-y) var(--sb-card-pad-x);
+    margin: 0;
+  }
+  body[data-bw-view] .app-layout .sidebar .card[data-sidebar-key="month"] {
+    padding: var(--sb-card-pad-y) var(--sb-card-pad-x) calc(var(--sb-card-pad-y) + 2px);
+    margin: 0;
+    overflow: visible;
+  }
+
+  /* --- Cash Health: one wrapper, three visual cards (grid + ::before surface) --- */
+  body[data-bw-view] .app-layout .sidebar #sidebarCashHealthCard.sidebar-cash-health {
+    position: relative;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    row-gap: 0;
+    align-content: start;
+    margin: 0;
+    padding: 0;
+    border: 0;
+    border-radius: 0;
+    background: none;
+    box-shadow: none;
+  }
+  body[data-bw-view] .app-layout .sidebar #sidebarCashHealthCard::before {
+    content: "";
+    grid-column: 1;
+    grid-row: 1 / 6;
+    pointer-events: none;
+  }
+  body[data-bw-view] .app-layout .sidebar #sidebarCashHealthCard::after {
+    content: "";
+    grid-column: 1;
+    grid-row: 5;
+    height: calc(var(--sb-card-pad-y) - 2px);
+  }
+  body[data-bw-view] .app-layout .sidebar #sidebarCashHealthCard > .sidebar-cash-health__head,
+  body[data-bw-view] .app-layout .sidebar #sidebarCashHealthCard .sidebar-cash-health__alerts,
+  body[data-bw-view] .app-layout .sidebar #sidebarMonthLow,
+  body[data-bw-view] .app-layout .sidebar #forecastConfidenceCard {
+    position: relative;
+    z-index: 1;
+    grid-column: 1;
+    box-sizing: border-box;
+    padding-left: var(--sb-card-pad-x);
+    padding-right: var(--sb-card-pad-x);
+  }
+  body[data-bw-view] .app-layout .sidebar #sidebarCashHealthCard .sidebar-cash-health__body {
+    display: contents;
+  }
+  body[data-bw-view] .app-layout .sidebar #sidebarCashHealthCard > .sidebar-cash-health__head {
+    grid-row: 1;
+    margin: 0;
+    padding-top: var(--sb-card-pad-y);
+    padding-bottom: 8px;
+  }
+  body[data-bw-view] .app-layout .sidebar #sidebarCashHealthCard .sidebar-cash-health__alerts {
+    grid-row: 2;
+    margin: 0;
+    padding-top: 0;
+    padding-bottom: 0;
+  }
+  body[data-bw-view] .app-layout .sidebar #sidebarMonthLow {
+    grid-row: 3;
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 1px;
+    margin: 0;
+    padding-top: 12px;
+    padding-bottom: 0;
+    border: 0;
+    background: none;
+  }
+  body[data-bw-view] .app-layout .sidebar #forecastConfidenceCard {
+    grid-row: 4;
+    margin: 0;
+    padding-top: 12px;
+    padding-bottom: 0;
+    border: 0;
+  }
+  body[data-bw-view] .app-layout .sidebar #sidebarPendingTxCard {
+    grid-column: 1;
+    grid-row: 6;
+    margin-top: var(--sb-card-gap);
+    border-top: 1px solid var(--sb-card-border);
+  }
+  body[data-bw-view] .app-layout .sidebar #sidebarReconcileRow {
+    grid-column: 1;
+    grid-row: 7;
+    margin-top: var(--sb-card-gap);
+    gap: 0;
+  }
+  /* Tour highlights that used to tint the single wrapper now tint the card surfaces. */
+  body[data-bw-view] .app-layout .sidebar #sidebarCashHealthCard.bw-tour-support-highlight--sidebar-soft::before {
+    background: color-mix(in srgb, var(--accent) 3%, #ffffff);
+    border-color: color-mix(in srgb, var(--accent) 14%, rgba(17, 24, 39, 0.08));
+  }
+  body[data-bw-view] .app-layout .sidebar #sidebarPendingTxCard.bw-tour-target--needs-review {
+    background: color-mix(in srgb, var(--accent) 5%, #ffffff);
+    border-color: color-mix(in srgb, var(--accent) 20%, rgba(17, 24, 39, 0.08));
+  }
+
+  /* --- Section headings: small, medium weight, muted --- */
+  body[data-bw-view] .app-layout .sidebar #cashOutlookTitle,
+  body[data-bw-view] .app-layout .sidebar #sidebarPendingTitle,
+  body[data-bw-view] .app-layout .sidebar .sidebar-reconcile__heading,
+  body[data-bw-view] .app-layout .sidebar .sidebar-forecast-head h2 {
+    margin: 0;
+    font-size: var(--sb-heading-size);
+    font-weight: var(--sb-heading-weight);
+    letter-spacing: var(--sb-heading-tracking);
+    line-height: 1.25;
+    text-transform: uppercase;
+    color: var(--sb-heading-color);
+  }
+  body[data-bw-view] .app-layout .sidebar .sidebar-forecast-head {
+    margin-bottom: 8px;
+  }
+  body[data-bw-view] .app-layout .sidebar .sidebar-cash-health__horizon {
+    font-size: var(--sb-support-size);
+    font-weight: var(--sb-support-weight);
+    color: var(--sb-support-color);
+  }
+
+  /* --- Cash Health: projected warning + dollar amount are the focal point --- */
+  body[data-bw-view] .app-layout .sidebar .cash-health-card__kicker {
+    font-size: var(--sb-body-size);
+    font-weight: var(--sb-body-weight);
+    line-height: 1.3;
+  }
+  body[data-bw-view] .app-layout .sidebar .cash-health-card--negative .cash-health-card__kicker {
+    color: color-mix(in srgb, var(--danger) 82%, #1f2937);
+  }
+  body[data-bw-view] .app-layout .sidebar .cash-health-card--below .cash-health-card__kicker {
+    color: rgba(146, 64, 14, 0.95);
+  }
+  body[data-bw-view] .app-layout .sidebar .cash-health-card__figure {
+    margin-top: 2px;
+  }
+  body[data-bw-view] .app-layout .sidebar .cash-health-card__amount {
+    font-size: var(--sb-primary-size);
+    font-weight: 600;
+    letter-spacing: -0.025em;
+    line-height: 1.15;
+    font-variant-numeric: tabular-nums;
+  }
+  body[data-bw-view] .app-layout .sidebar .cash-health-card__when,
+  body[data-bw-view] .app-layout .sidebar .cash-health-card__desc {
+    font-size: 13px;
+    font-weight: var(--sb-support-weight);
+    line-height: 1.3;
+    color: var(--sb-support-color);
+  }
+
+  /* --- Lowest monthly balance: clearly secondary --- */
+  body[data-bw-view] .app-layout .sidebar #sidebarMonthLow .cash-health-month-low__label {
+    flex: 0 0 auto;
+    font-size: 13px;
+    font-weight: var(--sb-label-weight);
+    color: var(--sb-support-color);
+  }
+  body[data-bw-view] .app-layout .sidebar #sidebarMonthLow .cash-health-month-low__value {
+    margin: 0;
+    justify-content: flex-start;
+    text-align: left;
+    font-size: 15px;
+    font-weight: 500;
+  }
+  body[data-bw-view] .app-layout .sidebar #sidebarMonthLow .cash-health-month-low__amount {
+    font-size: 15px;
+    font-weight: 500;
+    font-variant-numeric: tabular-nums;
+  }
+  body[data-bw-view] .app-layout .sidebar #sidebarMonthLow .cash-health-month-low__when {
+    font-size: 12.5px;
+    font-weight: var(--sb-support-weight);
+    color: var(--sb-support-color);
+  }
+
+  /* --- Needs Review: compact rows, names distinct from amounts and dates --- */
+  body[data-bw-view] .app-layout .sidebar #sidebarPendingTxCard .cash-health-status__row {
+    gap: 8px;
+  }
+  body[data-bw-view] .app-layout .sidebar #sidebarPendingTxCard .cash-health-status__detail {
+    margin-top: 4px;
+  }
+  body[data-bw-view] .app-layout .sidebar #sidebarPendingTxCard .pending-attn-item {
+    display: flex;
+    flex-direction: row;
+    align-items: center;
+    gap: 8px;
+    min-height: 0;
+    padding: 7px 0;
+    border: 0;
+    border-bottom: 1px solid rgba(15, 23, 42, 0.06);
+    border-radius: 0;
+    background: transparent;
+    box-shadow: none;
+  }
+  body[data-bw-view] .app-layout .sidebar #sidebarPendingTxCard .pending-attn-item:last-child {
+    border-bottom: 0;
+    padding-bottom: 2px;
+  }
+  body[data-bw-view] .app-layout .sidebar #sidebarPendingTxCard .pending-attn-item:hover {
+    background: rgba(15, 23, 42, 0.03);
+  }
+  body[data-bw-view] .app-layout .sidebar #sidebarPendingTxCard .pending-attn-text {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    flex: 1 1 auto;
+    gap: 1px;
+    min-width: 0;
+  }
+  body[data-bw-view] .app-layout .sidebar #sidebarPendingTxCard .pending-attn-name {
+    display: block;
+    max-width: 100%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    -webkit-line-clamp: unset;
+    font-size: 14px;
+    font-weight: 500;
+    line-height: 1.3;
+    letter-spacing: -0.01em;
+    color: var(--sb-body-color);
+  }
+  body[data-bw-view] .app-layout .sidebar #sidebarPendingTxCard .pending-attn-item.is-critical .pending-attn-name,
+  body[data-bw-view] .app-layout .sidebar #sidebarPendingTxCard .pending-attn-item.is-overdue .pending-attn-name {
+    font-weight: 500;
+  }
+  body[data-bw-view] .app-layout .sidebar #sidebarPendingTxCard .pending-attn-meta {
+    display: block;
+    grid-column: auto;
+    justify-self: auto;
+    flex: 0 1 auto;
+    min-width: 0;
+    max-width: 100%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    text-align: left;
+    font-size: 12.5px;
+    font-weight: 400;
+    line-height: 1.3;
+    letter-spacing: 0;
+    font-variant-numeric: tabular-nums;
+    color: var(--sb-support-color);
+  }
+  body[data-bw-view] .app-layout .sidebar #sidebarPendingTxCard .pending-attn-indicator {
+    flex: 0 0 auto;
+    grid-column: auto;
+    width: 14px;
+    height: 14px;
+  }
+  body[data-bw-view] .app-layout .sidebar #sidebarPendingTxCard .pending-attn-chevron {
+    width: 12px;
+    height: 12px;
+  }
+  body[data-bw-view] .app-layout .sidebar #sidebarPendingTxCard .sidebar-pending-more {
+    font-size: 13px;
+    font-weight: 500;
+  }
+
+  /* --- Reconciliation: date de-emphasised, action stays easy to find --- */
+  body[data-bw-view] .app-layout .sidebar #sidebarReconcileRow .sidebar-reconcile__heading {
+    margin-bottom: 8px;
+  }
+  body[data-bw-view] .app-layout .sidebar #sidebarReconcileRow .sidebar-reconcile__status {
+    display: flex;
+    flex-direction: row;
+    flex-wrap: nowrap;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 8px;
+    width: 100%;
+  }
+  body[data-bw-view] .app-layout .sidebar #sidebarReconcileRow .sidebar-reconcile__label {
+    font-size: var(--sb-label-size);
+    font-weight: var(--sb-label-weight);
+    letter-spacing: 0;
+    color: var(--sb-label-color);
+  }
+  body[data-bw-view] .app-layout .sidebar #sidebarReconcileRow .sidebar-reconcile__date {
+    display: inline;
+    margin: 0 0 0 auto;
+    text-align: right;
+    font-size: 12.5px;
+    font-weight: var(--sb-support-weight);
+    letter-spacing: 0;
+    font-variant-numeric: tabular-nums;
+    color: var(--sb-support-color);
+  }
+  body[data-bw-view] .app-layout .sidebar #sidebarReconcileRow button.sidebar-reconcile__action {
+    width: 100%;
+    margin: 10px 0 0;
+    min-height: 34px;
+    font-size: 13.5px;
+    font-weight: 500;
+    letter-spacing: 0;
+  }
+
+  /* --- Monthly Cash Flow: net cash flow leads, income/expenses support it --- */
+  body[data-bw-view] .app-layout .sidebar #sidebarBodyMonth .totals-compact {
+    gap: 0;
+    padding: 0;
+  }
+  body[data-bw-view] .app-layout .sidebar #sidebarBodyMonth .totals-compact__row {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 5px 0;
+    border: 0;
+    background: transparent;
+  }
+  body[data-bw-view] .app-layout .sidebar #sidebarBodyMonth .totals-compact__k {
+    font-size: var(--sb-label-size);
+    font-weight: var(--sb-label-weight);
+    letter-spacing: 0;
+    text-transform: none;
+    color: var(--sb-label-color);
+  }
+  body[data-bw-view] .app-layout .sidebar #sidebarBodyMonth .totals-compact__v {
+    margin-left: auto;
+    text-align: right;
+    font-size: 15px;
+    font-weight: 500;
+    letter-spacing: -0.015em;
+    line-height: 1.25;
+    font-variant-numeric: tabular-nums;
+  }
+  body[data-bw-view] .app-layout .sidebar #sidebarBodyMonth .totals-compact__row--net {
+    margin-top: 6px;
+    padding-top: 9px;
+    border-top: 1px solid rgba(15, 23, 42, 0.08);
+  }
+  body[data-bw-view] .app-layout .sidebar #sidebarBodyMonth .totals-compact__row--net .totals-compact__k {
+    font-size: var(--sb-body-size);
+    font-weight: var(--sb-body-weight);
+    color: var(--sb-body-color);
+  }
+  body[data-bw-view] .app-layout .sidebar #sidebarBodyMonth .totals-compact__row--net .totals-compact__v {
+    font-size: 18px;
+    font-weight: 600;
+    letter-spacing: -0.02em;
+  }
+}
