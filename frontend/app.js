@@ -4931,11 +4931,11 @@ function reflowReportChartFor(reportId) {
     return;
   }
   if (reportId === "reportSafeTransfer") {
-    if (reportsBalanceStatus === "loading") return;
     if (reportsSafeTransferChartInstance) {
       try { reportsSafeTransferChartInstance.resize(); } catch (_) {}
     }
-    try { drawReportsSafeTransferChart(lastProjectionDailyForReports || []); } catch (_) {}
+    // Safe to Move has its own range; never redraw it from the Balance Trendline data.
+    try { paintSafeToMovePanel(); } catch (_) {}
     return;
   }
   if (reportId === "reportRiskHeatmap") {
@@ -5014,6 +5014,13 @@ function rememberTopViewHistory(view) {
     history.pushState({ bwView: view }, "", pathForTopView(view));
   } catch (_) {}
 }
+
+// Reports opening-range flags. setActiveTopView() runs once at script load (below the
+// view bindings) and reads these through ensureReportsOpeningRange(). They must be
+// declared before that call: a `let` further down the file is still uninitialized
+// then, the call throws, and the Reports menu is never built.
+let reportsRangeUserChosen = false;
+let reportsOpeningRangeApplied = false;
 
 function setActiveTopView(view) {
   const v =
@@ -29169,8 +29176,8 @@ function setDefaultProjectionStart() {
 }
 
 const REPORTS_RANGE_PREF_PREFIX = "bw_reports_range_v1_";
-let reportsRangeUserChosen = false;
-let reportsOpeningRangeApplied = false;
+// reportsRangeUserChosen / reportsOpeningRangeApplied are declared above
+// setActiveTopView, which runs once while this script loads.
 
 function readReportsRangePref() {
   if (!state.activeFamilyId) return null;
