@@ -29219,6 +29219,8 @@ function applyReportsRangeChoice(choice) {
 
 function ensureReportsOpeningRange() {
   if (reportsOpeningRangeApplied || reportsRangeUserChosen || !chartStart) return;
+  // The view switch at script load runs before any family is known. Two zeros are not a match.
+  if (!state.activeFamilyId) return;
   if (Number(state.accountsLoadedFid || 0) !== Number(state.activeFamilyId || 0)) return;
   reportsOpeningRangeApplied = true;
   const choice = chooseReportsOpeningRange(
@@ -29324,6 +29326,7 @@ function applySafeToMoveRangeChoice(choice) {
 
 function ensureSafeToMoveOpeningRange() {
   if (safeOpeningRangeApplied || !document.getElementById("safeChartStart")) return;
+  if (!state.activeFamilyId) return;
   if (Number(state.accountsLoadedFid || 0) !== Number(state.activeFamilyId || 0)) return;
   safeOpeningRangeApplied = true;
   const choice = chooseSafeToMoveOpeningRange(
