@@ -38930,16 +38930,26 @@ body[data-bw-view="reports"] .sidebar .reports-left-nav__item.is-active{
     font-size: 12px;
     color: var(--sb-support-color);
   }
+  body[data-bw-view="calendar"] .app-layout .sidebar #sidebarMonthLow .cash-health-month-low__value,
+  body[data-bw-view="calendar"] .app-layout .sidebar #sidebarMonthLow .cash-health-month-low__amount,
+  body[data-bw-view="calendar"] .app-layout .sidebar #sidebarMonthLow .cash-health-month-low__when {
+    font-size: 13px;
+    font-weight: 400;
+  }
   body[data-bw-view="calendar"] .app-layout .sidebar #sidebarMonthLow .cash-health-month-low__amount {
-    font-size: 15px;
-    font-weight: 600;
     color: var(--sb-ink);
   }
   body[data-bw-view="calendar"] .app-layout .sidebar #sidebarMonthLow.is-negative .cash-health-month-low__amount {
     color: var(--sb-neg);
   }
-  body[data-bw-view="calendar"] .app-layout .sidebar #sidebarMonthLow .cash-health-month-low__when {
+  /* Current-year dates omit the year (the span only exists when the date is in the current calendar year). */
+  body[data-bw-view="calendar"] .app-layout .sidebar #sidebarMonthLow .cash-health-month-low__year {
+    display: none;
+  }
+  body[data-bw-view="calendar"] .app-layout .sidebar .sidebar-cash-health__horizon {
     font-size: 12px;
+    font-weight: 400;
+    color: var(--sb-heading-color);
   }
 
   /* Needs Review: the actionable list. Dark green heading, subtle count, clearer names, real gap above. */
@@ -38987,28 +38997,34 @@ body[data-bw-view="reports"] .sidebar .reports-left-nav__item.is-active{
 
   /* Monthly Cash Flow: quiet labels, neutral expenses, net cash flow leads. The reconciliation date lives
      in the Reconciliation card only. */
-  body[data-bw-view="calendar"] .app-layout .sidebar #sidebarBodyMonth .totals-compact__k {
-    font-size: 12.5px;
+  body[data-bw-view="calendar"] .app-layout .sidebar #sidebarBodyMonth .total {
+    padding-top: 4px;
+    padding-bottom: 4px;
+  }
+  body[data-bw-view="calendar"] .app-layout .sidebar #sidebarBodyMonth .total .k {
+    font-size: 13px;
+    font-weight: 400;
     color: var(--sb-support-color);
   }
-  body[data-bw-view="calendar"] .app-layout .sidebar #sidebarBodyMonth .totals-compact__v {
-    font-size: 15px;
-    font-weight: 600;
+  body[data-bw-view="calendar"] .app-layout .sidebar #sidebarBodyMonth .total .v {
+    font-size: 14px;
+    font-weight: 500;
   }
-  body[data-bw-view="calendar"] .app-layout .sidebar #sidebarBodyMonth .totals-compact__row--expense .totals-compact__v {
+  body[data-bw-view="calendar"] .app-layout .sidebar #sidebarBodyMonth .total--expense .v.danger {
     color: var(--sb-ink);
   }
-  body[data-bw-view="calendar"] .app-layout .sidebar #sidebarBodyMonth .totals-compact__row--net .totals-compact__k {
-    font-size: var(--sb-body-size);
-    font-weight: var(--sb-body-weight);
+  body[data-bw-view="calendar"] .app-layout .sidebar #sidebarBodyMonth .total--net {
+    padding-top: 5px;
+    padding-bottom: 5px;
+  }
+  body[data-bw-view="calendar"] .app-layout .sidebar #sidebarBodyMonth .total--net .k {
+    font-size: 13px;
+    font-weight: 500;
     color: var(--sb-body-color);
   }
-  body[data-bw-view="calendar"] .app-layout .sidebar #sidebarBodyMonth .totals-compact__row--net .totals-compact__v {
-    font-size: 19px;
+  body[data-bw-view="calendar"] .app-layout .sidebar #sidebarBodyMonth .total--net .v {
+    font-size: 16px;
     font-weight: 600;
-  }
-  body[data-bw-view="calendar"] .app-layout .sidebar #sidebarBodyMonth .totals-compact__row--net .totals-compact__v.danger {
-    color: var(--sb-neg);
   }
   body[data-bw-view="calendar"] .app-layout .sidebar .sidebar-forecast-hints .sidebar-fqh__row--reconciled {
     display: none;
