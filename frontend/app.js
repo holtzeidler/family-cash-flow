@@ -4735,6 +4735,16 @@ function syncReportsPressureViewBodyFlag(activeReportId) {
   } catch (_) {}
 }
 
+/**
+ * The Reports submenu lives in the shared sidebar, so it outlives the Reports page unless it is
+ * hidden on purpose. It shows only while Reports is the active page; every other page gets the
+ * normal sidebar. The menu is kept (not rebuilt), so the selected report is still there on return.
+ */
+function syncReportsLeftNavVisibility(view) {
+  const nav = document.getElementById("reportsLeftNav");
+  if (nav) nav.hidden = view !== "reports";
+}
+
 function initReportsLeftNav() {
   if (!reportsViewPanel) return;
   if (reportsViewPanel.dataset.reportsNavInit === "1") return;
@@ -5107,6 +5117,7 @@ function setActiveTopView(view) {
   if (reportsViewPanel) reportsViewPanel.hidden = v !== "reports";
   if (reimbursementsViewPanel) reimbursementsViewPanel.hidden = v !== "reimbursements";
   if (settingsSidebarNav) settingsSidebarNav.hidden = v !== "settings";
+  syncReportsLeftNavVisibility(v);
   syncSidebarCashHealthCardVisibility();
   if (sidebarPendingTxCard) {
     if (v !== "calendar" && v !== "transactions" && v !== "reimbursements") {
@@ -5161,6 +5172,7 @@ function setActiveTopView(view) {
   if (v === "reports") {
     ensureReportsOpeningRange();
     initReportsLeftNav();
+    syncReportsLeftNavVisibility(v);
     populateCatReportYearSelect();
     ensureCatReportDateDefaults();
     if (projectionChartInstance || reportsSafeTransferChartInstance) {
