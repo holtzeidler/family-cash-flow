@@ -4771,10 +4771,16 @@ function initReportsLeftNav() {
   ]
     .map((section) => ({
       ...section,
-      items: section.items.filter((it) => document.getElementById(it.id)),
+      items: section.items.filter((it) => !reportsIsHiddenId(it.id) && document.getElementById(it.id)),
     }))
     .filter((section) => section.items.length);
   const ids = sections.flatMap((section) => section.items);
+
+  // Hidden reports are never shown: keep their cards out of the page (the menu no longer controls them).
+  for (const hiddenId of REPORTS_HIDDEN_IDS) {
+    const hiddenCard = document.getElementById(hiddenId);
+    if (hiddenCard) hiddenCard.hidden = true;
+  }
 
   if (!ids.length) return;
 
@@ -4875,7 +4881,8 @@ function initReportsLeftNav() {
     if (mobileSelect && mobileSelect.value !== id) mobileSelect.value = id;
   }
 
-  function activateReport(targetId) {
+  function activateReport(requestedId) {
+    const targetId = reportsResolveVisibleId(requestedId);
     const el = document.getElementById(targetId);
     if (!el) return;
     setActiveNav(targetId);
@@ -5092,6 +5099,17 @@ let reportsOpeningRangeApplied = false;
 let trendRangeUserChosen = false;
 let trendOpeningRangeApplied = false;
 let reportsHistoryDays = 30;
+// Reports hidden from the customer-facing Reports experience (menu, mobile picker, direct activation).
+// Their markup, rendering code and calculations are kept so a report can be re-enabled by removing its id.
+// Declared here, before setActiveTopView(), because initReportsLeftNav() reads it at script load.
+const REPORTS_HIDDEN_IDS = ["reportCashPressure"];
+function reportsIsHiddenId(id) {
+  return REPORTS_HIDDEN_IDS.indexOf(id) !== -1;
+}
+/** Any hidden or unknown report id resolves to the default report (Balance Trendline). */
+function reportsResolveVisibleId(id) {
+  return !id || reportsIsHiddenId(id) ? "chartPanel" : id;
+}
 
 function setActiveTopView(view) {
   const v =
@@ -28566,6 +28584,8 @@ function renderPressureNarrative(hits, daily, floor, options) {
 }
 
 function renderReportsCashPressure(daily, options) {
+  // Pressure Points is hidden from customers: skip all rendering work (implementation retained).
+  if (reportsIsHiddenId("reportCashPressure")) return;
   const balancesUnavailable = !!(options && options.balancesUnavailable);
   const body = document.getElementById("reportsPressureBody");
   const hint = document.getElementById("reportsPressureHint");
