@@ -3709,8 +3709,12 @@ function cashHealthCardHtml(copy) {
   const kicker = escapeHtml(copy.kicker || copy.headline || "");
   const figureBits = [];
   if (amount) figureBits.push(`<span class="cash-health-card__amount">${amount}</span>`);
+  // The below-buffer descriptor replaces the visible kicker on the desktop sidebar only; elsewhere the kicker says it.
+  if (descriptor) {
+    const stateOnly = copy.tone === "below" ? " cash-health-card__desc--state" : "";
+    figureBits.push(`<span class="cash-health-card__desc${stateOnly}">${descriptor}</span>`);
+  }
   if (when) figureBits.push(`<span class="cash-health-card__when">${when}</span>`);
-  if (descriptor) figureBits.push(`<span class="cash-health-card__desc">${descriptor}</span>`);
   const figure = figureBits.length ? `<span class="cash-health-card__figure">${figureBits.join("")}</span>` : "";
   const chevron = `<span class="cash-health-card__chevron" aria-hidden="true">
       <svg viewBox="0 0 16 16" width="12" height="12" fill="none" focusable="false">

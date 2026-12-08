@@ -1,0 +1,117 @@
+// Cash Health on the shared desktop sidebar: healthy, below-buffer and negative share one presentation
+// (amount + short descriptor/date). Status sentences stay for screen readers and the detail view.
+var fs = require("fs");
+var path = require("path");
+var assert = require("assert");
+var summary = require("./cash-health-summary.js");
+
+var css = fs.readFileSync(path.join(__dirname, "styles.css"), "utf8");
+var app = fs.readFileSync(path.join(__dirname, "app.js"), "utf8");
+
+var shared = css.slice(css.lastIndexOf("/*", css.indexOf("Shared financial summary sidebar (Cash Health")));
+var sharedRules = (shared.replace(/\/\*[\s\S]*?\*\//g, "").match(/[^{}]+\{[^{}]*\}/g) || []).map(function (r) {
+  return { sel: r.slice(0, r.indexOf("{")).trim(), body: r.slice(r.indexOf("{") + 1, r.lastIndexOf("}")) };
+});
+function sharedRule(sel) {
+  var hit = sharedRules.filter(function (r) {
+    return r.sel.split(",").some(function (s) {
+      return s.trim() === sel;
+    });
+  });
+  assert.ok(hit.length, "shared rule " + sel);
+  return hit[hit.length - 1];
+}
+
+var fn = function (name) {
+  var i = app.indexOf("function " + name + "(");
+  var j = app.indexOf("\n}\n", i);
+  return app.slice(i, j + 2);
+};
+var cardHtml = new Function(
+  "escapeHtml",
+  fn("cashHealthStatusIconHtml") + fn("cashHealthCardHtml") + "return cashHealthCardHtml;"
+)(function (s) {
+  return String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;");
+});
+
+var base = { windowDays: 90, todayIso: "2026-12-08" };
+var healthy = summary.buildCashHealthCopy(
+  Object.assign({ state: "healthy", lowest: { date: "2027-01-02", amount: 4200 } }, base),
+  null
+);
+var below = summary.buildCashHealthCopy(
+  Object.assign({ state: "below", anchor: { date: "2026-12-19", amount: 750 }, lowest: { date: "2026-12-20", amount: 700 } }, base),
+  null
+);
+var negative = summary.buildCashHealthCopy(
+  Object.assign({ state: "negative", anchor: { date: "2027-01-14", amount: -152 }, lowest: { date: "2027-01-14", amount: -152 } }, base),
+  null
+);
+
+// Copy: descriptors are text, so the state never depends on colour alone.
+assert.strictEqual(healthy.descriptor, "lowest projected");
+assert.strictEqual(healthy.whenLabel, "");
+assert.strictEqual(below.descriptor, "below buffer");
+assert.strictEqual(below.whenLabel, "on Dec 19");
+assert.strictEqual(negative.descriptor, "");
+assert.strictEqual(negative.amountText, "−$152", "negative amount carries a minus sign");
+assert.strictEqual(negative.whenLabel, "on Jan 14");
+// Status sentences unchanged (screen readers, detail view, chips).
+assert.strictEqual(healthy.kicker, "Looking good");
+assert.strictEqual(below.kicker, "Projected below your buffer");
+assert.strictEqual(negative.kicker, "Negative balance projected");
+assert.ok(healthy.ariaLabel.indexOf("Looking good") === 0);
+assert.ok(below.ariaLabel.indexOf("Projected below your buffer. $750 on Dec 19") === 0);
+assert.ok(negative.ariaLabel.indexOf("Negative balance projected. −$152 on Jan 14") === 0);
+assert.strictEqual(below.chip, "Projected below your buffer Dec 19 · $750");
+
+// Markup: one structure for every state; the kicker sentence stays in the DOM.
+var h = cardHtml(healthy);
+var b = cardHtml(below);
+var n = cardHtml(negative);
+[[h, "Looking good"], [b, "Projected below your buffer"], [n, "Negative balance projected"]].forEach(function (pair) {
+  assert.ok(pair[0].indexOf('class="cash-health-card__kicker"') >= 0 && pair[0].indexOf(pair[1]) >= 0, "kicker kept: " + pair[1]);
+  assert.ok(pair[0].indexOf('class="cash-health-card__figure"') >= 0, "figure present");
+});
+assert.ok(/cash-health-card__amount">\$4,200<\/span><span class="cash-health-card__desc">lowest projected</.test(h), "healthy: amount + lowest projected");
+assert.ok(
+  /cash-health-card__amount">\$750<\/span><span class="cash-health-card__desc cash-health-card__desc--state">below buffer<\/span><span class="cash-health-card__when">on Dec 19</.test(b),
+  "below: amount, below buffer, date"
+);
+assert.ok(/cash-health-card__amount">−\$152<\/span><span class="cash-health-card__when">on Jan 14</.test(n), "negative: amount + date");
+assert.ok(n.indexOf("cash-health-card__desc") < 0, "negative has no descriptor");
+assert.ok(b.indexOf('aria-label="Projected below your buffer.') >= 0 && n.indexOf('aria-label="Negative balance projected.') >= 0, "detail buttons announce the status");
+assert.ok(b.indexOf("data-cash-health-open") >= 0 && n.indexOf("data-cash-health-open") >= 0 && h.indexOf("data-cash-health-open") < 0, "detail click unchanged");
+
+// Outside the desktop sidebar the visible kicker already says "below your buffer", so the extra descriptor stays off.
+var desktopAt = css.lastIndexOf("@media (min-width: 1121px)");
+var before = css.slice(0, desktopAt);
+assert.ok(/body\[data-bw-view\] \.cash-health-card__desc--state\{\s*display:\s*none;?\s*\}/.test(before), "descriptor hidden by default");
+assert.ok(/display:\s*inline/.test(sharedRule("body[data-bw-view] .app-layout .sidebar .cash-health-card__desc--state").body), "shown on desktop");
+
+// Desktop sidebar: same amount typography for every state, tone only changes colour.
+var S = "body[data-bw-view] .app-layout .sidebar";
+assert.ok(/color:\s*var\(--ok\)/.test(sharedRule(S + " .cash-health-card--healthy .cash-health-card__amount").body), "healthy green");
+assert.ok(/rgba\(146, 64, 14/.test(sharedRule(S + " .cash-health-card--below .cash-health-card__amount").body), "below muted amber");
+assert.ok(/var\(--sb-neg\)/.test(sharedRule(S + " .cash-health-card--negative .cash-health-card__amount").body), "negative muted red");
+["healthy", "below", "negative"].forEach(function (tone) {
+  var body = sharedRule(S + " .cash-health-card--" + tone + " .cash-health-card__amount").body;
+  assert.ok(!/font-|letter-spacing|line-height|margin|padding/.test(body), tone + ": colour only");
+});
+["healthy", "below", "negative"].forEach(function (tone) {
+  var body = sharedRule(S + " .cash-health-card--" + tone + " .cash-health-card__kicker").body;
+  assert.ok(/position:\s*absolute/.test(body) && /clip-path:\s*inset\(50%\)/.test(body), tone + " kicker visually hidden");
+});
+assert.ok(/margin-top:\s*0/.test(sharedRule(S + " .cash-health-card__figure").body), "same figure spacing for every state");
+
+// Loading / unavailable paths untouched.
+assert.ok(app.indexOf('cash-health-card--pending" aria-busy="true"><span class="cash-health-card__body"><span class="cash-health-card__kicker">Checking cash health…</span>') >= 0, "loading card");
+assert.ok(
+  !sharedRules.some(function (r) {
+    return /pending/.test(r.sel) && /cash-health-card__kicker/.test(r.sel);
+  }),
+  "loading kicker not hidden"
+);
+assert.strictEqual(summary.buildCashHealthCopy({ state: "unavailable", windowDays: 90, todayIso: "2026-12-08" }, null), null, "unavailable has no card copy");
+
+console.log("cash-health-states.test.js: ok");

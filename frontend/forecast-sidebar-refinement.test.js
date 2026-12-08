@@ -45,7 +45,14 @@ function rule(selPart, propRe) {
 
 // 1. Cash Health: the kicker (and its warning icon) leave the screen but stay for assistive tech.
 {
-  var k = rule(".cash-health-card--negative .cash-health-card__kicker");
+  var k = rules.filter(function (r) {
+    return /position:\s*absolute/.test(r.body) && r.sel.indexOf("cash-health-card__kicker") >= 0;
+  })[0];
+  assert.ok(k, "kicker visually hidden");
+  ["healthy", "below", "negative"].forEach(function (tone) {
+    assert.ok(k.sel.indexOf(".cash-health-card--" + tone + " .cash-health-card__kicker") >= 0, tone + " kicker hidden");
+  });
+  assert.ok(k.sel.indexOf("--pending") < 0 && !/(^|,)\s*[^,]*\.sidebar \.cash-health-card__kicker\s*(,|$)/.test(k.sel), "loading kicker stays visible");
   assert.ok(/position:\s*absolute/.test(k.body) && /clip/.test(k.body) && /width:\s*1px/.test(k.body), "visually hidden technique");
   assert.ok(!/display:\s*none|visibility:\s*hidden|font-size:\s*0/.test(k.body), "not removed from the accessibility tree");
   assert.ok(/--sb-primary-size:\s*20px/.test(css), "amount ~20px (shared token)");
@@ -87,8 +94,11 @@ function rule(selPart, propRe) {
   assert.ok(html.indexOf("cash-health-card__kicker") >= 0 && html.indexOf("Negative balance projected") >= 0, "kicker text stays in the markup");
   assert.ok(html.indexOf('aria-label="Negative balance projected.') >= 0, "aria-label on the detail button");
   assert.ok(html.indexOf("data-cash-health-open") >= 0 && html.indexOf("cash-health-card__chevron") >= 0, "chevron + detail click kept");
-  // Other states keep their visible kicker: only the negative tone is hidden.
-  assert.ok(!/cash-health-card--(below|healthy)[^{,]*cash-health-card__kicker/.test(inner), "below-buffer and healthy kickers untouched");
+  assert.strictEqual(
+    rules.filter(function (r) { return r.sel.indexOf("cash-health-card__kicker") >= 0; }).length,
+    1,
+    "one kicker rule for all result states"
+  );
 }
 
 // 2. Needs Review.

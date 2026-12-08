@@ -36913,6 +36913,9 @@ body[data-bw-view] .cash-health-card__desc{
   letter-spacing: 0;
   color: var(--sb-support-color);
 }
+body[data-bw-view] .cash-health-card__desc--state{
+  display: none;
+}
 body[data-bw-view] .pending-attn-name,
 body[data-bw-view="calendar"] .pending-attn-name,
 body[data-bw-view="transactions"] .pending-attn-name,
@@ -38729,7 +38732,12 @@ body[data-bw-view="reports"] .sidebar .reports-left-nav__item.is-active{
      scoped to the sidebar, not to a page. Reports hides the cards (see its navigation-only block) and
      Settings never shows them. Tokens (card gap, primary figure size) live in the sidebar rule above.
      ====================================================================== */
-  /* Cash Health: the amount, colour and date carry the warning. The sentence stays for screen readers. */
+  /* Cash Health: every state shows the same amount + descriptor/date line. The status sentence (and its
+     icon or dot) leaves the screen but stays for screen readers; the nav button's label and the detail view keep it too.
+     Text carries the state as well as colour: "lowest projected", "below buffer", or a minus sign.
+     The loading card ("Checking cash health…") keeps its visible kicker. */
+  body[data-bw-view] .app-layout .sidebar .cash-health-card--healthy .cash-health-card__kicker,
+  body[data-bw-view] .app-layout .sidebar .cash-health-card--below .cash-health-card__kicker,
   body[data-bw-view] .app-layout .sidebar .cash-health-card--negative .cash-health-card__kicker {
     position: absolute;
     width: 1px;
@@ -38742,8 +38750,20 @@ body[data-bw-view="reports"] .sidebar .reports-left-nav__item.is-active{
     clip-path: inset(50%);
     white-space: nowrap;
   }
-  body[data-bw-view] .app-layout .sidebar .cash-health-card--negative .cash-health-card__figure {
+  body[data-bw-view] .app-layout .sidebar .cash-health-card__figure {
     margin-top: 0;
+  }
+  body[data-bw-view] .app-layout .sidebar .cash-health-card__desc--state {
+    display: inline;
+  }
+  body[data-bw-view] .app-layout .sidebar .cash-health-card--healthy .cash-health-card__amount {
+    color: var(--ok);
+  }
+  body[data-bw-view] .app-layout .sidebar .cash-health-card--below .cash-health-card__amount {
+    color: rgba(146, 64, 14, 0.88);
+  }
+  body[data-bw-view] .app-layout .sidebar .cash-health-card--negative .cash-health-card__amount {
+    color: var(--sb-neg);
   }
   body[data-bw-view] .app-layout .sidebar .cash-health-card__when,
   body[data-bw-view] .app-layout .sidebar .cash-health-card__desc {

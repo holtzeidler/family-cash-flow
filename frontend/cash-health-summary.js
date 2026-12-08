@@ -329,7 +329,7 @@ function buildCashHealthCopy(summary, expl) {
     headline,
     amountText,
     whenLabel,
-    descriptor: "",
+    descriptor: summary.state === "below" ? "below buffer" : "",
     ...emptyCard,
     horizon: windowText,
     viewAction: viewText,
