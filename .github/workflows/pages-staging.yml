@@ -15,7 +15,11 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  merge-conflict-markers:
+    uses: ./.github/workflows/merge-conflict-markers.yml
+
   build:
+    needs: merge-conflict-markers
     runs-on: ubuntu-latest
     environment: staging
     steps:
