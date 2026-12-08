@@ -38,7 +38,7 @@
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
-    <link rel="stylesheet" href="../styles.css?v=975" />
+    <link rel="stylesheet" href="../styles.css?v=976" />
     <link rel="stylesheet" href="../balance-check-in-mobile.css?v=1" />
   </head>
   <body>
@@ -1160,6 +1160,45 @@
                 </div>
               </section>
 
+              <section class="card reports-card" id="reportWhatIf">
+                <div class="reports-card__head">
+                  <h2 class="reports-card__title">What If?</h2>
+                  <p class="reports-card__desc">See how a potential expense could affect your cash flow before committing to it.</p>
+                </div>
+                <div class="reports-chart-shell">
+                  <div class="reports-whatif__controls">
+                    <label class="reports-chart-start">
+                      <span class="reports-chart-start__lbl">Expense amount</span>
+                      <input id="whatIfAmount" class="reports-whatif__input reports-whatif__input--amount" type="text" inputmode="decimal" autocomplete="off" placeholder="$0.00" aria-describedby="whatIfNote" />
+                    </label>
+                    <label class="reports-chart-start">
+                      <span class="reports-chart-start__lbl">Payment date</span>
+                      <input id="whatIfDate" type="date" />
+                    </label>
+                    <label class="reports-chart-start">
+                      <span class="reports-chart-start__lbl">Description</span>
+                      <input id="whatIfDesc" class="reports-whatif__input reports-whatif__input--desc" type="text" maxlength="40" autocomplete="off" placeholder="Optional" />
+                    </label>
+                    <div class="reports-horizon" id="whatIfHorizon" role="group" aria-label="Forecast range">
+                      <button type="button" class="reports-horizon__btn" data-whatif-days="30" aria-pressed="false">Next 30 days</button>
+                      <button type="button" class="reports-horizon__btn" data-whatif-days="60" aria-pressed="false">Next 60 days</button>
+                      <button type="button" class="reports-horizon__btn is-active" data-whatif-days="90" aria-pressed="true">Next 90 days</button>
+                    </div>
+                    <button type="button" id="whatIfReset" class="reports-whatif__reset">Reset scenario</button>
+                  </div>
+                  <p class="reports-whatif__note" id="whatIfNote">This scenario will not change your actual forecast.</p>
+                  <p class="reports-range-meta"><span id="whatIfRangeText">—</span></p>
+                  <div id="whatIfHint" class="reports-whatif__hint" role="status" aria-live="polite" hidden></div>
+                  <div id="whatIfStats" class="reports-kpi-strip" aria-live="polite" hidden></div>
+                  <div id="whatIfTakeaway" class="reports-whatif__takeaway" role="status" aria-live="polite" hidden></div>
+                  <div id="whatIfLegend" class="reports-whatif__legend" aria-hidden="true"></div>
+                  <div id="whatIfChartWrap" class="projection-chart-wrap projection-chart-wrap--reports projection-chart-wrap--short reports-whatif__chart" hidden>
+                    <div id="whatIfChartEmpty" class="projection-chart-empty" style="display: none" aria-live="polite"></div>
+                    <canvas id="whatIfChartCanvas" class="projection-chart-canvas" role="img" aria-label="Chart comparing your current forecast with the what-if scenario"></canvas>
+                  </div>
+                </div>
+              </section>
+
               <section class="card reports-card" id="reportCashTiming">
                 <div class="reports-card__head reports-card__head--cash-timing">
                   <div class="reports-cash-timing-head__text">
@@ -2035,12 +2074,13 @@
     <script src="../category-create-state.js?v=3"></script>
     <script src="../favorite-transactions.js?v=2"></script>
     <script src="../cash-flow-forecast-chart.js?v=5"></script>
+    <script src="../what-if-scenario.js?v=1"></script>
     <script src="../cash-health-summary.js?v=6"></script>
     <script src="../needs-review.js?v=8"></script>
     <script src="../sidebar-reconcile.js?v=4"></script>
     <script src="../tx-edit-scope.js?v=4"></script>
     <script src="../reconcile-record-tip.js?v=5"></script>
-    <script src="../app.js?v=666"></script>
+    <script src="../app.js?v=667"></script>
     <script src="../feedback.js?v=6" defer></script>
     <script src="../tour.js?v=28" defer></script>
   </body>

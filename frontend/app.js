@@ -4755,6 +4755,7 @@ function initReportsLeftNav() {
       title: "Reports",
       items: [
         { id: "chartPanel", label: "Balance Trendline" },
+        { id: "reportWhatIf", label: "What If?" },
         { id: "reportCashTiming", label: "Income vs Expense" },
         { id: "reportTxnBreakdown", label: "Transaction Breakdown" },
         { id: "reportSafeTransfer", label: "Safe to Move" },
@@ -4771,7 +4772,13 @@ function initReportsLeftNav() {
   ]
     .map((section) => ({
       ...section,
-      items: section.items.filter((it) => !reportsIsHiddenId(it.id) && document.getElementById(it.id)),
+      items: section.items.filter(
+        (it) =>
+          !reportsIsHiddenId(it.id) &&
+          document.getElementById(it.id) &&
+          // What If? needs its scenario module; without it the report is not offered at all.
+          (it.id !== "reportWhatIf" || typeof window.BwWhatIf !== "undefined")
+      ),
     }))
     .filter((section) => section.items.length);
   const ids = sections.flatMap((section) => section.items);
@@ -4780,6 +4787,14 @@ function initReportsLeftNav() {
   for (const hiddenId of REPORTS_HIDDEN_IDS) {
     const hiddenCard = document.getElementById(hiddenId);
     if (hiddenCard) hiddenCard.hidden = true;
+  }
+  if (typeof window.BwWhatIf === "undefined") {
+    const whatIfCard = document.getElementById("reportWhatIf");
+    if (whatIfCard) whatIfCard.hidden = true;
+  } else {
+    try {
+      wireWhatIfReport();
+    } catch (_) {}
   }
 
   if (!ids.length) return;
@@ -5011,6 +5026,10 @@ function reflowReportChartFor(reportId) {
     try { paintSafeToMovePanel(); } catch (_) {}
     return;
   }
+  if (reportId === "reportWhatIf") {
+    activateWhatIfReport();
+    return;
+  }
   if (reportId === "reportRiskHeatmap") {
     void refreshRiskCalendarMonth().catch(() => {});
     return;
@@ -5103,6 +5122,12 @@ let reportsHistoryDays = 30;
 // Their markup, rendering code and calculations are kept so a report can be re-enabled by removing its id.
 // Declared here, before setActiveTopView(), because initReportsLeftNav() reads it at script load.
 const REPORTS_HIDDEN_IDS = ["reportCashPressure"];
+// What If? keeps its own in-memory scenario state. Nothing here is saved or sent anywhere.
+let whatIfDays = 90;
+let whatIfLoadGen = 0;
+let whatIfWired = false;
+let whatIfChartInstance = null;
+let whatIfBaseline = { status: "idle", rows: [], fid: 0, mode: "", todayIso: "" };
 function reportsIsHiddenId(id) {
   return REPORTS_HIDDEN_IDS.indexOf(id) !== -1;
 }
@@ -28796,11 +28821,465 @@ function renderReportsOperationalPanels() {
   paintSafeToMovePanel();
   void refreshRiskCalendarMonth();
   renderReportsObligations();
+  // What If? reloads its baseline only while it is the report on screen.
+  if (isWhatIfVisible()) void refreshWhatIfReport();
   requestAnimationFrame(() => {
     try {
       reportsSafeTransferChartInstance?.resize();
     } catch (_) {}
   });
+}
+
+// ---------------------------------------------------------------------------------------------------
+// What If? One hypothetical expense laid over the authoritative Forecast daily balances.
+// The scenario lives only in memory: it reads the same calendar-month-daily rows (and cache) as the
+// Balance Trendline and never writes transactions, balances, checkpoints or saved forecasts.
+// The math is in what-if-scenario.js (pure, unit-tested).
+// ---------------------------------------------------------------------------------------------------
+function whatIfEls() {
+  const byId = (id) => document.getElementById(id);
+  return {
+    card: byId("reportWhatIf"),
+    amount: byId("whatIfAmount"),
+    date: byId("whatIfDate"),
+    desc: byId("whatIfDesc"),
+    horizon: byId("whatIfHorizon"),
+    reset: byId("whatIfReset"),
+    rangeText: byId("whatIfRangeText"),
+    hint: byId("whatIfHint"),
+    stats: byId("whatIfStats"),
+    takeaway: byId("whatIfTakeaway"),
+    legend: byId("whatIfLegend"),
+    canvas: byId("whatIfChartCanvas"),
+    empty: byId("whatIfChartEmpty"),
+    wrap: byId("whatIfChartWrap"),
+  };
+}
+
+function isWhatIfVisible() {
+  const card = document.getElementById("reportWhatIf");
+  return !!(card && !card.hidden && reportsViewPanel && !reportsViewPanel.hidden);
+}
+
+function setWhatIfDays(days) {
+  whatIfDays = window.BwWhatIf.horizonOrDefault(days);
+  const { horizon } = whatIfEls();
+  if (horizon) {
+    horizon.querySelectorAll("[data-whatif-days]").forEach((btn) => {
+      const on = Number(btn.getAttribute("data-whatif-days")) === whatIfDays;
+      btn.classList.toggle("is-active", on);
+      btn.setAttribute("aria-pressed", on ? "true" : "false");
+    });
+  }
+  renderWhatIfReport();
+}
+
+function resetWhatIfInputs() {
+  const e = whatIfEls();
+  const todayIso = toISODate(new Date());
+  if (e.amount) e.amount.value = "";
+  if (e.desc) e.desc.value = "";
+  if (e.date) {
+    e.date.min = todayIso;
+    e.date.value = todayIso;
+  }
+}
+
+function wireWhatIfReport() {
+  if (whatIfWired) return;
+  const e = whatIfEls();
+  if (!e.card || !e.amount || !e.date || typeof window.BwWhatIf === "undefined") return;
+  whatIfWired = true;
+  resetWhatIfInputs();
+  setWhatIfDays(window.BwWhatIf.DEFAULT_HORIZON);
+  e.amount.addEventListener("input", renderWhatIfReport);
+  e.date.addEventListener("input", renderWhatIfReport);
+  e.date.addEventListener("change", renderWhatIfReport);
+  if (e.desc) e.desc.addEventListener("input", renderWhatIfReport);
+  e.horizon?.addEventListener("click", (ev) => {
+    const btn = ev.target.closest("[data-whatif-days]");
+    if (btn) setWhatIfDays(Number(btn.getAttribute("data-whatif-days")));
+  });
+  e.reset?.addEventListener("click", () => {
+    resetWhatIfInputs();
+    setWhatIfDays(window.BwWhatIf.DEFAULT_HORIZON);
+  });
+  e.hint?.addEventListener("click", (ev) => {
+    const extend = ev.target.closest("[data-whatif-extend]");
+    if (extend) {
+      setWhatIfDays(Number(extend.getAttribute("data-whatif-extend")));
+      return;
+    }
+    if (ev.target.closest("[data-whatif-retry]")) void refreshWhatIfReport();
+  });
+}
+
+function activateWhatIfReport() {
+  wireWhatIfReport();
+  void refreshWhatIfReport();
+}
+
+/**
+ * Load the authoritative baseline for the longest horizon once (the 30/60/90 day views are slices of it),
+ * through the same cached calendar-month-daily requests the Balance Trendline uses.
+ * A newer load always wins: an older response is discarded.
+ */
+async function refreshWhatIfReport() {
+  const e = whatIfEls();
+  if (!e.card || typeof window.BwWhatIf === "undefined" || !state.activeFamilyId) return;
+  const token = ++whatIfLoadGen;
+  const fid = Number(state.activeFamilyId);
+  const mode = calendarMode?.value || "both";
+  const todayIso = toISODate(new Date());
+  const full = window.BwWhatIf.rangeFor(todayIso, getFamilyEarliestStartingBalanceIso(), 90);
+  whatIfBaseline = { status: "loading", rows: [], fid, mode, todayIso };
+  renderWhatIfReport();
+  try {
+    const months = monthsOverlappingIsoRange(full.startIso, full.endIso);
+    const rows = [];
+    for (let i = 0; i < months.length; i += 8) {
+      const part = await Promise.all(months.slice(i, i + 8).map((ym) => requestCalendarMonthDaily(fid, mode, ym)));
+      for (const data of part) {
+        const days = calendarMonthDailyDays(data);
+        if (!days) throw new Error("Forecast unavailable");
+        for (const row of days) rows.push({ date: row.date, end: row.end, verified: row.verified === true });
+      }
+    }
+    if (token !== whatIfLoadGen) return;
+    whatIfBaseline = { status: "ready", rows, fid, mode, todayIso };
+  } catch (_) {
+    if (token !== whatIfLoadGen) return;
+    whatIfBaseline = { status: "unavailable", rows: [], fid, mode, todayIso };
+  }
+  renderWhatIfReport();
+}
+
+function destroyWhatIfChart() {
+  if (whatIfChartInstance) {
+    try {
+      whatIfChartInstance.destroy();
+    } catch (_) {}
+    whatIfChartInstance = null;
+  }
+}
+
+function whatIfKpi(label, value, sub, extraClass) {
+  return `<div class="reports-kpi${extraClass || ""}">
+      <div class="reports-kpi__label">${escapeHtml(label)}</div>
+      <div class="reports-kpi__value">${escapeHtml(value)}</div>
+      <div class="reports-kpi__sub">${escapeHtml(sub)}</div>
+    </div>`;
+}
+
+function renderWhatIfReport() {
+  const e = whatIfEls();
+  const W = window.BwWhatIf;
+  if (!e.card || !W) return;
+  const b = whatIfBaseline;
+  const ready = b.status === "ready" && b.fid === Number(state.activeFamilyId || 0);
+  const range = W.rangeFor(b.todayIso || toISODate(new Date()), getFamilyEarliestStartingBalanceIso(), whatIfDays);
+  const startYear = Number(range.startIso.slice(0, 4));
+  if (e.rangeText) {
+    e.rangeText.textContent = `Next ${whatIfDays} days: ${W.fmtDate(range.startIso, startYear)} – ${W.fmtDate(range.endIso, startYear)}`;
+  }
+
+  const setHint = (html) => {
+    if (!e.hint) return;
+    e.hint.innerHTML = html;
+    e.hint.hidden = !html;
+  };
+  const clearResults = () => {
+    if (e.stats) {
+      e.stats.innerHTML = "";
+      e.stats.hidden = true;
+    }
+    if (e.takeaway) {
+      e.takeaway.textContent = "";
+      e.takeaway.hidden = true;
+    }
+  };
+  const showEmpty = (msg) => {
+    if (e.empty) {
+      e.empty.textContent = msg || "";
+      e.empty.style.display = msg ? "flex" : "none";
+    }
+  };
+  const noChart = (msg) => {
+    destroyWhatIfChart();
+    if (e.legend) e.legend.innerHTML = "";
+    if (e.wrap) e.wrap.hidden = !msg;
+    showEmpty(msg);
+  };
+
+  if (!ready || b.status === "loading") {
+    clearResults();
+    setHint("");
+    if (b.status === "unavailable") {
+      setHint(
+        `Forecast unavailable. Your forecast could not be loaded. <button type="button" class="reports-whatif__link" data-whatif-retry>Try again</button>`
+      );
+      noChart("");
+    } else {
+      noChart("Loading forecast…");
+    }
+    return;
+  }
+
+  const ev = W.evaluate({
+    rows: b.rows,
+    todayIso: b.todayIso,
+    earliestIso: getFamilyEarliestStartingBalanceIso(),
+    days: whatIfDays,
+    amountRaw: e.amount?.value || "",
+    payIso: e.date?.value || "",
+    bufferNumber: readStoredMinBalanceThresholdForReports(),
+  });
+
+  if (ev.status === "unavailable") {
+    // Missing days are never filled in or approximated.
+    clearResults();
+    setHint(
+      `Forecast unavailable. Your forecast could not be loaded. <button type="button" class="reports-whatif__link" data-whatif-retry>Try again</button>`
+    );
+    noChart("");
+    return;
+  }
+  if (ev.status === "empty") {
+    clearResults();
+    setHint("");
+    noChart(ev.hint);
+    return;
+  }
+
+  if (ev.status === "ok") {
+    setHint("");
+    const r = ev.result;
+    const money = (c) => W.fmtCents(c);
+    const baseLowSub = W.fmtDate(r.baseLow.date, startYear);
+    const scenSub = `on ${W.fmtDate(r.scenarioLow.date, startYear)}`;
+    const scenClass =
+      r.scenarioState === "negative" ? " reports-kpi--risk" : r.scenarioState === "below" || r.scenarioState === "at" || r.scenarioState === "zero" ? " reports-kpi--warn" : " reports-kpi--calm";
+    let gapValue = "—";
+    let gapSub = "No preferred buffer set";
+    let gapClass = " reports-kpi--neutral";
+    if (r.bufferCents != null) {
+      if (r.gapCents > 0) {
+        gapValue = `${money(r.gapCents)} above`;
+        gapSub = "At the lowest point";
+        gapClass = " reports-kpi--calm";
+      } else if (r.gapCents === 0) {
+        gapValue = "At your buffer";
+        gapSub = "At the lowest point";
+        gapClass = " reports-kpi--warn";
+      } else {
+        gapValue = `${money(-r.gapCents)} below`;
+        gapSub = "At the lowest point";
+        gapClass = r.scenarioState === "negative" ? " reports-kpi--risk" : " reports-kpi--warn";
+      }
+    }
+    if (e.stats) {
+      e.stats.innerHTML = [
+        whatIfKpi("Lowest balance now", money(r.baseLow.cents), baseLowSub, ""),
+        whatIfKpi("Lowest with this expense", money(r.scenarioLow.cents), scenSub, scenClass),
+        whatIfKpi(
+          "Preferred buffer",
+          r.bufferCents != null ? money(r.bufferCents) : "Not set",
+          r.bufferCents != null ? "Your saved buffer" : "Set in Settings",
+          " reports-kpi--floor"
+        ),
+        whatIfKpi("Against your buffer", gapValue, gapSub, gapClass),
+      ].join("");
+      e.stats.hidden = false;
+    }
+    if (e.takeaway) {
+      e.takeaway.textContent = r.takeaway.text;
+      e.takeaway.className = `reports-whatif__takeaway reports-whatif__takeaway--${r.takeaway.tone}`;
+      e.takeaway.hidden = false;
+    }
+  } else {
+    clearResults();
+    let html = escapeHtml(ev.hint);
+    if (ev.status === "after_range" && ev.extendToDays) {
+      html += ` <button type="button" class="reports-whatif__link" data-whatif-extend="${ev.extendToDays}">Show next ${ev.extendToDays} days</button>`;
+    }
+    setHint(html);
+  }
+
+  if (e.wrap) e.wrap.hidden = false;
+  showEmpty("");
+  drawWhatIfChart(ev);
+}
+
+function drawWhatIfChart(ev) {
+  const e = whatIfEls();
+  destroyWhatIfChart();
+  if (!e.canvas || !isWhatIfVisible()) return;
+  if (typeof Chart === "undefined") {
+    if (e.empty) {
+      e.empty.style.display = "flex";
+      e.empty.textContent = "Chart library failed to load. Check your network connection.";
+    }
+    return;
+  }
+  ensureProjectionChartDefaults();
+  const W = window.BwWhatIf;
+  const labels = ev.series.map((p) => p.date);
+  const current = ev.series.map((p) => p.base / 100);
+  const hasScenario = ev.status === "ok";
+  const scenario = hasScenario ? ev.series.map((p) => p.scenario / 100) : [];
+  const bufferCents = ev.baseline ? ev.baseline.bufferCents : null;
+  const buffer = bufferCents != null ? bufferCents / 100 : null;
+  const startYear = Number(ev.range.startIso.slice(0, 4));
+
+  const datasets = [
+    {
+      label: "Current forecast",
+      data: current,
+      borderColor: "rgba(11, 61, 46, 0.88)",
+      borderWidth: 3,
+      fill: false,
+      tension: 0.12,
+      pointRadius: 0,
+      pointHoverRadius: 4,
+      segment: {
+        borderColor: (c) => ((Number(c.p0.parsed.y) + Number(c.p1.parsed.y)) / 2 >= 0 ? "rgba(11, 61, 46, 0.94)" : "rgba(185, 28, 28, 0.9)"),
+      },
+    },
+  ];
+  if (hasScenario) {
+    datasets.push({
+      label: "With this expense",
+      data: scenario,
+      borderColor: "rgba(180, 83, 9, 0.95)",
+      borderWidth: 2.75,
+      borderDash: [6, 4],
+      fill: false,
+      tension: 0.12,
+      pointRadius: 0,
+      pointHoverRadius: 4,
+    });
+  }
+  if (buffer != null) {
+    datasets.push({
+      label: "Preferred buffer",
+      data: labels.map(() => buffer),
+      borderColor: "rgba(51, 65, 85, 0.62)",
+      borderWidth: 1.85,
+      borderDash: [8, 5],
+      pointRadius: 0,
+      fill: false,
+      tension: 0,
+    });
+  }
+
+  const domain = current.concat(scenario, [0]);
+  if (buffer != null) domain.push(buffer);
+  const lo = Math.min(...domain);
+  const hi = Math.max(...domain);
+  const span = Math.max(800, hi - lo);
+
+  const expenseIdx = hasScenario ? labels.indexOf(ev.result.payIso) : -1;
+  const descText = String(whatIfEls().desc?.value || "").trim();
+  const markerLabel = `${descText ? (descText.length > 24 ? `${descText.slice(0, 23)}…` : descText) : "Expense"} · ${W.fmtDate(
+    hasScenario ? ev.result.payIso : "",
+    startYear
+  )}`;
+  const markerPlugin = {
+    id: "bwWhatIfMarker",
+    afterDatasetsDraw(chart) {
+      if (expenseIdx < 0) return;
+      const { ctx, chartArea, scales } = chart;
+      if (!chartArea || !scales?.x) return;
+      const x = scales.x.getPixelForValue(expenseIdx);
+      if (!Number.isFinite(x)) return;
+      ctx.save();
+      ctx.strokeStyle = "rgba(180, 83, 9, 0.75)";
+      ctx.lineWidth = 1.5;
+      ctx.setLineDash([2, 3]);
+      ctx.beginPath();
+      ctx.moveTo(x, chartArea.top);
+      ctx.lineTo(x, chartArea.bottom);
+      ctx.stroke();
+      ctx.setLineDash([]);
+      ctx.font = '600 11px ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif';
+      ctx.textBaseline = "top";
+      const w = ctx.measureText(markerLabel).width;
+      const padX = 6;
+      const boxW = w + padX * 2;
+      const boxX = x + boxW + 4 > chartArea.right ? x - boxW - 4 : x + 4;
+      ctx.fillStyle = "rgba(255, 251, 235, 0.96)";
+      ctx.strokeStyle = "rgba(180, 83, 9, 0.35)";
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      ctx.rect(boxX, chartArea.top + 2, boxW, 18);
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = "rgba(124, 45, 18, 0.95)";
+      ctx.fillText(markerLabel, boxX + padX, chartArea.top + 6);
+      ctx.restore();
+    },
+  };
+
+  const ctx2d = e.canvas.getContext("2d");
+  if (!ctx2d) return;
+  whatIfChartInstance = new Chart(ctx2d, {
+    type: "line",
+    data: { labels, datasets },
+    plugins: [markerPlugin],
+    options: {
+      responsive: true,
+      maintainAspectRatio: false,
+      animation: false,
+      layout: { padding: { top: 24, right: 3, bottom: 8, left: 1 } },
+      interaction: { mode: "index", intersect: false },
+      plugins: {
+        legend: { display: false },
+        tooltip: {
+          callbacks: {
+            title: (items) => formatProjectionTooltipDate(labels[items[0]?.dataIndex ?? 0]),
+            label: (c) => ` ${c.dataset.label} ${c.parsed.y < 0 ? "−" : ""}$${fmtMoney(Math.abs(c.parsed.y))}`,
+          },
+        },
+      },
+      scales: {
+        x: {
+          type: "category",
+          grid: { display: true, color: "rgba(100, 116, 139, 0.22)", drawTicks: false },
+          ticks: {
+            autoSkip: true,
+            maxTicksLimit: 8,
+            maxRotation: 0,
+            color: "rgba(30, 41, 59, 0.8)",
+            font: { size: 11, weight: "600" },
+            callback: (v) => {
+              const lbl = typeof v === "number" ? labels[v] : v;
+              return lbl ? formatProjectionAxisDate(String(lbl)) : "";
+            },
+          },
+        },
+        y: {
+          suggestedMin: lo - span * 0.065,
+          suggestedMax: hi + span * 0.124,
+          grid: { color: "rgba(71, 85, 105, 0.2)", drawBorder: false },
+          ticks: {
+            maxTicksLimit: 6,
+            color: "rgba(30, 41, 59, 0.78)",
+            font: { size: 11, weight: "600" },
+            callback: (value) => "$" + Number(value).toLocaleString(undefined, { maximumFractionDigits: 0, minimumFractionDigits: 0 }),
+          },
+        },
+      },
+    },
+  });
+
+  if (e.legend) {
+    const item = (cls, label) => `<span class="reports-whatif__legend-item"><i class="reports-whatif__swatch ${cls}"></i>${escapeHtml(label)}</span>`;
+    e.legend.innerHTML = [
+      item("reports-whatif__swatch--current", "Current forecast"),
+      hasScenario ? item("reports-whatif__swatch--whatif", "With this expense") : "",
+      buffer != null ? item("reports-whatif__swatch--buffer", "Preferred buffer") : "",
+    ].join("");
+  }
 }
 
 function projectionChartUnavailableCopy() {
