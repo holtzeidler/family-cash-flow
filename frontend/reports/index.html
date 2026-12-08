@@ -38,7 +38,7 @@
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
-    <link rel="stylesheet" href="../styles.css?v=980" />
+    <link rel="stylesheet" href="../styles.css?v=981" />
     <link rel="stylesheet" href="../balance-check-in-mobile.css?v=1" />
   </head>
   <body>
@@ -1124,8 +1124,8 @@
               <section class="card reports-card reports-card--primary reports-card--hero" id="chartPanel">
                 <header class="reports-card__hero">
                   <div class="reports-card__head">
-                    <h2 class="reports-card__title">Balance trendline</h2>
-                    <p class="reports-card__desc">See how your checking balance changes over time.</p>
+                    <h2 class="reports-card__title">Balance Trendline</h2>
+                    <p class="reports-card__desc">See where your balance is headed.</p>
                   </div>
                 </header>
                 <div class="reports-chart-shell">
@@ -1149,28 +1149,19 @@
                     <span id="chartDaysLabel" class="reports-chart-daysmeta" hidden>30 days</span>
                   </div>
                   <div id="reportsBalanceLegend" class="reports-legend reports-legend--kpis" aria-live="polite"></div>
-                  <p class="reports-chart-explainer">
-                    The line shows your projected checking balance after each bill, paycheck, and transfer clears for the dates in view.
-                  </p>
                   <div id="chartErr" class="error"></div>
                   <div class="projection-chart-wrap projection-chart-wrap--reports">
                     <div class="reports-chart-gridfill" aria-hidden="true"></div>
                     <div id="projectionChartEmpty" class="projection-chart-empty" style="display: none" aria-live="polite"></div>
                     <canvas id="projectionChartCanvas" class="projection-chart-canvas" height="438"></canvas>
                   </div>
-                  <div
-                    class="reports-card__takeaway reports-card__takeaway--guidance"
-                    id="reportsBalanceTakeaway"
-                    hidden
-                    aria-live="polite"
-                  ></div>
                 </div>
               </section>
 
               <section class="card reports-card" id="reportCashTiming">
                 <div class="reports-card__head reports-card__head--cash-timing">
                   <div class="reports-cash-timing-head__text">
-                    <h2 class="reports-card__title">Income vs. expense timing</h2>
+                    <h2 class="reports-card__title">Income &amp; Expenses</h2>
                     <p class="reports-card__desc">See which weeks are cash-heavy and where timing gets tight.</p>
                     <p class="reports-cash-timing-hint">Compare when income and expenses occur throughout the month.</p>
                   </div>
@@ -1394,7 +1385,7 @@
 
               <section class="card reports-card reports-card--obligations" id="reportObligations">
                 <div class="reports-card__head">
-                  <h2 class="reports-card__title">Recurring expenses</h2>
+                  <h2 class="reports-card__title">Recurring Expenses</h2>
                   <p class="reports-card__desc">See your regular bills, when they're due and what they cost each month.</p>
                 </div>
                 <div id="reportsObligationSummary" class="reports-ob-summary" hidden>
@@ -1450,7 +1441,7 @@
                   </div>
                 </div>
                 <div class="reports-table-scroll reports-table-scroll--obligations">
-                  <table class="reports-table reports-table--obligations" aria-label="Recurring expenses">
+                  <table class="reports-table reports-table--obligations" aria-label="Recurring Expenses">
                     <thead>
                       <tr>
                         <th scope="col">Description</th>
@@ -2074,7 +2065,7 @@
     <script src="../sidebar-reconcile.js?v=4"></script>
     <script src="../tx-edit-scope.js?v=4"></script>
     <script src="../reconcile-record-tip.js?v=5"></script>
-    <script src="../app.js?v=669"></script>
+    <script src="../app.js?v=670"></script>
     <script src="../feedback.js?v=6" defer></script>
     <script src="../tour.js?v=28" defer></script>
   </body>

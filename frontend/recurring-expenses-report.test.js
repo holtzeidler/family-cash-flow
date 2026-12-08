@@ -71,13 +71,13 @@ assert(render.includes("r.nextIso >= todayIso && r.nextIso <= weekEndIso"), "upc
 assert(render.includes("due7.reduce((a, r) => a + r.amt"), "seven-day total sums payment amounts");
 assert(render.includes("REPORTS_OBL_LARGE_THRESHOLD"), "large-payment threshold is unchanged");
 assert(!render.includes("OBLIGATION_GROUP_ICONS"), "category emojis are not rendered");
-assert(appSrc.includes('label: "Recurring expenses"'), "navigation entry renamed");
+assert(appSrc.includes('label: "Recurring Expenses"'), "navigation entry renamed");
 
 const header =
   "<th scope=\"col\">Description</th>\n                        <th scope=\"col\" class=\"num\">Payment</th>\n                        <th scope=\"col\" class=\"reports-ob-freq-col\">Frequency</th>\n                        <th scope=\"col\">Next due</th>\n                        <th scope=\"col\" class=\"num reports-ob-est-col\">Est. monthly</th>";
 for (const file of ["reports/index.html", "calendar/index.html", "settings/index.html", "transactions/index.html"]) {
   const html = fs.readFileSync(path.join(__dirname, file), "utf8");
-  assert(html.includes(">Recurring expenses</h2>"), file + " title");
+  assert(html.includes(">Recurring Expenses</h2>"), file + " title");
   assert(
     html.includes("See your regular bills, when they're due and what they cost each month."),
     file + " description"

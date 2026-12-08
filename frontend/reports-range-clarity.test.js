@@ -108,19 +108,15 @@ assert.ok(
   "mobile preset buttons wrap"
 );
 
-// Balance Trendline wording: preferred buffer, three clear states, range-only summary.
+// Balance Trendline wording: preferred buffer, five compact summary cards, no scope sentence or status card.
 {
   const legend = sliceFn("renderReportsBalanceLegend");
   assert.ok(!/minimum/i.test(legend), "legend has no minimum balance wording");
-  for (const text of [
-    "Above your buffer",
-    "Below your buffer",
-    "At your buffer",
-    "Negative balance projected",
-    "Preferred buffer",
-    "not your whole forecast",
-  ]) {
+  for (const text of ["Lowest Balance", "First Below Buffer", "First Negative Balance", "Largest Outflow", "Preferred Buffer"]) {
     assert.ok(legend.includes(text), `legend: ${text}`);
+  }
+  for (const text of ["not your whole forecast", "Status in range", "Above your buffer", "Negative balance projected", "your saved buffer"]) {
+    assert.ok(!legend.includes(text), `legend no longer says: ${text}`);
   }
   assert.ok(!app.includes("Near minimum balance\";\n    statusSub"), "old status copy removed");
   assert.ok(app.includes("`Preferred buffer $${formatChartMoneyShort(floor)}`"), "chart line label");

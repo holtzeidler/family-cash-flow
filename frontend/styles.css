@@ -7647,52 +7647,6 @@ body[data-bw-view="calendar"] .calendar-panel-sticky-zone{
   color: rgba(100, 116, 139, 0.78);
   max-width: 58ch;
 }
-.reports-card__takeaway{
-  margin: 0 0 6px;
-  padding: 0;
-  max-width: none;
-}
-.reports-takeaway-stack{
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-}
-.reports-takeaway__kicker{
-  font-size: 0.8125rem;
-  font-weight: 700;
-  letter-spacing: -0.02em;
-  color: rgba(127, 29, 29, 0.88);
-}
-.reports-takeaway__lead{
-  font-size: 0.88rem;
-  font-weight: 600;
-  letter-spacing: -0.015em;
-  color: rgba(17, 24, 39, 0.86);
-  font-variant-numeric: tabular-nums;
-}
-.reports-takeaway__stat{
-  font-size: 1.05rem;
-  font-weight: 700;
-  letter-spacing: -0.03em;
-  color: rgba(17, 24, 39, 0.92);
-  font-variant-numeric: tabular-nums;
-}
-.reports-takeaway__detail{
-  font-size: 0.78rem;
-  font-weight: 500;
-  line-height: 1.4;
-  color: rgba(75, 85, 99, 0.78);
-}
-.reports-takeaway__detail--muted{
-  color: rgba(100, 116, 139, 0.72);
-}
-.reports-takeaway__driver{
-  margin: 6px 0 0;
-  font-size: 0.72rem;
-  line-height: 1.45;
-  font-weight: 500;
-  color: rgba(100, 116, 139, 0.78);
-}
 .reports-chart-shell{
   margin-top: 0;
   min-width: 0;
@@ -7787,121 +7741,97 @@ body[data-bw-view="calendar"] .calendar-panel-sticky-zone{
   font-weight: 700;
   color: rgba(11, 61, 46, 0.96);
 }
+/* Balance Trendline: the active preset button already names the range, so show the dates once. */
+#chartPanel .reports-range-meta__kind{
+  display: none;
+}
+#chartPanel .reports-chart-toolbar:has(.reports-horizon__btn[data-report-days="custom"].is-active) .reports-range-meta__kind{
+  display: inline;
+}
 .reports-safe-horizon .reports-range-meta__kind{
   margin-right: 5px;
-}
-.reports-kpi-scope{
-  margin: 0 0 5px;
-  font-size: 0.68rem;
-  line-height: 1.35;
-  font-weight: 500;
-  color: rgba(71, 85, 105, 0.82);
 }
 .reports-legend{
   margin-bottom: 6px;
   min-width: 0;
 }
 .reports-legend--kpis{
-  margin-bottom: 6px;
+  margin-bottom: 8px;
 }
+/* Balance Trendline: five equal summary cards. Amounts lead; dates are secondary. */
 .reports-kpi-strip{
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(138px, 1fr));
-  gap: 6px;
-}
-.reports-chart-explainer{
-  margin: -2px 0 10px;
-  max-width: 52rem;
-  font-size: 0.725rem;
-  line-height: 1.42;
-  font-weight: 500;
-  letter-spacing: 0.008em;
-  color: rgba(71, 85, 105, 0.86);
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 8px;
 }
 .reports-kpi{
   min-width: 0;
-  padding: 5px 7px;
-  border-radius: 9px;
-  border: 1px solid rgba(17, 24, 39, 0.06);
-  background: rgba(255, 255, 255, 0.86);
+  box-sizing: border-box;
+  padding: 9px 11px 8px;
+  border-radius: 10px;
+  border: 1px solid rgba(17, 24, 39, 0.08);
+  background: #fff;
 }
 .reports-kpi__label{
-  font-size: 0.62rem;
-  font-weight: 700;
-  letter-spacing: 0.06em;
+  font-size: 0.625rem;
+  line-height: 1.25;
+  font-weight: 600;
+  letter-spacing: 0.05em;
   text-transform: uppercase;
   color: rgba(71, 85, 105, 0.82);
 }
 .reports-kpi__value{
-  margin-top: 2px;
-  font-size: 0.88rem;
-  line-height: 1.15;
-  font-weight: 700;
+  margin-top: 3px;
+  font-size: 1.0625rem;
+  line-height: 1.2;
+  font-weight: 650;
   letter-spacing: -0.015em;
   color: rgba(15, 23, 42, 0.92);
   font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
 }
 .reports-kpi__sub{
   margin-top: 2px;
-  font-size: 0.68rem;
+  min-height: 1.25em;
+  font-size: 0.72rem;
   line-height: 1.25;
-  font-weight: 500;
-  color: rgba(71, 85, 105, 0.8);
+  font-weight: 450;
+  color: rgba(100, 116, 139, 0.88);
 }
+/* Warnings are a thin accent and tinted amount on a white card, never a filled block. */
 .reports-kpi--risk{
-  border-color: rgba(185, 28, 28, 0.22);
-  background: rgba(254, 226, 226, 0.78);
-  box-shadow: inset 0 0 0 1px rgba(185, 28, 28, 0.05);
+  border-color: rgba(167, 55, 68, 0.24);
+  box-shadow: inset 3px 0 0 rgba(167, 55, 68, 0.5);
+}
+.reports-kpi--risk .reports-kpi__value{
+  color: rgba(153, 49, 62, 0.96);
 }
 .reports-kpi--warn{
-  border-color: rgba(180, 83, 9, 0.12);
-  background: rgba(255, 251, 235, 0.68);
+  border-color: rgba(180, 83, 9, 0.22);
+  box-shadow: inset 3px 0 0 rgba(202, 138, 4, 0.5);
 }
-.reports-kpi--calm{
-  border-color: rgba(4, 120, 87, 0.1);
-  background: rgba(236, 253, 245, 0.68);
+.reports-kpi--warn .reports-kpi__value{
+  color: rgba(146, 64, 14, 0.96);
 }
-.reports-kpi--muted{
-  background: rgba(248, 250, 252, 0.72);
+@media (max-width: 760px){
+  .reports-kpi-strip{
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 6px;
+  }
+  .reports-kpi{
+    padding: 8px 9px 7px;
+  }
+  .reports-kpi__value{
+    font-size: 1rem;
+  }
 }
-.reports-kpi--neutral{
-  border-color: rgba(17, 24, 39, 0.06);
-  background: rgba(255, 255, 255, 0.95);
-}
-.reports-kpi--floor{
-  border-color: rgba(100, 116, 139, 0.16);
-  border-style: dashed;
-  background: rgba(248, 250, 252, 0.88);
-  box-shadow: none;
-}
-.reports-kpi--floor .reports-kpi__label{
-  color: rgba(100, 116, 139, 0.7);
-}
-.reports-kpi--floor .reports-kpi__value{
-  font-size: 0.84rem;
-  font-weight: 650;
-  color: rgba(51, 65, 85, 0.9);
-}
-.reports-kpi--floor .reports-kpi__sub{
-  color: rgba(100, 116, 139, 0.72);
-}
-.reports-card__takeaway--guidance{
-  margin-bottom: 6px;
-}
-.reports-chart-shell .projection-chart-wrap--reports + .reports-card__takeaway--guidance{
-  margin-top: 10px;
-  margin-bottom: 0;
-}
-.reports-takeaway-guidance{
-  margin: 0;
-  padding: 6px 9px;
-  border-radius: 9px;
-  border: 1px solid rgba(17, 24, 39, 0.055);
-  background: rgba(248, 250, 252, 0.82);
-  font-size: 0.74rem;
-  line-height: 1.38;
-  font-weight: 500;
-  color: rgba(51, 65, 85, 0.84);
+@media (max-width: 520px){
+  .reports-kpi-strip{
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .reports-kpi:last-child:nth-child(odd){
+    grid-column: 1 / -1;
+  }
 }
 .cash-insights{
   min-width: 0;

@@ -188,7 +188,7 @@ function setup() {
   const items = created.filter((n) => n.tagName === "BUTTON" && n.attrs["data-target"]);
   assert.deepStrictEqual(
     items.map((n) => n.textContent),
-    ["Balance Trendline", "Income vs Expense", "Transaction Breakdown", "Safe to Move", "Risk Calendar", "Recurring expenses"]
+    ["Balance Trendline", "Income & Expenses", "Transaction Breakdown", "Safe to Move", "Risk Calendar", "Recurring Expenses"]
   );
   assert.ok(!items.some((n) => n.attrs["data-target"] === "reportCashPressure"));
 }
