@@ -338,7 +338,8 @@ const minus = (iso, n) => probe.api.isoAddDays(iso, -n);
   // Every range read names its report scope, so nothing falls back to the wrong report.
   const bare = app.match(/readReportsDateRange\(\s*\)/g) || [];
   assert.strictEqual(bare.length, 0, "readReportsDateRange always receives a scope");
-  const trendReaders = ["renderReportsBalanceLegend", "drawProjectionChart"];
+  // The summary cards read the charted dates directly, so they cannot disagree with the chart range.
+  const trendReaders = ["drawProjectionChart"];
   for (const fn of trendReaders) assert.ok(sliceFn(fn).includes('readReportsDateRange("trend")'), `${fn} reads the Trendline range`);
   for (const fn of ["refreshIncomeExpenseReport", "refreshTxnBreakdownReport", "renderTxnBreakdownFromCache", "drawTxnBreakdownChart"]) {
     const src = app.slice(app.indexOf(`function ${fn}(`));

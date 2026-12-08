@@ -191,7 +191,7 @@ function setup(withWhatIf) {
   const items = created.filter((n) => n.tagName === "BUTTON" && n.attrs["data-target"]);
   assert.deepStrictEqual(
     items.map((n) => n.textContent),
-    ["Balance Trendline", "Income vs Expense", "Transaction Breakdown", "Safe to Move", "Risk Calendar", "Recurring expenses"]
+    ["Balance Trendline", "Income & Expenses", "Transaction Breakdown", "Safe to Move", "Risk Calendar", "Recurring Expenses"]
   );
   assert.ok(!items.some((n) => n.attrs["data-target"] === "reportCashPressure"));
 }
@@ -209,7 +209,7 @@ function setup(withWhatIf) {
   };
   env.init.initReportsLeftNav();
   const labels = created.filter((n) => n.tagName === "BUTTON" && n.attrs["data-target"]).map((n) => n.textContent);
-  assert.deepStrictEqual(labels.slice(0, 3), ["Balance Trendline", "What If?", "Income vs Expense"]);
+  assert.deepStrictEqual(labels.slice(0, 3), ["Balance Trendline", "What If?", "Income & Expenses"]);
   assert.ok(!labels.includes("Pressure Points"));
   const select = env.hub.all().find((n) => n.tagName === "SELECT");
   const values = select.all().filter((n) => n.tagName === "OPTION").map((n) => n.value);

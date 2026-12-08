@@ -193,7 +193,7 @@ const TODAY = "2026-12-07";
   assert.strictEqual(missing.actionLabel, "");
 }
 
-assert.ok(reportsHtml.includes("See how your checking balance changes over time."));
+assert.ok(reportsHtml.includes("See where your balance is headed."));
 assert.ok(app.includes('btn.textContent = copy.actionLabel;'));
 assert.ok(app.includes("void viewReportsNext30Days()"));
 assert.ok(app.includes("Showing ${formatChartRangeLongLabel(chartItems[0].date)}"));

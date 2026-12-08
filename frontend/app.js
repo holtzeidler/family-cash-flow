@@ -4756,7 +4756,7 @@ function initReportsLeftNav() {
       items: [
         { id: "chartPanel", label: "Balance Trendline" },
         { id: "reportWhatIf", label: "What If?" },
-        { id: "reportCashTiming", label: "Income vs Expense" },
+        { id: "reportCashTiming", label: "Income & Expenses" },
         { id: "reportTxnBreakdown", label: "Transaction Breakdown" },
         { id: "reportSafeTransfer", label: "Safe to Move" },
       ],
@@ -4765,7 +4765,7 @@ function initReportsLeftNav() {
       title: "Forecast Risks",
       items: [
         { id: "reportRiskHeatmap", label: "Risk Calendar" },
-        { id: "reportObligations", label: "Recurring expenses" },
+        { id: "reportObligations", label: "Recurring Expenses" },
         { id: "reportCashPressure", label: "Pressure Points" },
       ],
     },
@@ -26611,25 +26611,73 @@ function refreshCalendarCashInsights() {
   sidebarCashInsights.hidden = true;
 }
 
-function renderReportsBalanceTakeaway(items, dateLabels, values) {
-  const el = document.getElementById("reportsBalanceTakeaway");
-  if (!el) return;
-  const lastItem = Array.isArray(items) && items.length ? items[items.length - 1] : null;
-  const insights = lastCashInsightsForReports?.length
-    ? lastCashInsightsForReports
-    : buildCashInsightsForSurface({
-      daily: items || [],
-      startIso: chartStart?.value || String(items?.[0]?.date || ""),
-      endIso:
-        chartStart?.value && chartDaysRange?.value
-          ? chartRangeEndIso(chartStart.value, Number(chartDaysRange.value || 0) || Math.max(1, items?.length || 1))
-          : String(lastItem?.date || ""),
-      surface: "reports",
-    });
-  renderCashInsights(el, insights, {
-    variant: "inline",
-    limit: 3,
-  });
+/**
+ * Index of the largest outflow (most negative day net) or largest inflow (most positive day net).
+ * -1 when no day moves that way. Ties keep the earliest day. Shared by the summary cards and the chart
+ * annotations so both always describe the same day.
+ */
+function reportsExtremeNetIndex(nets, kind) {
+  let best = -1;
+  let bestNet = 0;
+  for (let i = 0; i < nets.length; i++) {
+    const n = Number(nets[i]);
+    if (!Number.isFinite(n)) continue;
+    if (kind === "outflow" ? n < bestNet : n > bestNet) {
+      best = i;
+      bestNet = n;
+    }
+  }
+  return best;
+}
+
+/**
+ * Summary of the projected balance for exactly the dates charted. Pure: balances, day nets and the buffer in,
+ * plain facts out. Balances are compared in whole cents. A buffer of zero or less counts as not set.
+ * A date at index 0 that is already below the buffer (or negative) is flagged `atStart`, so the card can say the
+ * range began there instead of implying the shortfall starts on that day.
+ * Returns null when the balances are missing or not numeric (nothing is guessed).
+ */
+function buildReportsBalanceSummary(dates, values, nets, buffer) {
+  const n = Math.min(Array.isArray(dates) ? dates.length : 0, Array.isArray(values) ? values.length : 0);
+  if (!n) return null;
+  const cents = [];
+  for (let i = 0; i < n; i++) {
+    if (values[i] == null || values[i] === "") return null;
+    const c = Math.round(Number(values[i]) * 100);
+    if (!Number.isFinite(c)) return null;
+    cents.push(c);
+  }
+  const bufNum = Number(buffer);
+  const hasBuffer = buffer != null && buffer !== "" && Number.isFinite(bufNum) && bufNum > 0;
+  const bufC = hasBuffer ? Math.round(bufNum * 100) : null;
+  let lowIdx = 0;
+  let belowIdx = -1;
+  let negIdx = -1;
+  for (let i = 0; i < n; i++) {
+    if (cents[i] < cents[lowIdx]) lowIdx = i;
+    if (belowIdx < 0 && hasBuffer && cents[i] < bufC) belowIdx = i;
+    if (negIdx < 0 && cents[i] < 0) negIdx = i;
+  }
+  const point = (i) => ({ iso: String(dates[i]), amount: Number(values[i]), atStart: i === 0 });
+  const netList = Array.isArray(nets) ? nets.slice(0, n) : [];
+  const outIdx = reportsExtremeNetIndex(netList, "outflow");
+  return {
+    count: n,
+    startIso: String(dates[0]),
+    endIso: String(dates[n - 1]),
+    lowest: point(lowIdx),
+    buffer: hasBuffer ? bufNum : null,
+    firstBelowBuffer: belowIdx >= 0 ? point(belowIdx) : null,
+    firstNegative: negIdx >= 0 ? point(negIdx) : null,
+    netsKnown: netList.some((x) => x != null && x !== "" && Number.isFinite(Number(x))),
+    largestOutflow: outIdx >= 0 ? { iso: String(dates[outIdx]), amount: Number(netList[outIdx]) } : null,
+  };
+}
+
+function reportsSummaryMoney(n) {
+  const c = Math.round(Number(n) * 100);
+  if (!Number.isFinite(c)) return "—";
+  return `${c < 0 ? "−" : ""}$${fmtMoney(Math.abs(c) / 100)}`;
 }
 
 function renderReportsBalanceLegend(daily, dateLabels, values) {
@@ -26640,105 +26688,57 @@ function renderReportsBalanceLegend(daily, dateLabels, values) {
     el.innerHTML = "";
     return;
   }
-  let lowIdx = 0;
-  for (let i = 1; i < values.length; i++) {
-    if (values[i] < values[lowIdx]) lowIdx = i;
+  const summary = buildReportsBalanceSummary(
+    dateLabels,
+    values,
+    items.map((d) => d?.net_cashflow),
+    readStoredMinBalanceThresholdForReports()
+  );
+  if (!summary) {
+    el.innerHTML = "";
+    return;
   }
-  const lowIso = String(dateLabels[lowIdx] || "");
-  const negSpans = [];
-  let spanStart = -1;
-  for (let i = 0; i < values.length; i++) {
-    const neg = values[i] < 0;
-    if (neg && spanStart < 0) spanStart = i;
-    if (!neg && spanStart >= 0) {
-      negSpans.push({ a: spanStart, b: i - 1 });
-      spanStart = -1;
-    }
-  }
-  if (spanStart >= 0) negSpans.push({ a: spanStart, b: values.length - 1 });
+  // Dates carry a year only when the range is long enough for "Jan 22" to be ambiguous.
+  const longRange = daysInclusiveBetween(summary.startIso, summary.endIso) > 366;
+  const dateText = (iso) => (longRange ? fmtDateMedDisplay(iso) : fmtMonthDay(iso));
 
-  let worstOutflow = null;
-  for (let i = 0; i < items.length; i++) {
-    const net = Number(items[i].net_cashflow ?? 0);
-    if (!Number.isFinite(net) || net >= 0) continue;
-    if (!worstOutflow || net < worstOutflow.net) worstOutflow = { iso: String(items[i].date), net };
-  }
+  const low = summary.lowest;
+  const lowState = reportsBufferState(low.amount, summary.buffer);
+  const lowClass =
+    lowState === "negative" ? " reports-kpi--risk" : lowState === "below" || lowState === "zero" ? " reports-kpi--warn" : " reports-kpi--neutral";
 
-  const thr = readStoredMinBalanceThresholdForReports();
-  const hasNeg = negSpans.length > 0;
-  let firstNeg = -1;
-  for (let i = 0; i < values.length; i++) {
-    if (values[i] < 0) {
-      firstNeg = i;
-      break;
-    }
-  }
-  let recoveryPos = -1;
-  if (firstNeg >= 0) {
-    for (let j = firstNeg + 1; j < values.length; j++) {
-      if (values[j] >= 0) {
-        recoveryPos = j;
-        break;
-      }
-    }
-  }
-  let lastNegIdx = -1;
-  for (let i = 0; i < values.length; i++) {
-    if (values[i] < 0) lastNegIdx = i;
+  let belowValue = "—";
+  let belowSub = "";
+  let belowClass = " reports-kpi--neutral";
+  if (summary.buffer == null) {
+    belowSub = "No buffer set";
+  } else if (summary.firstBelowBuffer) {
+    belowValue = reportsSummaryMoney(summary.firstBelowBuffer.amount);
+    belowSub = summary.firstBelowBuffer.atStart ? "Already below at start" : dateText(summary.firstBelowBuffer.iso);
+    belowClass = " reports-kpi--warn";
+  } else {
+    belowValue = "None";
   }
 
-  const lowValue = Number(values[lowIdx]) < 0
-    ? `−$${fmtMoney(Math.abs(Number(values[lowIdx]) || 0))}`
-    : `$${fmtMoney(Number(values[lowIdx]) || 0)}`;
-
-  // Status describes the selected date range only, never the whole forecast.
-  const bufferState = reportsBufferState(values[lowIdx], thr);
-  let statusValue = "Above your buffer";
-  let statusSub = "Stays above your buffer in this range";
-  let statusClass = " reports-kpi--calm";
-  if (hasNeg && firstNeg >= 0) {
-    statusValue = "Negative balance projected";
-    statusSub = recoveryPos >= 0
-      ? `From ${fmtMonthDay(String(dateLabels[firstNeg] || ""))}. Recovers by ${fmtMonthDay(String(dateLabels[recoveryPos] || ""))}`
-      : `From ${fmtMonthDay(String(dateLabels[firstNeg] || ""))}. Below zero through ${fmtMonthDay(String(dateLabels[lastNegIdx] || ""))}`;
-    statusClass = " reports-kpi--risk";
-  } else if (bufferState === "below") {
-    statusValue = "Below your buffer";
-    statusSub = `Lowest in range: ${lowValue} on ${fmtMonthDay(lowIso)}`;
-    statusClass = " reports-kpi--warn";
-  } else if (bufferState === "at") {
-    statusValue = "At your buffer";
-    statusSub = `Lowest in range equals your buffer on ${fmtMonthDay(lowIso)}`;
-  } else if (bufferState === "zero") {
-    statusValue = "At $0";
-    statusSub = `Reaches $0 on ${fmtMonthDay(lowIso)}, never below. No preferred buffer set`;
-    statusClass = " reports-kpi--warn";
-  } else if (bufferState === "above_zero") {
-    statusValue = "Above $0";
-    statusSub = "Stays above $0 in this range. No preferred buffer set";
+  let negValue = "None";
+  let negSub = "";
+  let negClass = " reports-kpi--neutral";
+  if (summary.firstNegative) {
+    negValue = reportsSummaryMoney(summary.firstNegative.amount);
+    negSub = summary.firstNegative.atStart ? "Already negative at start" : dateText(summary.firstNegative.iso);
+    negClass = " reports-kpi--risk";
   }
 
-  const lowClass = hasNeg
-    ? " reports-kpi--risk"
-    : bufferState === "below" || bufferState === "zero"
-      ? " reports-kpi--warn"
-      : "";
+  let outValue = "—";
+  let outSub = "";
+  if (summary.largestOutflow) {
+    outValue = reportsSummaryMoney(summary.largestOutflow.amount);
+    outSub = dateText(summary.largestOutflow.iso);
+  } else if (summary.netsKnown) {
+    outValue = "None";
+  }
 
-  const outflowValue = worstOutflow
-    ? `−$${fmtMoney(Math.abs(Number(worstOutflow.net) || 0))}`
-    : "—";
-  const outflowSub = worstOutflow
-    ? fmtMonthDay(String(worstOutflow.iso || ""))
-    : "No major negative day in this range";
-
-  const floorValue = thr != null && Number.isFinite(thr) && thr > 0
-    ? `$${fmtMoney(thr)}`
-    : "Not set";
-  const floorSub = thr != null && Number.isFinite(thr) && thr > 0
-    ? "Your saved buffer"
-    : "Set in Settings";
-
-  const kpi = (label, value, sub, extraClass = "") => `
+  const kpi = (label, value, sub, extraClass) => `
     <div class="reports-kpi${extraClass}">
       <div class="reports-kpi__label">${escapeHtml(label)}</div>
       <div class="reports-kpi__value">${escapeHtml(value)}</div>
@@ -26746,19 +26746,13 @@ function renderReportsBalanceLegend(daily, dateLabels, values) {
     </div>
   `;
 
-  const scopeRange = readReportsDateRange("trend");
-  const scopeText =
-    scopeRange.start && scopeRange.endIso && scopeRange.endIso >= scopeRange.start
-      ? `Summary and status cover only ${formatChartRangeLongLabel(scopeRange.start)} – ${formatChartRangeLongLabel(scopeRange.endIso)}, not your whole forecast.`
-      : "Summary and status cover only the selected date range, not your whole forecast.";
-
   el.innerHTML = `
-    <p class="reports-kpi-scope">${escapeHtml(scopeText)}</p>
-    <div class="reports-kpi-strip">
-      ${kpi("Lowest balance", lowValue, `${fmtMonthDay(lowIso)}, lowest in range`, lowClass)}
-      ${kpi("Status in range", statusValue, statusSub, statusClass)}
-      ${kpi("Largest outflow", outflowValue, outflowSub, " reports-kpi--neutral")}
-      ${kpi("Preferred buffer", floorValue, floorSub, " reports-kpi--floor")}
+    <div class="reports-kpi-strip" role="group" aria-label="Balance summary for the selected dates">
+      ${kpi("Lowest Balance", reportsSummaryMoney(low.amount), dateText(low.iso), lowClass)}
+      ${kpi("First Below Buffer", belowValue, belowSub, belowClass)}
+      ${kpi("First Negative Balance", negValue, negSub, negClass)}
+      ${kpi("Largest Outflow", outValue, outSub, " reports-kpi--neutral")}
+      ${kpi("Preferred Buffer", summary.buffer != null ? reportsSummaryMoney(summary.buffer) : "Not set", "", " reports-kpi--neutral")}
     </div>
   `;
 }
@@ -29340,11 +29334,6 @@ function clearProjectionChartAside() {
   syncProjectionChartRangeNote("");
   const leg = document.getElementById("reportsBalanceLegend");
   if (leg) leg.innerHTML = "";
-  const take = document.getElementById("reportsBalanceTakeaway");
-  if (take) {
-    take.textContent = "";
-    take.hidden = true;
-  }
 }
 
 function hideProjectionChartEmpty() {
@@ -29414,11 +29403,6 @@ function drawProjectionChart(daily) {
       emptyEl.style.display = "flex";
       emptyEl.textContent = "Chart library failed to load. Check your network connection.";
     }
-    const take = document.getElementById("reportsBalanceTakeaway");
-    if (take) {
-      take.textContent = "";
-      take.hidden = true;
-    }
     return;
   }
 
@@ -29468,23 +29452,10 @@ function drawProjectionChart(daily) {
     }
   }
 
-  const outflowMarkers = new Set();
-  const inflowMarkers = new Set();
-  if (onReports && chartItems.length === values.length) {
-    const ranked = chartItems
-      .map((row, i) => ({ i, n: Number(row?.net_cashflow ?? NaN) }))
-      .filter((x) => Number.isFinite(x.n) && x.n < 0)
-      .sort((a, b) => a.n - b.n)
-      .slice(0, 2);
-    for (const x of ranked) outflowMarkers.add(x.i);
-
-    const rankedIn = chartItems
-      .map((row, i) => ({ i, n: Number(row?.net_cashflow ?? NaN) }))
-      .filter((x) => Number.isFinite(x.n) && x.n > 0)
-      .sort((a, b) => b.n - a.n)
-      .slice(0, 1);
-    for (const x of rankedIn) inflowMarkers.add(x.i);
-  }
+  // The chart marks the same two days the summary cards report: the largest outflow and the largest inflow.
+  const dayNets = chartItems.map((row) => row?.net_cashflow);
+  const largestOutflowIdx = onReports && chartItems.length === values.length ? reportsExtremeNetIndex(dayNets, "outflow") : -1;
+  const largestInflowIdx = onReports && chartItems.length === values.length ? reportsExtremeNetIndex(dayNets, "inflow") : -1;
 
   const pointRadius = values.map((_, i) => {
     if (i === lowIdx) return 5;
@@ -29498,7 +29469,6 @@ function drawProjectionChart(daily) {
   });
 
   renderReportsBalanceLegend(chartItems, dateLabels, values);
-  renderReportsBalanceTakeaway(chartItems, dateLabels, values);
 
   // Slightly stronger fills on the reports view so positive vs. negative
   // regions read as zones instead of empty whitespace.
@@ -29520,26 +29490,24 @@ function drawProjectionChart(daily) {
   // Build annotation list (top outflows and inflows) for the custom plugin.
   const annotations = [];
   if (onReports) {
-    for (const i of outflowMarkers) {
-      const net = Number(chartItems[i]?.net_cashflow ?? 0);
-      if (!Number.isFinite(net) || net >= 0) continue;
+    if (largestOutflowIdx >= 0) {
+      const net = Number(chartItems[largestOutflowIdx].net_cashflow);
       annotations.push({
-        idx: i,
-        value: Number(values[i] ?? 0),
+        idx: largestOutflowIdx,
+        value: Number(values[largestOutflowIdx] ?? 0),
         kind: "outflow",
         label: `−$${formatChartMoneyShort(Math.abs(net))}`,
-        caption: "Heaviest outflow day",
+        caption: "Largest outflow",
       });
     }
-    for (const i of inflowMarkers) {
-      const net = Number(chartItems[i]?.net_cashflow ?? 0);
-      if (!Number.isFinite(net) || net <= 0) continue;
+    if (largestInflowIdx >= 0) {
+      const net = Number(chartItems[largestInflowIdx].net_cashflow);
       annotations.push({
-        idx: i,
-        value: Number(values[i] ?? 0),
+        idx: largestInflowIdx,
+        value: Number(values[largestInflowIdx] ?? 0),
         kind: "inflow",
         label: `+$${formatChartMoneyShort(net)}`,
-        caption: "Strongest inflow day",
+        caption: "Largest inflow",
       });
     }
   }
