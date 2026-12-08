@@ -2049,7 +2049,7 @@ function canAdvanceAccountSetupAccountStep({
       return {
         ok: false,
         message:
-          "Enter today's available balance in Starting Balance (the first dollar field under Account name). The lower field is for your buffer only—not your current balance.",
+          "Enter today's available balance in Starting Balance (the first dollar field under Account name). The lower field is for your preferred buffer only—not your current balance.",
         focusFieldId: "accountStartingBalance",
       };
     if (!accountStartingBalanceDate)
@@ -2061,7 +2061,7 @@ function canAdvanceAccountSetupAccountStep({
     if (!cushionP.ok) {
       return {
         ok: false,
-        message: "Use a number for your comfortable minimum balance, or clear the field to use the $1,000 default.",
+        message: "Use a number for your preferred buffer, or clear the field to use the $1,000 default.",
         focusFieldId: "accountSetupKeepInChecking",
       };
     }

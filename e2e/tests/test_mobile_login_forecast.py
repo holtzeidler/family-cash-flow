@@ -255,7 +255,7 @@ def _paint_strip_tone(page, tone):
             if (amount) amount.textContent = "-$120";
             if (when) when.textContent = "today";
           } else {
-            if (kicker) kicker.textContent = "Below minimum";
+            if (kicker) kicker.textContent = "Below your buffer";
             if (amount) amount.textContent = "$800";
             if (when) when.textContent = "today";
           }
@@ -394,9 +394,9 @@ def test_mobile_login_lands_once(page, seed, guard, width):
     kicker = page.locator(".cash-health-card__kicker")
     expect(kicker).to_be_visible()
     kicker_text = kicker.inner_text()
-    if "Below minimum projected" in kicker_text or "Negative balance projected" in kicker_text:
+    if "Projected below your buffer" in kicker_text or "Negative balance projected" in kicker_text:
         panel_text = page.locator("#calendarPanel").inner_text()
-        assert "Below minimum projected" not in panel_text
+        assert "Projected below your buffer" not in panel_text
         assert "Negative balance projected" not in panel_text
     expect(page.get_by_role("heading", name="Monthly Cash Flow")).to_have_count(0)
     assert not after_settle["welcomeOpen"]
@@ -627,7 +627,7 @@ def test_mobile_cash_health_strip_tones(page, seed, guard, width):
 
     below = _strip_styles(page)
     _assert_strip_tone_styles(below, "below")
-    assert "Below minimum" in below["text"], below
+    assert "Below your buffer" in below["text"], below
     TRACE_DIR.mkdir(parents=True, exist_ok=True)
     page.screenshot(path=str(TRACE_DIR / f"chromium-{width}-strip-below.png"), full_page=False)
 

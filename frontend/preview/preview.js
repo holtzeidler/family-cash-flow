@@ -498,7 +498,7 @@
         wholeMoney(gap) +
         " below your " +
         wholeMoney(BUFFER) +
-        " safety buffer.</span></span></p>" +
+        " preferred buffer.</span></span></p>" +
         "</div></div>";
     } else {
       banner.className = "calendar-low-balance calendar-low-balance--sidebar calendar-low-balance--inset is-muted is-suggestion";

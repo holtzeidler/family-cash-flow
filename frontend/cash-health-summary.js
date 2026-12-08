@@ -320,7 +320,7 @@ function buildCashHealthCopy(summary, expl) {
   const amountText = cashHealthMoney(anchor.amount);
   const whenLabel = when === "today" ? "today" : `on ${when}`;
   const viewText = when === "today" ? "View today" : `View ${when}`;
-  const kicker = summary.state === "negative" ? "Negative balance projected" : "Below minimum projected";
+  const kicker = summary.state === "negative" ? "Negative balance projected" : "Projected below your buffer";
   const chipWhen = when === "today" ? "today" : when;
   const headline = when === "today" ? `${amountText} today` : `${amountText} on ${when}`;
   return {

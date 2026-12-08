@@ -70,7 +70,7 @@ function seriesFor(rows) {
   assert.deepStrictEqual(seriesFor(rows), [0, 0]);
   const described = api.describeSafeToMove(rows, seriesFor(rows), FLOOR, null);
   assert.strictEqual(described.anyBelowBuffer, true);
-  assert.ok(described.summaryLead.includes("below your preferred checking balance"));
+  assert.ok(described.summaryLead.includes("below your preferred buffer"));
   assert.strictEqual(described.summaryNote, "");
 }
 
@@ -136,8 +136,8 @@ assert.strictEqual(
   api.safeToMoveRecoveryLine("2026-12-15", { description: "Salary" }),
   "Extra cash becomes available after your Dec 15 paycheck."
 );
-assert.ok(reportsHtml.includes("See how much extra cash you could move out of checking while maintaining your preferred balance through the selected date."));
-assert.ok(!reportsHtml.includes("maintaining your preferred balance.</p>"));
+assert.ok(reportsHtml.includes("See how much extra cash you could move out of checking while maintaining your preferred buffer through the selected date."));
+assert.ok(!reportsHtml.includes("maintaining your preferred buffer.</p>"));
 assert.ok(app.includes("Most available to move"));
 assert.ok(app.includes("Least available to move"));
 assert.ok(app.includes("Average available to move"));
@@ -265,7 +265,7 @@ function availableOn(startIso, endIso, earliest) {
 }
 
 {
-  const desc = "See how much extra cash you could move out of checking while maintaining your preferred balance through the selected date.";
+  const desc = "See how much extra cash you could move out of checking while maintaining your preferred buffer through the selected date.";
   const pages = ["reports/index.html", "calendar/index.html", "transactions/index.html", "settings/index.html"];
   if (fs.existsSync(path.join(__dirname, "reimbursements/index.html"))) pages.push("reimbursements/index.html");
   for (const page of pages) {
@@ -273,7 +273,7 @@ function availableOn(startIso, endIso, earliest) {
     assert.ok(html.includes(desc), page);
     assert.ok(html.includes('id="reportsSafeTransferRange"'), page);
     assert.ok(html.includes('id="reportsSafeTransferHorizonNote"'), page);
-    assert.ok(!html.includes("maintaining your preferred balance.</p>"), page);
+    assert.ok(!html.includes("maintaining your preferred buffer.</p>"), page);
     const safeStart = html.indexOf('id="reportSafeTransfer"');
     const safeEnd = html.indexOf('id="reportRiskHeatmap"', safeStart);
     const safe = html.slice(safeStart, safeEnd);
