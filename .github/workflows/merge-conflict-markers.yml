@@ -1,0 +1,22 @@
+name: Merge conflict markers
+
+# Fails when a tracked source file (CSS, JS, HTML, Python, shell, SQL, YAML, JSON, TOML) still contains
+# unresolved git conflict markers. Called by the production and staging workflows before they build or
+# deploy, and run on pull requests to main. Uses only bash, git and awk.
+on:
+  workflow_call:
+  pull_request:
+    branches: ["main"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  markers:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Check for unresolved merge conflict markers
+        run: bash scripts/check-merge-conflict-markers.sh

@@ -18,6 +18,9 @@ jobs:
   financial-integrity:
     uses: ./.github/workflows/financial-integrity.yml
 
+  merge-conflict-markers:
+    uses: ./.github/workflows/merge-conflict-markers.yml
+
   frontend-checks:
     runs-on: ubuntu-latest
     steps:
@@ -95,8 +98,8 @@ jobs:
           path: public
 
   deploy:
-    needs: [financial-integrity, frontend-checks, build]
-    if: ${{ !cancelled() && needs.financial-integrity.result == 'success' && needs.frontend-checks.result == 'success' && needs.build.result == 'success' }}
+    needs: [financial-integrity, merge-conflict-markers, frontend-checks, build]
+    if: ${{ !cancelled() && needs.financial-integrity.result == 'success' && needs.merge-conflict-markers.result == 'success' && needs.frontend-checks.result == 'success' && needs.build.result == 'success' }}
     runs-on: ubuntu-latest
     environment:
       name: github-pages
