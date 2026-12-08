@@ -25071,18 +25071,128 @@ function aggregateIncomeExpenseByWeek(items) {
 }
 
 /* === Transaction Breakdown report === */
-const TXN_BREAKDOWN_COLORS = [
-  "rgba(91, 128, 110, 0.88)",
-  "rgba(107, 142, 159, 0.88)",
-  "rgba(120, 132, 148, 0.86)",
-  "rgba(134, 151, 128, 0.86)",
-  "rgba(96, 125, 139, 0.86)",
-  "rgba(149, 164, 152, 0.86)",
-  "rgba(118, 138, 155, 0.84)",
-  "rgba(140, 154, 142, 0.84)",
-  "rgba(108, 122, 137, 0.82)",
-  "rgba(156, 168, 158, 0.82)",
-];
+// Solid brand-friendly categorical colors: forest green, ochre, blue, plum, teal, terracotta, olive, slate.
+const TXN_BREAKDOWN_COLORS = ["#376B59", "#C89B45", "#527FA5", "#826C9E", "#459D98", "#C17C59", "#85994C", "#9BA7B5"];
+/** Remembers each group/category's palette slot for the session so colors survive drill-downs, modes and date changes. */
+const txnBreakdownColorMemory = new Map();
+
+function txnBreakdownColorKey(level, groupName, name) {
+  const n = String(name ?? "").trim().toLowerCase();
+  if (level === "groups") return `g|${n}`;
+  return `c|${String(groupName ?? "").trim().toLowerCase()}|${n}`;
+}
+
+function txnBreakdownColorHash(key) {
+  let h = 5381;
+  for (let i = 0; i < key.length; i++) h = (Math.imul(h, 33) + key.charCodeAt(i)) >>> 0;
+  return h;
+}
+
+/**
+ * Palette slot for each row key. A name keeps the slot it first received (seeded from a hash of the name, so it is
+ * stable across sessions too). Rows are placed largest first; a taken slot moves to the next free one, and only when
+ * there are more rows than colors does a color repeat. Returns Map(key -> hex color).
+ */
+function assignTxnBreakdownColors(rows, level, groupName, memory = txnBreakdownColorMemory, palette = TXN_BREAKDOWN_COLORS) {
+  const n = palette.length;
+  const used = new Array(n).fill(0);
+  const out = new Map();
+  const ordered = (rows || [])
+    .slice()
+    .sort((x, y) => Math.abs(Number(y.amount)) - Math.abs(Number(x.amount)))
+    .map((row) => ({ key: txnBreakdownColorKey(level, groupName, row.name) }));
+  const place = (key) => {
+    const preferred = memory.has(key) ? memory.get(key) : txnBreakdownColorHash(key) % n;
+    let pick = -1;
+    for (let k = 0; k < n; k++) {
+      const idx = (preferred + k) % n;
+      if (used[idx] === 0) {
+        pick = idx;
+        break;
+      }
+    }
+    if (pick < 0) {
+      pick = preferred;
+      for (let k = 0; k < n; k++) {
+        const idx = (preferred + k) % n;
+        if (used[idx] < used[pick]) pick = idx;
+      }
+    }
+    used[pick] += 1;
+    memory.set(key, pick);
+    out.set(key, palette[pick]);
+  };
+  // Names already shown keep their color first; newcomers fill what is left.
+  for (const { key } of ordered) if (!out.has(key) && memory.has(key)) place(key);
+  for (const { key } of ordered) if (!out.has(key)) place(key);
+  return out;
+}
+
+/**
+ * What the donut hole says. The amount is exactly the table's total for the mode (whole cents), so chart and table agree.
+ * Net Flow rows can be signed: one-sided data shows its signed total, mixed data shows "Mixed" instead of a net that the
+ * slices (sized by amount moved) would not add up to. Returns null when there is nothing to total.
+ */
+function txnBreakdownCenterSummary(rows, flow, level, groupName) {
+  const active = (rows || []).filter((r) => Number.isFinite(Number(r.amount)) && Math.abs(Number(r.amount)) > 0.0001);
+  if (!active.length) return null;
+  const word = txnBreakdownFlowWord(flow);
+  const label = level === "groups" || !groupName ? `Total ${word}` : `${groupName} ${word}`;
+  const cents = active.map((r) => Math.round(Number(r.amount) * 100));
+  if (flow === "net") {
+    const hasPos = cents.some((c) => c > 0);
+    const hasNeg = cents.some((c) => c < 0);
+    if (hasPos && hasNeg) return { label, value: "Mixed", mixed: true };
+    const total = cents.reduce((a, c) => a + c, 0);
+    return { label, value: `${total < 0 ? "-" : ""}$${fmtMoney(Math.abs(total) / 100)}`, mixed: false };
+  }
+  const total = cents.reduce((a, c) => a + Math.abs(c), 0);
+  return { label, value: `$${fmtMoney(total / 100)}`, mixed: false };
+}
+
+function txnBreakdownFlowWord(flow) {
+  if (flow === "income") return "income";
+  if (flow === "transfer") return "transfers";
+  if (flow === "net") return "net flow";
+  return "expenses";
+}
+
+/** Chart.js plugin: writes the label and amount in the middle of the donut, sized to fit the hole. */
+const txnBreakdownCenterPlugin = {
+  id: "txnBreakdownCenter",
+  afterDatasetsDraw(chart, _args, opts) {
+    const summary = opts && opts.summary;
+    const arc = chart.getDatasetMeta(0)?.data?.[0];
+    if (!summary || !arc) return;
+    const { ctx } = chart;
+    const inner = Number(arc.innerRadius);
+    if (!Number.isFinite(inner) || inner < 20) return;
+    const maxW = inner * 1.6;
+    const family = (typeof Chart !== "undefined" && Chart.defaults?.font?.family) || "Inter, system-ui, sans-serif";
+    let valuePx = Math.min(22, Math.max(11, inner * 0.3));
+    ctx.save();
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.font = `700 ${valuePx}px ${family}`;
+    while (valuePx > 9 && ctx.measureText(summary.value).width > maxW) {
+      valuePx -= 1;
+      ctx.font = `700 ${valuePx}px ${family}`;
+    }
+    const labelPx = Math.max(9, Math.min(11, valuePx * 0.58));
+    let label = summary.label;
+    ctx.font = `500 ${labelPx}px ${family}`;
+    while (label.length > 4 && ctx.measureText(label).width > maxW) label = `${label.slice(0, -2).trimEnd()}…`;
+    const gap = 3;
+    const blockH = valuePx + labelPx + gap;
+    const top = arc.y - blockH / 2;
+    ctx.fillStyle = "#64748b";
+    ctx.fillText(label, arc.x, top + labelPx / 2);
+    ctx.font = `700 ${valuePx}px ${family}`;
+    ctx.fillStyle = summary.mixed ? "#64748b" : "#1f2937";
+    ctx.fillText(summary.value, arc.x, top + labelPx + gap + valuePx / 2);
+    ctx.restore();
+  },
+};
 let txnBreakdownChartInstance = null;
 /** @type {Array<{id:string|number,name:string,amount:number,pct:number}>|null} */
 let lastTxnBreakdownRowsForChart = null;
@@ -25406,7 +25516,7 @@ function applyTxnBreakdownLayout(chartRows) {
   else body.classList.add("reports-tb-body--chart-full");
 }
 
-function drawTxnBreakdownChart(rows) {
+function drawTxnBreakdownChart(rows, colorMap) {
   const canvas = document.getElementById("txnBreakdownChartCanvas");
   const emptyEl = document.getElementById("txnBreakdownChartEmpty");
   if (!canvas || typeof Chart === "undefined") return;
@@ -25430,20 +25540,26 @@ function drawTxnBreakdownChart(rows) {
     return;
   }
   if (active.length === 1) {
-    renderTxnBreakdownChartSummary(active[0], TXN_BREAKDOWN_COLORS[0]);
+    renderTxnBreakdownChartSummary(active[0], (colorMap && colorMap.get(txnBreakdownColorKey(txnBreakdownUi.level, txnBreakdownUi.groupName, active[0].name))) || TXN_BREAKDOWN_COLORS[0]);
     return;
   }
   canvas.style.display = "block";
   if (emptyEl) emptyEl.style.display = "none";
   const labels = active.map((r) => r.name);
   const data = active.map((r) => Math.abs(r.amount));
-  const colors = active.map((_, i) => TXN_BREAKDOWN_COLORS[i % TXN_BREAKDOWN_COLORS.length]);
+  const colors = active.map(
+    (r, i) =>
+      colorMap?.get(txnBreakdownColorKey(txnBreakdownUi.level, txnBreakdownUi.groupName, r.name)) ||
+      TXN_BREAKDOWN_COLORS[i % TXN_BREAKDOWN_COLORS.length]
+  );
+  const center = txnBreakdownCenterSummary(active, txnBreakdownUi.flow, txnBreakdownUi.level, txnBreakdownUi.groupName);
+  canvas.setAttribute("aria-label", center ? `Breakdown chart. ${center.label}: ${center.value}` : "Breakdown chart");
   const cutout = active.length <= 2 ? "72%" : active.length <= 4 ? "62%" : "52%";
   txnBreakdownChartInstance = new Chart(canvas, {
     type: "doughnut",
     data: {
       labels,
-      datasets: [{ data, backgroundColor: colors, borderWidth: 0, hoverOffset: 2 }],
+      datasets: [{ data, backgroundColor: colors, borderColor: "#ffffff", borderWidth: 2, hoverOffset: 3 }],
     },
     options: {
       responsive: true,
@@ -25452,6 +25568,7 @@ function drawTxnBreakdownChart(rows) {
       cutout,
       plugins: {
         legend: { display: false },
+        txnBreakdownCenter: { summary: center },
         tooltip: {
           callbacks: {
             label(ctx) {
@@ -25462,6 +25579,7 @@ function drawTxnBreakdownChart(rows) {
         },
       },
     },
+    plugins: [txnBreakdownCenterPlugin],
   });
 }
 
@@ -25487,9 +25605,8 @@ function txnBreakdownNavBackButton(label, onClick) {
 
 function renderTxnBreakdownDrillNav() {
   const nav = document.getElementById("txnBreakdownNav");
-  const titleEl = document.getElementById("txnBreakdownContentTitle");
   const drillbar = document.getElementById("txnBreakdownDrillbar");
-  if (!nav || !titleEl) return;
+  if (!nav) return;
 
   const { level, groupName, categoryName } = txnBreakdownUi;
   nav.replaceChildren();
@@ -25500,7 +25617,6 @@ function renderTxnBreakdownDrillNav() {
     levelLabel.className = "reports-tb-nav__level";
     levelLabel.textContent = "All Groups";
     nav.appendChild(levelLabel);
-    titleEl.textContent = "Transaction Breakdown";
     return;
   }
 
@@ -25515,7 +25631,6 @@ function renderTxnBreakdownDrillNav() {
     current.textContent = groupName;
     trail.appendChild(current);
     nav.appendChild(trail);
-    titleEl.textContent = `Transaction Breakdown — ${groupName}`;
     return;
   }
 
@@ -25534,10 +25649,9 @@ function renderTxnBreakdownDrillNav() {
   current.textContent = categoryName;
   trail.append(group, sep, current);
   nav.appendChild(trail);
-  titleEl.textContent = `Transaction Breakdown — ${groupName} › ${categoryName}`;
 }
 
-function renderTxnBreakdownTable(rows) {
+function renderTxnBreakdownTable(rows, colorMap) {
   const tbody = document.getElementById("txnBreakdownTableBody");
   const tfoot = document.getElementById("txnBreakdownTableFoot");
   if (!tbody || !tfoot) return;
@@ -25557,8 +25671,10 @@ function renderTxnBreakdownTable(rows) {
       tr.classList.add("is-selected");
     }
     const amtClass = txnBreakdownUi.flow === "net" && row.amount < 0 ? "tx-kind-fg--expense" : "";
+    const swatchColor = colorMap && colorMap.get(txnBreakdownColorKey(txnBreakdownUi.level, txnBreakdownUi.groupName, row.name));
+    const swatch = swatchColor ? `<span class="reports-tb-swatch" style="background:${swatchColor}" aria-hidden="true"></span>` : "";
     tr.innerHTML = `
-      <td>${escapeHtml(row.name)}</td>
+      <td><span class="reports-tb-name">${swatch}<span class="reports-tb-name__text">${escapeHtml(row.name)}</span></span></td>
       <td class="num ${amtClass}">${txnBreakdownUi.flow === "net" && row.amount < 0 ? "-" : ""}$${fmtMoney(Math.abs(row.amount))}</td>
       <td class="num">${row.pct.toFixed(1)}%</td>
     `;
@@ -25672,8 +25788,13 @@ function renderTxnBreakdownFromCache() {
     rows = aggregateTxnBreakdownCategories(txs, txnBreakdownUi.groupId, txnBreakdownUi.groupName, flow);
   }
   renderTxnBreakdownDrillNav();
-  renderTxnBreakdownTable(rows);
   const chartRows = txnBreakdownActiveChartRows(rows);
+  // Swatches and slices share one color map; the transaction list level has no chart, so no swatches.
+  const colorMap =
+    txnBreakdownUi.level === "transactions"
+      ? null
+      : assignTxnBreakdownColors(chartRows, txnBreakdownUi.level, txnBreakdownUi.groupName);
+  renderTxnBreakdownTable(rows, colorMap);
   if (txnBreakdownUi.level === "transactions") {
     applyTxnBreakdownLayout(chartRows);
     destroyTxnBreakdownChart();
@@ -25684,19 +25805,19 @@ function renderTxnBreakdownFromCache() {
     if (emptyEl) emptyEl.style.display = "none";
     lastTxnBreakdownRowsForChart = [];
   } else {
-    drawTxnBreakdownChart(chartRows);
+    drawTxnBreakdownChart(chartRows, colorMap);
   }
   renderTxnBreakdownTxList(lastTxnBreakdownTxCache);
   const caption = document.getElementById("txnBreakdownChartCaption");
   if (caption) {
-    const { start, endIso } = readReportsDateRange("history");
-    const rangeTxt = start && endIso ? `${formatChartRangeLongLabel(start)} – ${formatChartRangeLongLabel(endIso)}` : "selected range";
+    // The date range already sits above the report, so the caption only names what the chart shows.
     if (txnBreakdownUi.level === "groups") {
-      caption.textContent = `${txnBreakdownFlowLabel(flow)} by group · ${rangeTxt}`;
+      const word = txnBreakdownFlowLabel(flow);
+      caption.textContent = `${word.charAt(0).toUpperCase()}${word.slice(1)} by group`;
     } else if (txnBreakdownUi.level === "categories") {
-      caption.textContent = `${txnBreakdownUi.groupName} categories · ${rangeTxt}`;
+      caption.textContent = `${txnBreakdownUi.groupName} categories`;
     } else {
-      caption.textContent = `${txnBreakdownUi.groupName} · ${txnBreakdownUi.categoryName} · ${rangeTxt}`;
+      caption.textContent = `${txnBreakdownUi.groupName} · ${txnBreakdownUi.categoryName}`;
     }
   }
 }
