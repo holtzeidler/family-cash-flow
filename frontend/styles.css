@@ -38293,7 +38293,6 @@ body[data-bw-view] #sidebarBodyMonth .total--net .v.danger{
   }
 }
 
-<<<<<<< ours
 /* What If? report. Reuses the Reports toolbar, KPI tiles and chart wrap; only the pieces below are new. */
 #reportWhatIf .reports-whatif__controls {
   display: flex;
@@ -38416,7 +38415,8 @@ body[data-bw-view] #sidebarBodyMonth .total--net .v.danger{
 }
 #reportWhatIf .reports-whatif__chart {
   height: 280px;
-=======
+}
+
 /* Transactions (desktop): content sits against the sidebar like Forecast instead of floating in the middle of a wide column. */
 @media (min-width: 1121px){
   body[data-bw-view="transactions"] .main-column{
@@ -38427,7 +38427,6 @@ body[data-bw-view] #sidebarBodyMonth .total--net .v.danger{
     margin-left: 0;
     margin-right: auto;
   }
->>>>>>> theirs
 }
 
 /* ==========================================================================
