@@ -288,6 +288,14 @@
         border-radius: 4px;
         text-decoration: underline;
       }
+      @media (max-width: 768px) {
+        html:has(body.preview-intro) {
+          scroll-padding-top: calc(var(--preview-nav-h, 4.5rem) + 8px);
+        }
+        body.preview-intro .container {
+          padding-top: var(--preview-nav-h, 4.5rem);
+        }
+      }
       @media (max-width: 800px) {
         .preview-intro .preview-mode {
           align-items: stretch;
@@ -449,6 +457,6 @@
     </div>
     <script src="./sample-scenario.js?v=2"></script>
     <script src="./sample-forecast-cta.js?v=2"></script>
-    <script src="./intro.js?v=9"></script>
+    <script src="./intro.js?v=10"></script>
   </body>
 </html>
