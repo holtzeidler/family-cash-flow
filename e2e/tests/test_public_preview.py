@@ -315,7 +315,7 @@ def test_sample_forecast_hypothetical_and_reset(page, guard):
     expect(month_low).to_have_attribute("data-end", "1950")
     expect(month_low).to_have_class(re.compile(r"cal-cell--bal-warn"))
     expect(page.locator("#previewCashWarning")).to_contain_text(
-        "Your forecast drops to $1,950 on Oct 29 — $550 below your $2,500 safety buffer."
+        "Your forecast drops to $1,950 on Oct 29 — $550 below your $2,500 preferred buffer."
     )
     page.locator("#previewReset").click()
     expect(page.locator("#previewExpenseAmount")).to_have_value("")
@@ -409,7 +409,7 @@ def test_sample_forecast_reconciliation(page, guard):
     expect(cell(14)).to_have_class(re.compile(r"cal-cell--bal-warn"))
     expect(cell(6)).to_have_attribute("data-end", "5100")
     expect(page.locator("#previewCashWarning")).to_contain_text(
-        "Your forecast drops to $1,800 on Oct 29 — $700 below your $2,500 safety buffer."
+        "Your forecast drops to $1,800 on Oct 29 — $700 below your $2,500 preferred buffer."
     )
     expect(page.locator("#previewExpenses")).to_have_text("$9,250")
     expect(page.locator("#previewNet")).to_have_text("−$6,450")
