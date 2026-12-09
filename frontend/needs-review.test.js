@@ -272,11 +272,11 @@ assert.strictEqual(formatNeedsReviewModalDate("", "expense"), "");
     assert.ok(start > 0, `${file}: modal present`);
     const order = [
       'id="reviewAmountDate"',
-      '<p id="reviewAmountHelp" class="review-amount__help">Review the estimated amount and confirm the actual amount for this transaction.</p>',
+      '<p id="reviewAmountHelp" class="review-amount__help">Replace the estimate with the actual transaction amount.</p>',
       '<span class="review-amount__label">Amount</span>',
       'id="reviewAmountInput"',
-      '<p id="reviewAmountNote" class="review-amount__note">Confirming the amount updates your forecast and removes this transaction from Needs Review.</p>',
-      'id="reviewAmountConfirmBtn"',
+      '<p id="reviewAmountNote" class="review-amount__note">Confirming updates your forecast and removes this transaction from Needs Review.</p>',
+      '<button type="button" id="reviewAmountConfirmBtn">Confirm</button>',
       'id="reviewAmountEditBtn"',
     ].map((s) => modal.indexOf(s));
     assert.ok(order.every((i, n) => i > 0 && (n === 0 || i > order[n - 1])), `${file}: help, label, field, note, buttons, edit link in order`);

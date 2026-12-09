@@ -518,7 +518,7 @@ def test_needs_review_confirm_this_amount(page, guard):
     expect(modal.locator(".review-amount__label")).to_have_text("Amount")
     expect(page.locator("#reviewAmountNote")).to_contain_text("removes this transaction from Needs Review")
     expect(page.locator("#reviewAmountInput")).to_be_focused()
-    expect(page.locator("#reviewAmountConfirmBtn")).to_have_text("Confirm amount")
+    expect(page.locator("#reviewAmountConfirmBtn")).to_have_text("Confirm")
     expect(page.locator("#txEditModal.modal-overlay--open")).to_have_count(0)
     expect(page.locator("#txEditApplyScopeModal.modal-overlay--open")).to_have_count(0)
     page.locator("#reviewAmountInput").fill("108")
