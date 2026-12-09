@@ -147,15 +147,15 @@ assert.ok(/id="sidebarReconcileDetail"/.test(fs.readFileSync(path.join(__dirname
   var k = rule(T + ".total .k");
   var v = rule(T + ".total .v");
   var netk = rule(T + ".total--net .k");
-  var netv = rule(T + ".total--net .v");
+  var netv = rule(T + ".total--net .v", /font-size/);
   assert.ok(pxv(k.body) === 13 && /font-weight:\s*400/.test(k.body) && /--sb-support-color/.test(k.body), "Income/Expenses labels 13px regular muted");
   assert.ok(pxv(netk.body) === 13, "Net cash flow label 13px");
   assert.ok(pxv(v.body) === 14 && /font-weight:\s*500/.test(v.body), "Income/Expenses amounts 14px medium");
   assert.ok(pxv(netv.body) >= 15 && pxv(netv.body) <= 16 && /font-weight:\s*600/.test(netv.body), "Net 15-16px semibold");
   assert.ok(pxv(netv.body) > pxv(v.body), "Net slightly more prominent than the other rows");
   assert.ok(/--sb-ink/.test(rule(T + ".total--expense .v.danger").body), "expenses neutral dark");
-  assert.ok(!/total--income/.test(inner), "income green untouched");
-  assert.ok(!/total--net \.v\.danger/.test(inner), "negative net keeps its existing muted red");
+  assert.ok(/--sb-ink/.test(rule(T + ".total--income .v.ok").body), "income neutral dark (only net carries colour)");
+  assert.ok(/--sb-neg/.test(rule(T + ".total--net .v.danger").body), "negative net muted red");
   var padRule = rules.filter(function (r) {
     return /#sidebarBodyMonth \.total$/.test(r.sel);
   })[0];

@@ -38842,8 +38842,9 @@ body[data-bw-view="reports"] .sidebar .reports-left-nav__item.is-active{
     color: var(--sb-label-color);
   }
 
-  /* Monthly Cash Flow: quiet labels, neutral expenses, net cash flow leads. The reconciliation date lives
-     in the Reconciliation card only. */
+  /* Monthly Cash Flow: quiet labels, neutral income and expenses, net cash flow leads and alone carries
+     colour (green positive, muted red negative, neutral zero). The reconciliation date lives in the
+     Reconciliation card only. */
   body[data-bw-view] .app-layout .sidebar #sidebarBodyMonth .total {
     padding-top: 4px;
     padding-bottom: 4px;
@@ -38856,9 +38857,19 @@ body[data-bw-view="reports"] .sidebar .reports-left-nav__item.is-active{
   body[data-bw-view] .app-layout .sidebar #sidebarBodyMonth .total .v {
     font-size: 14px;
     font-weight: 500;
+    color: var(--sb-ink);
+  }
+  body[data-bw-view] .app-layout .sidebar #sidebarBodyMonth .total--income .v.ok {
+    color: var(--sb-ink);
   }
   body[data-bw-view] .app-layout .sidebar #sidebarBodyMonth .total--expense .v.danger {
     color: var(--sb-ink);
+  }
+  body[data-bw-view] .app-layout .sidebar #sidebarBodyMonth .total--net .v.ok {
+    color: color-mix(in srgb, var(--ok) 78%, #64748b);
+  }
+  body[data-bw-view] .app-layout .sidebar #sidebarBodyMonth .total--net .v.danger {
+    color: var(--sb-neg);
   }
   body[data-bw-view] .app-layout .sidebar #sidebarBodyMonth .total--net {
     padding-top: 5px;
