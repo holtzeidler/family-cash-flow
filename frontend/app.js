@@ -25234,17 +25234,20 @@ const txnBreakdownUi = {
   sortDir: "desc",
 };
 
-/** Cash leaving checking to pay bills/debt — not an internal account transfer (even under a "Transfers" group). */
+/**
+ * Cash leaving checking to pay bills/debt — not an internal account transfer (even under a "Transfers" group).
+ * Keywords match whole words only: "current account" and "parent" are not rent.
+ */
 function isTxnBreakdownCashMovement(tx) {
   const cat = normalizeNameForCompare(tx?.category || "");
   const grp = normalizeNameForCompare(tx?.groupName || "");
   const desc = normalizeNameForCompare(tx?.description || "");
   const blob = `${cat} ${grp} ${desc}`;
-  if (blob.includes("credit card")) return true;
-  if (blob.includes("student loan") || blob.includes("car loan") || blob.includes("auto loan")) return true;
-  if (blob.includes("mortgage") || blob.includes("rent")) return true;
+  if (/\bcredit cards?\b/.test(blob)) return true;
+  if (/\b(?:student|car|auto) loans?\b/.test(blob)) return true;
+  if (/\b(?:mortgages?|rent)\b/.test(blob)) return true;
   if (cat.endsWith(" payment") && !cat.includes("transfer")) return true;
-  if (grp === "debt" || grp.includes("loans")) return true;
+  if (grp === "debt" || /\bloans\b/.test(grp)) return true;
   return false;
 }
 
