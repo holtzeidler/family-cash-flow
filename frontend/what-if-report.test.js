@@ -160,6 +160,7 @@ function setup(opts) {
     "whatIfKpi",
     "whatIfResultCards",
     "renderWhatIfReport",
+    "reportsPhoneChart",
     "drawWhatIfChart",
   ]
     .map((n) => sliceFn(n, n === "refreshWhatIfReport" ? "async " : ""))

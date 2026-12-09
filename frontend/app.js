@@ -4751,6 +4751,9 @@ function syncReportsLeftNavVisibility(view) {
   if (nav) nav.hidden = view !== "reports";
 }
 
+/** Set once the report menu exists; empty-state links use it to open another report in place. */
+let reportsActivateReport = null;
+
 function initReportsLeftNav() {
   if (!reportsViewPanel) return;
   if (reportsViewPanel.dataset.reportsNavInit === "1") return;
@@ -4913,8 +4916,11 @@ function initReportsLeftNav() {
       try {
         reflowReportChartFor(targetId);
       } catch (_) {}
+      // A chart or list that fills in after the switch must not leave the new report's title under the header.
+      revealReportsContentTop(hub || el);
     });
   }
+  reportsActivateReport = activateReport;
 
   if (mobileSelect) {
     mobileSelect.addEventListener("change", () => {
@@ -10864,6 +10870,18 @@ for (const btn of tmWhenChips || []) {
     tmSetWhenFilter(btn.dataset?.tmWhen || "all");
   });
 }
+// Reports links to /transactions/?when=upcoming. Applied before the first ledger load, so nothing refetches.
+{
+  const requestedWhen = String(new URLSearchParams(window.location.search).get("when") || "");
+  if (tmWhenChips.length && (requestedWhen === "upcoming" || requestedWhen === "past")) {
+    state.ledgerWhen = requestedWhen;
+    for (const btn of tmWhenChips) {
+      const on = String(btn.dataset?.tmWhen || "") === requestedWhen;
+      btn.classList.toggle("is-active", on);
+      btn.setAttribute("aria-pressed", on ? "true" : "false");
+    }
+  }
+}
 if (tmLoadMoreBtn) {
   tmLoadMoreBtn.addEventListener("click", () => {
     void loadTransactionLedger({ reset: false });
@@ -12027,7 +12045,17 @@ function paintReportsRangeLine(el, startIso, endIso) {
   }
   const dates = document.createElement("span");
   dates.className = "reports-range-meta__dates";
-  dates.textContent = `${formatChartRangeLongLabel(startIso)} – ${formatChartRangeLongLabel(endIso)}`;
+  // Separate parts so a phone can show only the end date beside the From field.
+  for (const [cls, text] of [
+    ["reports-range-meta__start", formatChartRangeLongLabel(startIso)],
+    ["reports-range-meta__sep", " – "],
+    ["reports-range-meta__end", formatChartRangeLongLabel(endIso)],
+  ]) {
+    const part = document.createElement("span");
+    part.className = cls;
+    part.textContent = text;
+    dates.appendChild(part);
+  }
   el.appendChild(dates);
 }
 
@@ -15675,16 +15703,140 @@ async function refreshProjectionChart() {
     drawProjectionChart(series);
     syncChartRangeDisplay();
     renderReportsOperationalPanels();
+    refreshReportsHistoryEmptyStates();
   } catch (_) {
     if (!reportsLoadIsCurrent(token, reportsBalanceLoadGen)) return;
     showReportsAuthoritativeBalancesUnavailable();
   }
 }
 
-function setIncomeExpenseEmpty(msg) {
-  if (!incomeExpenseEmpty) return;
-  incomeExpenseEmpty.textContent = msg || "";
-  incomeExpenseEmpty.style.display = msg ? "flex" : "none";
+/**
+ * What an empty past-range report means for this account, using only data already loaded.
+ * "new": the range covers everything since the starting balance and the forecast has upcoming items.
+ * "none": nothing since the starting balance and no recurring or one-time items at all.
+ * "before-start": the range ends before the starting balance.
+ * Anything the loaded data cannot confirm is "range" (an empty date range).
+ */
+function reportsHistoryEmptyContext(startIso, endIso) {
+  const earliest = getFamilyEarliestStartingBalanceIso();
+  if (earliest && endIso && endIso < earliest) return "before-start";
+  // Expected-only view leaves posted transactions out, so emptiness says nothing about history.
+  if ((calendarMode?.value || "both") === "expected") return "range";
+  const todayIso = toISODate(new Date());
+  const coversAllHistory = !!(earliest && startIso && endIso && startIso <= earliest && endIso >= todayIso);
+  if (!coversAllHistory) return "range";
+  const rulesLoaded = Number(expectedTxLoadedFid) === Number(state.activeFamilyId);
+  const rules = rulesLoaded ? state.expectedTransactions || [] : [];
+  const upcomingRule = rules.some((tx) => (nextOccurrenceIsoForRecurringList(tx, todayIso) || "") >= todayIso);
+  const upcomingForecast =
+    reportsBalanceStatus === "ready" &&
+    (lastProjectionDailyForReports || []).some((row) => row.date > todayIso && Number(row.net_cashflow) !== 0);
+  if (upcomingRule || upcomingForecast) return "new";
+  if (rulesLoaded && !rules.length) return "none";
+  return "range";
+}
+
+const REPORTS_EMPTY_COPY = {
+  incomeExpense: {
+    new: {
+      title: "Your forecast is underway",
+      detail: "As your transactions occur, you'll see your income and expenses here. For now, explore your upcoming cash flow.",
+      link: { label: "View Balance Trendline", report: "chartPanel" },
+    },
+    none: {
+      title: "No transactions yet",
+      detail: "Add your income and bills to see when money comes in and goes out.",
+      link: { label: "Go to Forecast", href: "/calendar/" },
+    },
+    range: { title: "No income or expenses in this range", detail: "Choose a longer date range to see more." },
+  },
+  txnBreakdown: {
+    new: {
+      title: "Your transaction history starts here",
+      detail: "As you build your transaction history, you'll see where your money goes by group and category.",
+      link: { label: "View upcoming transactions", href: "/transactions/?when=upcoming" },
+    },
+    none: {
+      title: "No transactions yet",
+      detail: "Add transactions to see where your money goes by group and category.",
+      link: { label: "Go to Transactions", href: "/transactions/" },
+    },
+    range: { title: "No transactions in this range", detail: "Choose a longer date range to see more." },
+  },
+};
+
+/** Fill a report's empty-state box with a title, one line of context and an optional link. Null hides it. */
+function paintReportsEmptyState(emptyEl, copy) {
+  if (!emptyEl) return;
+  emptyEl.replaceChildren();
+  emptyEl.style.display = copy ? "flex" : "none";
+  if (!copy) return;
+  const title = document.createElement("p");
+  title.className = "projection-chart-empty__title";
+  title.textContent = copy.title;
+  emptyEl.appendChild(title);
+  if (copy.detail) {
+    const detail = document.createElement("p");
+    detail.className = "projection-chart-empty__detail";
+    detail.textContent = copy.detail;
+    emptyEl.appendChild(detail);
+  }
+  if (copy.link) {
+    const link = document.createElement("a");
+    link.className = "projection-chart-empty__action reports-empty-link";
+    link.textContent = copy.link.label;
+    if (copy.link.report) {
+      const target = copy.link.report;
+      link.href = `#${target}`;
+      link.addEventListener("click", (ev) => {
+        if (typeof reportsActivateReport !== "function") return;
+        ev.preventDefault();
+        reportsActivateReport(target);
+      });
+    } else {
+      link.href = copy.link.href;
+    }
+    emptyEl.appendChild(link);
+  }
+}
+
+/** Last empty Income & Expenses range, so the message can be refined once recurring items or the forecast load. */
+let incomeExpenseEmptyRange = null;
+
+function incomeExpenseEmptyCopy(startIso, endIso) {
+  const context = reportsHistoryEmptyContext(startIso, endIso);
+  if (context === "new" || context === "none") return REPORTS_EMPTY_COPY.incomeExpense[context];
+  if (context === "before-start") {
+    const earliest = getFamilyEarliestStartingBalanceIso();
+    return {
+      title: REPORTS_EMPTY_COPY.incomeExpense.range.title,
+      detail: `This range is before your starting balance on ${formatChartRangeLongLabel(earliest)}. Income and expense timing starts with your forecast.`,
+    };
+  }
+  if ((calendarMode?.value || "both") === "actual") {
+    return {
+      title: "No posted transactions in this range",
+      detail: "Switch Forecast to “Both” or “Expected” to include scheduled items.",
+    };
+  }
+  return REPORTS_EMPTY_COPY.incomeExpense.range;
+}
+
+/** range: { start, endIso, copy? } for an empty report (copy fixes the message), or null to clear it. */
+function setIncomeExpenseEmpty(range) {
+  incomeExpenseEmptyRange = range || null;
+  paintReportsEmptyState(incomeExpenseEmpty, range ? range.copy || incomeExpenseEmptyCopy(range.start, range.endIso) : null);
+  incomeExpenseEmpty?.closest(".income-expense-chart-wrap")?.classList.toggle("projection-chart-wrap--compact-empty", !!range);
+}
+
+/** Recurring items and the forecast load separately; once they arrive, an empty report can say what it means. */
+function refreshReportsHistoryEmptyStates() {
+  if (incomeExpenseEmptyRange) setIncomeExpenseEmpty(incomeExpenseEmptyRange);
+  if (txnBreakdownEmptyShown) {
+    try {
+      renderTxnBreakdownFromCache();
+    } catch (_) {}
+  }
 }
 
 function destroyIncomeExpenseChart() {
@@ -15732,6 +15884,11 @@ function fmtWeekStartShort(iso) {
   const d = new Date(`${iso}T12:00:00`);
   if (Number.isNaN(d.getTime())) return String(iso);
   return d.toLocaleDateString(undefined, { month: "short", day: "numeric" });
+}
+
+/** Report charts on a phone-width screen use fewer, shorter axis labels. */
+function reportsPhoneChart() {
+  return !!window.matchMedia?.("(max-width: 600px)").matches;
 }
 
 /** Week bucket label for chart axis, e.g. "Apr 6–12" (week starting Monday `iso`). */
@@ -15819,6 +15976,7 @@ function drawIncomeExpenseChart(agg) {
   const onReportsView = !!(reportsViewPanel && !reportsViewPanel.hidden);
 
   const useWeeks = Array.isArray(agg?.weeks) && agg.weeks.length > 0;
+  const phoneChart = reportsPhoneChart();
   const labels = useWeeks
     ? agg.weeks.map((w) => fmtWeekRangeLabel(w))
     : (agg.months || []).map(fmtMonthYearShort);
@@ -15963,9 +16121,11 @@ function drawIncomeExpenseChart(agg) {
           ticks: {
             maxRotation: 0,
             autoSkip: true,
-            maxTicksLimit: 14,
+            maxTicksLimit: phoneChart ? 6 : 14,
             font: { size: 10, weight: "600" },
             color: onReportsView ? "rgba(71, 85, 105, 0.78)" : "rgba(100, 116, 139, 0.62)",
+            // Phones label each week by its start ("Nov 9"); the tooltip keeps the full week.
+            callback: (value) => (phoneChart && useWeeks ? fmtWeekStartShort(agg.weeks[value]) : labels[value]),
           },
         },
         y: {
@@ -15992,7 +16152,7 @@ async function refreshIncomeExpenseReport() {
   if (!state.activeFamilyId) return;
   const gen = ++incomeExpenseReportGen;
   show(incomeExpenseErr, "");
-  setIncomeExpenseEmpty("");
+  setIncomeExpenseEmpty(null);
   const insightsEl = document.getElementById("incomeExpenseInsights");
   const clearInsights = () => {
     if (insightsEl) {
@@ -16008,31 +16168,16 @@ async function refreshIncomeExpenseReport() {
     if (!Array.isArray(items) || items.length === 0) {
       destroyIncomeExpenseChart();
       lastIncomeExpenseAggForChart = null;
-      const mode = calendarMode?.value || "both";
-      const earliest = getFamilyEarliestStartingBalanceIso();
-      const rangeEndsBeforeStart = !!(earliest && endIso && endIso < earliest);
-      const hint = rangeEndsBeforeStart
-        ? `This range is before your starting balance on ${formatChartRangeLongLabel(earliest)}. Income and expense timing starts with your forecast.`
-        : mode === "actual"
-          ? "No posted transactions in this range. Switch Forecast to “Both” or “Expected” to include scheduled items."
-          : "No income or expense activity in this range.";
-      setIncomeExpenseEmpty(hint);
+      setIncomeExpenseEmpty({ start, endIso });
       clearInsights();
       return;
     }
-    const aggRaw = aggregateIncomeExpenseByWeek(items);
-    if (!aggRaw.weeks.length) {
-      destroyIncomeExpenseChart();
-      lastIncomeExpenseAggForChart = null;
-      setIncomeExpenseEmpty("No data for this range.");
-      clearInsights();
-      return;
-    }
-    const agg = filterIncomeExpenseWeeksWithoutActivity(aggRaw);
+    // Items exist but none count as weekly income or expense: an ordinary empty range, never "new".
+    const agg = filterIncomeExpenseWeeksWithoutActivity(aggregateIncomeExpenseByWeek(items));
     if (!agg.weeks.length) {
       destroyIncomeExpenseChart();
       lastIncomeExpenseAggForChart = null;
-      setIncomeExpenseEmpty("No income or expense activity in weekly buckets for this range.");
+      setIncomeExpenseEmpty({ start, endIso, copy: REPORTS_EMPTY_COPY.incomeExpense.range });
       clearInsights();
       return;
     }
@@ -16045,6 +16190,7 @@ async function refreshIncomeExpenseReport() {
     lastIncomeExpenseAggForChart = null;
     clearInsights();
     show(incomeExpenseErr, e.message || "Failed to load income vs expense report");
+    incomeExpenseEmpty?.closest(".income-expense-chart-wrap")?.classList.add("projection-chart-wrap--compact-empty");
   }
 }
 
@@ -20667,6 +20813,7 @@ async function loadExpectedTransactionsUncached() {
     try {
       renderSidebarPendingTransactionsForMonth();
     } catch (_) {}
+    refreshReportsHistoryEmptyStates();
     const sig = `${state.activeFamilyId}:${JSON.stringify(state.expectedTransactions)}`;
     const prevSig = expectedTxLoadedSig;
     expectedTxLoadedSig = sig;
@@ -25557,7 +25704,8 @@ function applyTxnBreakdownLayout(chartRows) {
     "reports-tb-body--chart-compact",
     "reports-tb-body--chart-summary",
     "reports-tb-body--drill",
-    "reports-tb-body--tx-level"
+    "reports-tb-body--tx-level",
+    "reports-tb-body--empty"
   );
   if (level === "transactions") {
     body.classList.add("reports-tb-body--tx-level", "reports-tb-body--drill");
@@ -25569,6 +25717,27 @@ function applyTxnBreakdownLayout(chartRows) {
   else if (level !== "groups" || n <= 3) body.classList.add("reports-tb-body--chart-compact");
   else if (n <= 5) body.classList.add("reports-tb-body--chart-medium");
   else body.classList.add("reports-tb-body--chart-full");
+}
+
+/** True while the breakdown shows an empty state, so it can be refined once recurring items or the forecast load. */
+let txnBreakdownEmptyShown = false;
+
+function txnBreakdownEmptyCopy(start, endIso) {
+  // Other views have activity (or a drilled-in group emptied): name what is missing, never "new".
+  if ((lastTxnBreakdownTxCache || []).length || txnBreakdownUi.level !== "groups") {
+    const flow = txnBreakdownUi.flow;
+    const word = flow === "net" ? "activity" : txnBreakdownFlowLabel(flow);
+    return { title: `No ${word} in this range`, detail: "Choose another view or a longer date range." };
+  }
+  const context = reportsHistoryEmptyContext(start, endIso);
+  if (context === "new" || context === "none") return REPORTS_EMPTY_COPY.txnBreakdown[context];
+  if (context === "before-start") {
+    return {
+      title: REPORTS_EMPTY_COPY.txnBreakdown.range.title,
+      detail: `It ends before your starting balance on ${formatChartRangeLongLabel(getFamilyEarliestStartingBalanceIso())}.`,
+    };
+  }
+  return REPORTS_EMPTY_COPY.txnBreakdown.range;
 }
 
 function drawTxnBreakdownChart(rows, colorMap) {
@@ -25585,17 +25754,13 @@ function drawTxnBreakdownChart(rows, colorMap) {
   applyTxnBreakdownLayout(rows);
   destroyTxnBreakdownChart();
   hideTxnBreakdownChartSummary();
+  txnBreakdownEmptyShown = !active.length;
   if (!active.length) {
     canvas.style.display = "none";
-    if (emptyEl) {
-      emptyEl.style.display = "block";
-      const earliest = getFamilyEarliestStartingBalanceIso();
-      const range = readReportsDateRange("history");
-      emptyEl.textContent =
-        earliest && range.endIso && range.endIso < earliest
-          ? `No transactions in this range. It ends before your starting balance on ${formatChartRangeLongLabel(earliest)}.`
-          : "No activity in this range for the selected view.";
-    }
+    // No blank donut or $0 table: the body collapses to the message.
+    document.getElementById("txnBreakdownBody")?.classList.add("reports-tb-body--empty");
+    const range = readReportsDateRange("history");
+    paintReportsEmptyState(emptyEl, txnBreakdownEmptyCopy(range.start, range.endIso));
     return;
   }
   if (active.length === 1) {
@@ -25860,6 +26025,7 @@ function renderTxnBreakdownFromCache() {
     if (emptyEl) emptyEl.style.display = "none";
     lastTxnBreakdownRowsForChart = [];
     lastTxnBreakdownColorMapForChart = null;
+    txnBreakdownEmptyShown = false;
   } else {
     drawTxnBreakdownChart(chartRows, colorMap);
   }
@@ -25933,6 +26099,10 @@ async function refreshTxnBreakdownReport() {
     const tfoot = document.getElementById("txnBreakdownTableFoot");
     if (tbody) tbody.replaceChildren();
     if (tfoot) tfoot.replaceChildren();
+    // Unavailable, not empty: only the error shows, without a blank donut or table.
+    txnBreakdownEmptyShown = false;
+    paintReportsEmptyState(document.getElementById("txnBreakdownChartEmpty"), null);
+    document.getElementById("txnBreakdownBody")?.classList.add("reports-tb-body--empty");
   }
 }
 
@@ -27191,7 +27361,7 @@ function drawReportsSafeTransferChart(daily) {
           ticks: {
             maxRotation: 0,
             autoSkip: true,
-            maxTicksLimit: 8,
+            maxTicksLimit: reportsPhoneChart() ? 5 : 8,
             font: { size: 11, weight: "600" },
             color: "rgba(30, 41, 59, 0.78)",
             callback: function (tickValue) {
@@ -29470,7 +29640,7 @@ function drawWhatIfChart(ev) {
           grid: { display: true, color: "rgba(100, 116, 139, 0.22)", drawTicks: false },
           ticks: {
             autoSkip: true,
-            maxTicksLimit: 8,
+            maxTicksLimit: reportsPhoneChart() ? 5 : 8,
             maxRotation: 0,
             color: "rgba(30, 41, 59, 0.8)",
             font: { size: 11, weight: "600" },
@@ -29860,7 +30030,7 @@ function drawProjectionChart(daily) {
           },
           ticks: {
             autoSkip: true,
-            maxTicksLimit: 8,
+            maxTicksLimit: onReports && reportsPhoneChart() ? 5 : 8,
             maxRotation: 0,
             color: onReports ? "rgba(30, 41, 59, 0.8)" : undefined,
             font: onReports ? { size: 11, weight: "600" } : undefined,

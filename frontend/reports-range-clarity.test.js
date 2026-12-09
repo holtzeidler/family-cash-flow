@@ -65,7 +65,10 @@ const pages = ["reports", "calendar", "transactions", "settings", "reimbursement
 );
 assert.ok(pages.length >= 4);
 for (const page of pages) {
-  const html = fs.readFileSync(path.join(__dirname, page, "index.html"), "utf8");
+  const raw = fs.readFileSync(path.join(__dirname, page, "index.html"), "utf8");
+  // The direction word sits in its own span so very narrow phones can hide it visually; it is still the label.
+  assert.strictEqual((raw.match(/<span class="reports-horizon__dir">(Next|Past) <\/span>\d+ days<\/button>/g) || []).length, 12, `${page}: every preset names its direction`);
+  const html = raw.replace(/<span class="reports-horizon__dir">(Next|Past) <\/span>/g, "$1 ");
   for (const n of [30, 60, 90]) {
     // Balance Trendline looks ahead; Income vs. Expense and Transaction Breakdown look back.
     const past = new RegExp(`data-report-days="${n}">Past ${n} days</button>`, "g");

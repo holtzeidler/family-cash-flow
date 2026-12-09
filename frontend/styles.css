@@ -38653,6 +38653,577 @@ body[data-bw-view] #sidebarBodyMonth .total--net .v.danger{
 }
 
 /* ==========================================================================
+   Reports empty states (every width) and the phone Reports layout.
+   ========================================================================== */
+/* Empty reports: a short message in place of a blank chart or a $0 table, at every width. */
+.income-expense-chart-wrap--reports.projection-chart-wrap--compact-empty{
+  height: auto;
+  min-height: 0;
+  border: none;
+  background: transparent;
+}
+.reports-tb-body--empty .reports-tb-split{
+  grid-template-columns: 1fr;
+}
+.reports-tb-body--empty:not(.reports-tb-body--drill) .reports-tb-drillbar,
+.reports-tb-body--empty .reports-tb-table-wrap,
+.reports-tb-body--empty .reports-tb-chart__caption{
+  display: none;
+}
+.reports-tb-body--empty .reports-tb-chart__frame{
+  min-height: 0;
+  padding: 0;
+  border: none;
+  background: transparent;
+}
+.reports-tb-body--empty .projection-chart-empty{
+  position: relative;
+  inset: auto;
+  pointer-events: auto;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: flex-start;
+  gap: 6px;
+  padding: 4px 2px 8px;
+  text-align: left;
+}
+.reports-empty-link{
+  display: inline-block;
+  text-decoration: none;
+}
+
+/* Phone Reports: the desktop design laid out for narrow screens. */
+@media (max-width: 900px){
+  /* Switching reports must not let the browser re-anchor the page and push the new title under the header. */
+  body[data-bw-view="reports"] .reports-hub{
+    overflow-anchor: none;
+  }
+  body[data-bw-view="reports"] .reports-mobile-nav{
+    margin: 0 0 10px;
+    padding: 8px 0;
+  }
+  body[data-bw-view="reports"] .reports-mobile-nav__inner{
+    gap: 10px;
+    padding-left: 12px;
+    border-radius: 12px;
+    border: 1px solid color-mix(in srgb, var(--accent) 38%, rgba(17, 24, 39, 0.1));
+    background: #fff;
+    box-shadow: 0 1px 2px rgba(17, 24, 39, 0.06), 0 8px 18px -14px rgba(11, 61, 46, 0.45);
+  }
+  body[data-bw-view="reports"] .reports-mobile-nav__inner:focus-within{
+    outline: 2px solid color-mix(in srgb, var(--accent) 45%, transparent);
+    outline-offset: 1px;
+  }
+  body[data-bw-view="reports"] .reports-mobile-nav__label{
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 0.08em;
+    color: color-mix(in srgb, var(--accent) 82%, #0f172a);
+  }
+  /* 16px keeps iOS from zooming the page when the menu opens. */
+  body[data-bw-view="reports"] .reports-mobile-nav__select{
+    -webkit-appearance: none;
+    appearance: none;
+    min-height: 46px;
+    padding: 10px 36px 10px 0;
+    border: none;
+    border-radius: 0 12px 12px 0;
+    background: transparent url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%230b3d2e' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E") no-repeat right 12px center / 16px 16px;
+    font-size: 16px;
+    font-weight: 650;
+    color: rgba(15, 23, 42, 0.94);
+    cursor: pointer;
+  }
+  body[data-bw-view="reports"] .reports-mobile-nav__select:focus-visible{
+    outline: none;
+  }
+}
+
+@media (max-width: 600px){
+  body[data-bw-view="reports"] #reportsViewPanel{
+    overflow-x: clip;
+  }
+  body[data-bw-view="reports"] #reportsViewPanel .reports-card{
+    padding: 12px 12px 10px;
+    margin-bottom: 8px;
+  }
+  body[data-bw-view="reports"] #reportsViewPanel .reports-card__head{
+    margin: 0 0 8px;
+    padding-bottom: 7px;
+  }
+  body[data-bw-view="reports"] #reportsViewPanel .reports-card__hero{
+    margin-bottom: 0;
+  }
+  body[data-bw-view="reports"] #reportsViewPanel .reports-chart-shell{
+    padding: 0;
+    border: none;
+    background: transparent;
+  }
+
+  /* Date controls: presets on one row, From (and To) beside the one date they don't already show. */
+  body[data-bw-view="reports"] #reportsViewPanel .reports-chart-toolbar{
+    flex-direction: row;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px 10px;
+    margin-bottom: 8px;
+  }
+  body[data-bw-view="reports"] #reportsViewPanel .reports-horizon{
+    flex: 1 1 100%;
+  }
+  body[data-bw-view="reports"] #reportsViewPanel .reports-horizon__btn{
+    min-height: 36px;
+    padding: 6px 2px;
+    font-size: 13px;
+    white-space: nowrap;
+    overflow-wrap: normal;
+  }
+  body[data-bw-view="reports"] #reportsViewPanel .reports-chart-start{
+    flex: 1 1 150px;
+    width: auto;
+    min-height: 38px;
+    padding: 3px 10px;
+  }
+  body[data-bw-view="reports"] #reportsViewPanel .reports-range-meta{
+    flex: 1 1 auto;
+    width: auto;
+    padding: 0 2px;
+    border: none;
+    background: transparent;
+    font-size: 13px;
+    font-weight: 600;
+    color: rgba(30, 41, 59, 0.9);
+  }
+  body[data-bw-view="reports"] #chartPanel .reports-range-meta__kind,
+  body[data-bw-view="reports"] #chartPanel .reports-range-meta__start,
+  body[data-bw-view="reports"] #chartPanel .reports-range-meta__sep{
+    display: none;
+  }
+  body[data-bw-view="reports"] #chartPanel .reports-range-meta__end::before{
+    content: "Through ";
+    font-weight: 500;
+    color: rgba(100, 116, 139, 0.92);
+  }
+  /* Custom shows From and To; past reports end today; Safe to Move's note names its end date. */
+  body[data-bw-view="reports"] #chartPanel .reports-chart-toolbar:has(.reports-horizon__btn[data-report-days="custom"].is-active) .reports-range-meta,
+  body[data-bw-view="reports"] #reportCashTiming .reports-range-meta,
+  body[data-bw-view="reports"] #reportTxnBreakdown .reports-range-meta,
+  body[data-bw-view="reports"] #reportsSafeTransferRange{
+    display: none;
+  }
+
+  /* Balance Trendline: the chart fits the screen; five summary cards in two columns. */
+  body[data-bw-view="reports"] #chartPanel .projection-chart-wrap--reports{
+    overflow: hidden;
+  }
+  body[data-bw-view="reports"] #chartPanel .projection-chart-wrap--reports .projection-chart-canvas{
+    min-width: 0;
+  }
+  body[data-bw-view="reports"] .reports-card--hero .projection-chart-wrap--reports{
+    height: 280px;
+  }
+  body[data-bw-view="reports"] #reportsViewPanel .reports-kpi-strip{
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 6px;
+    margin-bottom: 8px;
+  }
+  body[data-bw-view="reports"] #reportsViewPanel .reports-kpi{
+    padding: 7px 9px 6px;
+  }
+  body[data-bw-view="reports"] #reportsViewPanel .reports-kpi__label{
+    font-size: 0.6rem;
+  }
+  body[data-bw-view="reports"] #reportsViewPanel .reports-kpi__value{
+    margin-top: 2px;
+    font-size: 0.95rem;
+  }
+  body[data-bw-view="reports"] #reportsViewPanel .reports-kpi__sub{
+    min-height: 0;
+    font-size: 0.68rem;
+  }
+  body[data-bw-view="reports"] #reportsViewPanel .reports-kpi:last-child:nth-child(odd){
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 10px;
+  }
+  body[data-bw-view="reports"] #reportsViewPanel .reports-kpi:last-child:nth-child(odd) .reports-kpi__value{
+    margin-top: 0;
+  }
+  body[data-bw-view="reports"] #reportsViewPanel .reports-kpi:last-child:nth-child(odd) .reports-kpi__sub:empty{
+    display: none;
+  }
+
+  /* Income & Expenses */
+  body[data-bw-view="reports"] #reportCashTiming .reports-cash-timing-hint{
+    display: none;
+  }
+  body[data-bw-view="reports"] #reportCashTiming .reports-card__head--cash-timing{
+    gap: 8px;
+  }
+  body[data-bw-view="reports"] #reportCashTiming .reports-ie-chart-toolbar{
+    width: 100%;
+    gap: 6px;
+  }
+  body[data-bw-view="reports"] #reportCashTiming .reports-ie-seg .reports-ie-toggle,
+  body[data-bw-view="reports"] #reportCashTiming .reports-ie-toggle--net,
+  body[data-bw-view="reports"] #reportCashTiming .reports-ie-download{
+    min-height: 34px;
+    padding: 6px 9px;
+    font-size: 12px;
+    white-space: nowrap;
+  }
+  body[data-bw-view="reports"] #reportCashTiming .reports-ie-download{
+    margin-left: auto;
+  }
+  body[data-bw-view="reports"] #reportCashTiming .income-expense-chart-wrap--reports:not(.projection-chart-wrap--compact-empty){
+    height: 220px;
+  }
+
+  /* Transaction Breakdown: donut and total first, then readable rows with their colours. */
+  body[data-bw-view="reports"] #reportTxnBreakdown .reports-tb-controls{
+    margin: 0 0 8px;
+  }
+  body[data-bw-view="reports"] #reportTxnBreakdown .reports-tb-flow{
+    display: flex;
+    flex-wrap: nowrap;
+    gap: 3px;
+    width: 100%;
+    box-sizing: border-box;
+  }
+  body[data-bw-view="reports"] #reportTxnBreakdown .reports-tb-flow__btn{
+    flex: 1 1 0;
+    min-width: 0;
+    min-height: 34px;
+    padding: 6px 2px;
+    font-size: 12.5px;
+    white-space: nowrap;
+  }
+  body[data-bw-view="reports"] #reportTxnBreakdown .reports-tb-chart{
+    width: 100%;
+    max-width: 260px;
+    margin: 0 auto;
+  }
+  body[data-bw-view="reports"] #reportTxnBreakdown .reports-tb-body--empty .reports-tb-chart{
+    max-width: none;
+    margin: 0;
+  }
+  body[data-bw-view="reports"] #reportTxnBreakdown .reports-tb-chart__frame{
+    min-height: 0;
+    padding: 6px 4px 2px;
+  }
+  body[data-bw-view="reports"] #reportTxnBreakdown .reports-tb-chart__canvas{
+    max-height: 230px;
+  }
+  body[data-bw-view="reports"] #reportTxnBreakdown .reports-tb-chart__caption{
+    text-align: center;
+  }
+  body[data-bw-view="reports"] #reportTxnBreakdown .reports-tb-table-wrap{
+    max-height: none;
+  }
+  body[data-bw-view="reports"] #reportTxnBreakdown .reports-table--txn-breakdown th,
+  body[data-bw-view="reports"] #reportTxnBreakdown .reports-table--txn-breakdown td{
+    padding: 9px 8px;
+    font-size: 0.84rem;
+  }
+  body[data-bw-view="reports"] #reportTxnBreakdown .reports-table--txn-breakdown thead th{
+    font-size: 0.68rem;
+  }
+  body[data-bw-view="reports"] #reportTxnBreakdown .reports-tb-swatch{
+    width: 12px;
+    height: 12px;
+  }
+
+  /* Safe to Move: compact figures so the chart sits close to the controls. */
+  body[data-bw-view="reports"] #reportSafeTransfer .reports-safe-horizon__note{
+    margin: 0 0 8px;
+    font-size: 12.5px;
+    line-height: 1.4;
+  }
+  body[data-bw-view="reports"] #reportSafeTransfer .reports-safe-stats{
+    grid-template-columns: 1fr;
+    gap: 0;
+    margin: 0 0 8px;
+    border: 1px solid rgba(148, 163, 184, 0.2);
+    border-radius: 11px;
+    background: rgba(255, 255, 255, 0.92);
+    overflow: hidden;
+  }
+  body[data-bw-view="reports"] #reportSafeTransfer .reports-safe-stats__tile{
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    padding: 8px 12px;
+    border: none;
+    border-radius: 0;
+    box-shadow: none;
+    background: transparent;
+  }
+  body[data-bw-view="reports"] #reportSafeTransfer .reports-safe-stats__tile + .reports-safe-stats__tile{
+    border-top: 1px solid rgba(148, 163, 184, 0.16);
+  }
+  body[data-bw-view="reports"] #reportSafeTransfer .reports-safe-stats__amount{
+    margin-top: 0;
+    font-size: 1.05rem;
+  }
+  body[data-bw-view="reports"] #reportSafeTransfer .reports-safe-transfer-insight{
+    margin: 0 0 8px;
+    padding: 9px 11px;
+  }
+  body[data-bw-view="reports"] #reportSafeTransfer .reports-safe-transfer-insight__lead{
+    margin-bottom: 6px;
+  }
+  body[data-bw-view="reports"] #reportSafeTransfer .projection-chart-wrap--short:not(.projection-chart-wrap--compact-empty){
+    height: 200px;
+  }
+  body[data-bw-view="reports"] #reportSafeTransfer .reports-safe-transfer-context{
+    grid-template-columns: 1fr;
+    gap: 6px;
+  }
+  body[data-bw-view="reports"] #reportSafeTransfer .reports-safe-transfer-context__card{
+    padding: 8px 10px;
+  }
+
+  /* Risk Calendar: seven columns that fit a phone, with legible dates and balances. */
+  body[data-bw-view="reports"] #reportRiskHeatmap .reports-risk-dow-row{
+    gap: 4px;
+    padding: 0;
+    letter-spacing: 0.02em;
+  }
+  body[data-bw-view="reports"] #reportRiskHeatmap .reports-risk-grid{
+    gap: 4px;
+    row-gap: 12px;
+  }
+  body[data-bw-view="reports"] #reportRiskHeatmap .reports-risk-pad{
+    aspect-ratio: auto;
+    min-height: 46px;
+  }
+  body[data-bw-view="reports"] #reportRiskHeatmap .reports-risk-cell{
+    aspect-ratio: auto;
+    min-height: 46px;
+    min-width: 0;
+    padding: 5px 1px 4px;
+    gap: 2px;
+    border-radius: 8px;
+  }
+  body[data-bw-view="reports"] #reportRiskHeatmap .reports-risk-cell__b{
+    max-width: 100%;
+    overflow: hidden;
+    font-size: 10.5px;
+    letter-spacing: -0.03em;
+    white-space: nowrap;
+    font-variant-numeric: tabular-nums;
+  }
+  body[data-bw-view="reports"] #reportRiskHeatmap .reports-risk-cell__d{
+    font-size: 10.5px;
+    color: rgba(15, 23, 42, 0.7);
+  }
+  body[data-bw-view="reports"] #reportRiskHeatmap .reports-risk-cell__risk-mark{
+    top: 2px;
+    left: 2px;
+    width: 10px;
+    height: 10px;
+  }
+  body[data-bw-view="reports"] #reportRiskHeatmap .reports-risk-cell__risk-mark::after{
+    font-size: 7px;
+  }
+  /* "Safe again" cannot fit a phone-width day; it becomes a green dot, explained in the day details. */
+  body[data-bw-view="reports"] #reportRiskHeatmap .reports-risk-cell__recovery-pill{
+    top: 3px;
+    right: 3px;
+    width: 7px;
+    height: 7px;
+    padding: 0;
+    font-size: 0;
+    background: #22c55e;
+    border: none;
+  }
+
+  /* Recurring Expenses: compact totals; each bill reads as two short lines. */
+  body[data-bw-view="reports"] #reportObligations .reports-ob-summary{
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 6px;
+    margin-bottom: 8px;
+  }
+  body[data-bw-view="reports"] #reportObligations .reports-ob-card{
+    min-width: 0;
+    padding: 7px 10px 8px;
+  }
+  body[data-bw-view="reports"] #reportObligations .reports-ob-card:first-child{
+    grid-column: 1 / -1;
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 10px;
+  }
+  body[data-bw-view="reports"] #reportObligations .reports-ob-card__k{
+    margin-bottom: 1px;
+    font-size: 0.72rem;
+  }
+  body[data-bw-view="reports"] #reportObligations .reports-ob-card__big{
+    font-size: 15px;
+  }
+  body[data-bw-view="reports"] #reportObligations .reports-ob-card__sub{
+    font-size: 11.5px;
+    overflow-wrap: anywhere;
+  }
+  body[data-bw-view="reports"] #reportObligations .reports-table--obligations,
+  body[data-bw-view="reports"] #reportObligations .reports-table--obligations tbody,
+  body[data-bw-view="reports"] #reportObligations .reports-table--obligations tfoot{
+    display: block;
+    width: 100%;
+  }
+  body[data-bw-view="reports"] #reportObligations .reports-table--obligations thead{
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+  body[data-bw-view="reports"] #reportObligations .reports-obligation-group-head,
+  body[data-bw-view="reports"] #reportObligations .reports-obligation-group-head th{
+    display: block;
+  }
+  body[data-bw-view="reports"] #reportObligations .reports-obligation-group-head th{
+    padding: 10px 2px 2px;
+  }
+  body[data-bw-view="reports"] #reportObligations .reports-obligation-row{
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    grid-template-areas:
+      "desc desc amt"
+      "freq next est";
+    column-gap: 8px;
+    row-gap: 2px;
+    padding: 8px 2px;
+    border-bottom: 1px solid rgba(17, 24, 39, 0.06);
+  }
+  body[data-bw-view="reports"] #reportObligations .reports-obligation-row > td{
+    min-width: 0;
+    padding: 0;
+    border: none;
+    background: transparent;
+  }
+  body[data-bw-view="reports"] #reportObligations .reports-obligation-desc{
+    grid-area: desc;
+    font-size: 0.86rem;
+    font-weight: 600;
+    color: rgba(15, 23, 42, 0.9);
+  }
+  body[data-bw-view="reports"] #reportObligations .reports-obligation-row .reports-obligation-amt{
+    grid-area: amt;
+    align-self: start;
+    font-size: 0.86rem;
+    font-weight: 650;
+    white-space: nowrap;
+  }
+  body[data-bw-view="reports"] #reportObligations .reports-obligation-freq,
+  body[data-bw-view="reports"] #reportObligations .reports-obligation-next,
+  body[data-bw-view="reports"] #reportObligations .reports-obligation-row .reports-ob-est{
+    font-size: 0.75rem;
+    font-weight: 500;
+    color: rgba(71, 85, 105, 0.9);
+    white-space: nowrap;
+  }
+  body[data-bw-view="reports"] #reportObligations .reports-obligation-freq{
+    grid-area: freq;
+  }
+  body[data-bw-view="reports"] #reportObligations .reports-obligation-next{
+    grid-area: next;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  body[data-bw-view="reports"] #reportObligations .reports-obligation-next::before{
+    content: "· Due ";
+  }
+  body[data-bw-view="reports"] #reportObligations .reports-obligation-row .reports-ob-est{
+    grid-area: est;
+    text-align: right;
+  }
+  body[data-bw-view="reports"] #reportObligations .reports-obligation-row .reports-ob-est::after{
+    content: "/mo";
+  }
+  body[data-bw-view="reports"] #reportObligations .reports-obligation-subtotal,
+  body[data-bw-view="reports"] #reportObligations .reports-obligation-grand{
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 10px;
+  }
+  body[data-bw-view="reports"] #reportObligations .reports-obligation-subtotal td,
+  body[data-bw-view="reports"] #reportObligations .reports-obligation-grand td{
+    padding: 7px 2px;
+    border: none;
+  }
+
+  /* What If? keeps its own interactive design; only spacing and the five range presets adapt. */
+  body[data-bw-view="reports"] #reportWhatIf .reports-whatif__panel{
+    padding: 12px 12px 10px;
+  }
+  body[data-bw-view="reports"] #reportWhatIf .reports-whatif__panel-head{
+    margin-bottom: 10px;
+  }
+  body[data-bw-view="reports"] #reportWhatIf .reports-whatif__results{
+    margin-top: 14px;
+    padding-top: 12px;
+  }
+  body[data-bw-view="reports"] #reportWhatIf .reports-whatif__range{
+    width: 100%;
+  }
+  body[data-bw-view="reports"] #reportWhatIf .reports-horizon{
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 4px;
+  }
+  body[data-bw-view="reports"] #reportWhatIf .reports-horizon__btn{
+    padding: 6px 2px;
+    font-size: 12.5px;
+    white-space: normal;
+  }
+  body[data-bw-view="reports"] #reportWhatIf .reports-whatif__range-text{
+    white-space: normal;
+  }
+  body[data-bw-view="reports"] #reportWhatIf .reports-whatif__state{
+    padding: 16px 12px;
+  }
+}
+
+@media (max-width: 400px){
+  /* "30 days" under the report's direction; screen readers still hear "Next 30 days". */
+  body[data-bw-view="reports"] #reportsViewPanel .reports-horizon__dir{
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+  body[data-bw-view="reports"] #reportCashTiming .reports-ie-download__txt{
+    display: none;
+  }
+  body[data-bw-view="reports"] #reportTxnBreakdown .reports-tb-flow__btn{
+    padding: 6px 1px;
+    font-size: 12px;
+  }
+}
+
+@media (max-width: 360px){
+  body[data-bw-view="reports"] .reports-mobile-nav__inner{
+    gap: 8px;
+    padding-left: 10px;
+  }
+  body[data-bw-view="reports"] .reports-mobile-nav__select{
+    padding-right: 32px;
+    background-position: right 10px center;
+  }
+  body[data-bw-view="reports"] #reportRiskHeatmap .reports-risk-cell__b{
+    font-size: 9.75px;
+  }
+}
+
+/* ==========================================================================
    Reports sidebar = report navigation only (presentation and visibility only).
    Cash Health (with Needs review and Reconciliation inside it) and Monthly Cash Flow are hidden
    while Reports is active. Visibility follows body[data-bw-view], so switching top-level pages
