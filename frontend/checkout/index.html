@@ -37,7 +37,7 @@
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
-    <link rel="stylesheet" href="../styles.css?v=990" />
+    <link rel="stylesheet" href="../styles.css?v=991" />
   </head>
   <body class="checkout-page plans-page plans-page--polished">
     <a class="skip-link" href="#main-content">Skip to main content</a>
@@ -71,7 +71,7 @@
             </nav>
             <a href="/login.html" class="top-nav__logout" id="homeLoginLink">Log in</a>
             <button type="button" class="top-nav__logout" id="homeLogoutBtn">Log Out</button>
-            <a href="/calendar/" class="top-nav__logout" id="checkoutNavCta">Back to Forecast</a>
+            <a href="/calendar/" class="top-nav__logout" id="checkoutNavCta"><span class="checkout-nav-cta__full">Back to Forecast</span><span class="checkout-nav-cta__short" aria-hidden="true">← Forecast</span></a>
           </div>
         </div>
       </div>
@@ -431,7 +431,9 @@
 
         if (cta) {
           if (accessToken()) {
-            cta.textContent = "Back to Forecast";
+            cta.innerHTML =
+              '<span class="checkout-nav-cta__full">Back to Forecast</span>' +
+              '<span class="checkout-nav-cta__short" aria-hidden="true">← Forecast</span>';
             cta.href = forecastUrl();
           } else {
             cta.textContent = "Log in";

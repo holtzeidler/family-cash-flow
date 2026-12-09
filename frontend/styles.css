@@ -38653,6 +38653,62 @@ body[data-bw-view] #sidebarBodyMonth .total--net .v.danger{
 }
 
 /* ==========================================================================
+   Plans and checkout header on phones (presentation only).
+   ========================================================================== */
+.checkout-nav-cta__short{
+  display: none;
+}
+@media (max-width: 860px){
+  /* The logo scales down to fit beside the actions instead of running under them. */
+  body.plans-page .top-nav .top-nav__inner.top-nav__inner--simple{
+    grid-template-columns: minmax(0, 1fr) auto;
+    column-gap: 8px;
+  }
+  body.plans-page .top-nav .top-nav__inner.top-nav__inner--simple .top-nav__title{
+    min-width: 0;
+    padding-left: 2px;
+  }
+  body.plans-page .top-nav .app-title--logo{
+    flex: 1 1 auto;
+    min-width: 0;
+  }
+  body.plans-page .top-nav .app-title--logo > a{
+    display: flex;
+    box-sizing: border-box;
+    width: 100%;
+    padding: 4px 6px 4px 2px;
+  }
+  body.plans-page .top-nav .app-title--logo .app-logo{
+    width: 100%;
+    min-width: 0;
+  }
+  body.plans-page .top-nav .top-nav__actions{
+    flex-shrink: 0;
+  }
+  body.plans-page .top-nav .top-nav__actions > .top-nav__logout{
+    white-space: nowrap;
+  }
+  /* Checkout flow: the logo and one action. Site menu and Log Out stay on desktop. */
+  body.checkout-page .top-nav .top-nav__actions > .public-nav,
+  body.checkout-page .top-nav #homeLogoutBtn,
+  body.checkout-page .top-nav #homeLoginLink{
+    display: none !important;
+  }
+  body.checkout-page #checkoutNavCta .checkout-nav-cta__full{
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    margin: -1px;
+    overflow: hidden;
+    clip: rect(0, 0, 0, 0);
+    white-space: nowrap;
+  }
+  body.checkout-page #checkoutNavCta .checkout-nav-cta__short{
+    display: inline;
+  }
+}
+
+/* ==========================================================================
    Reports empty states (every width) and the phone Reports layout.
    ========================================================================== */
 /* Empty reports: a short message in place of a blank chart or a $0 table, at every width. */
