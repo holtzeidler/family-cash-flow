@@ -62,6 +62,10 @@ function el(tag) {
     },
     getContext: () => ({}),
     querySelectorAll: () => e.children,
+    selectionStart: null,
+    setSelectionRange(a) {
+      e.selectionStart = a;
+    },
   };
   return e;
 }
@@ -112,7 +116,7 @@ function setup(opts) {
   const calls = [];
   const pending = [];
   const env = {
-    document: { getElementById: (id) => els[id] || null },
+    document: { getElementById: (id) => els[id] || null, activeElement: null },
     window: { BwWhatIf: W },
     state: { activeFamilyId: 1, accounts: [] },
     calendarMode: { value: "both" },
@@ -232,6 +236,90 @@ const todayIso = (() => {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 })();
 const lastChart = (t) => t.charts[t.charts.length - 1];
+const todayLabel = W.fmtDate(todayIso, Number(todayIso.slice(0, 4)));
+
+// The expense marker's text, drawn by the chart plugin onto a recording canvas.
+function markerText(t) {
+  const plugin = lastChart(t).config.plugins.find((p) => p.id === "bwWhatIfMarker");
+  const drawn = [];
+  const noop = () => {};
+  const ctx = { save: noop, restore: noop, beginPath: noop, moveTo: noop, lineTo: noop, stroke: noop, setLineDash: noop, rect: noop, fill: noop };
+  ctx.measureText = () => ({ width: 60 });
+  ctx.fillText = (s) => drawn.push(s);
+  plugin.afterDatasetsDraw({ ctx, chartArea: { left: 0, right: 600, top: 0, bottom: 300 }, scales: { x: { getPixelForValue: () => 100 } } });
+  return drawn.join("");
+}
+
+// One keystroke applied the way a browser does before "input" fires: the selection is replaced, the caret moves,
+// and the event carries its inputType. `sel` is [start, end]; without it the caret stays where it was.
+function key(input, k, sel) {
+  const v = input.value;
+  const at = input.selectionStart == null ? v.length : input.selectionStart;
+  let [s, e] = sel || [at, at];
+  let inputType = "insertText";
+  if (k === "Backspace") {
+    if (s === e) s = Math.max(0, s - 1);
+    inputType = "deleteContentBackward";
+    k = "";
+  } else if (k === "Delete") {
+    if (s === e) e = Math.min(v.length, e + 1);
+    inputType = "deleteContentForward";
+    k = "";
+  }
+  input.value = v.slice(0, s) + k + v.slice(e);
+  input.selectionStart = s + k.length;
+  input.fire("input", { target: input, inputType });
+}
+const typeKeys = (input, text, sel) => [...text].forEach((ch, i) => key(input, ch, i === 0 ? sel : undefined));
+const selectAll = (input) => [0, input.value.length];
+
+// What is on screen right now: cards, takeaway, the dashed line, the marker and the chart's accessible name.
+function view(t) {
+  const ch = lastChart(t);
+  const scen = ch && !ch.destroyed ? ch.config.data.datasets.find((d) => d.label === "With expense") : null;
+  return {
+    cards: t.els.whatIfStats.hidden ? [] : [...t.els.whatIfStats.innerHTML.matchAll(/reports-kpi__value">([^<]*)</g)].map((m) => m[1]),
+    takeaway: t.els.whatIfTakeaway.hidden ? "" : t.els.whatIfTakeaway.textContent,
+    line: scen ? scen.data[0] : null,
+    marker: scen ? markerText(t) : "",
+    aria: t.els.whatIfChartCanvas.attrs["aria-label"],
+    loading: !t.els.whatIfState.hidden && /Loading/.test(t.els.whatIfState.innerHTML),
+  };
+}
+
+// Every part of the result matches an expense of `cents` paid today against a flat `balance`.
+function expectScenario(t, cents, why, balance) {
+  const left = (balance == null ? 1000 : balance) * 100 - cents;
+  const v = view(t);
+  assert.strictEqual(v.loading, false, `${why}: no loading state`);
+  assert.strictEqual(v.cards[1], W.fmtCents(left), `${why}: lowest balance with expense`);
+  assert.ok(v.takeaway.startsWith(`A ${W.fmtCents(cents)} expense on ${todayLabel} would leave ${W.fmtCents(left)} that day.`), `${why}: ${v.takeaway}`);
+  assert.strictEqual(v.line, left / 100, `${why}: dashed line`);
+  assert.strictEqual(v.marker, `${W.fmtCents(-cents)} · ${todayLabel}`, `${why}: marker`);
+  assert.strictEqual(v.aria, `Chart comparing your current forecast with a ${W.fmtCents(cents)} expense on ${todayLabel}`, `${why}: chart label`);
+}
+
+// Only the current forecast: no cards, takeaway, dashed line or marker left over from an earlier amount.
+function expectBaselineOnly(t, why) {
+  const v = view(t);
+  assert.deepStrictEqual(v.cards, [], `${why}: no cards`);
+  assert.strictEqual(v.takeaway, "", `${why}: no takeaway`);
+  assert.strictEqual(v.line, null, `${why}: no dashed line`);
+  assert.strictEqual(v.marker, "", `${why}: no marker`);
+  assert.strictEqual(v.aria, "Chart of your current forecast", why);
+  assert.strictEqual(t.els.whatIfHorizonNote.hidden, true, why);
+  assert.strictEqual(t.els.whatIfChartWrap.hidden, false, `${why}: the forecast stays drawn`);
+}
+
+async function loaded(opts) {
+  const t = setup(opts);
+  t.api.activateWhatIfReport();
+  await flush();
+  await flush();
+  assert.strictEqual(t.api.baseline.status, "ready");
+  t.env.document.activeElement = t.els.whatIfAmount;
+  return t;
+}
 
 (async () => {
   // 1. Defaults, then activation loads the baseline once through the cached month requests.
@@ -279,7 +367,7 @@ const lastChart = (t) => t.charts[t.charts.length - 1];
     c = lastChart(t);
     assert.deepStrictEqual(c.config.data.datasets.map((d) => d.label), ["Current forecast", "With expense", "Preferred buffer"]);
     assert.strictEqual(t.els.whatIfState.hidden, true, "the invitation goes away once the scenario is valid");
-    assert.strictEqual(t.els.whatIfChartCanvas.attrs["aria-label"], "Chart comparing your current forecast with the what-if scenario");
+    assert.strictEqual(t.els.whatIfChartCanvas.attrs["aria-label"], `Chart comparing your current forecast with a $200.00 expense on ${todayLabel}`);
     assert.ok(/With expense/.test(t.els.whatIfLegend.innerHTML), "legend adds the hypothetical line");
     const cur = c.config.data.datasets[0];
     assert.strictEqual(cur.borderColor, "rgba(11, 61, 46, 0.94)", "current forecast is solid green");
@@ -299,24 +387,24 @@ const lastChart = (t) => t.charts[t.charts.length - 1];
     assert.strictEqual((statsHtml.match(/class="reports-kpi /g) || []).length, 3, "three compact cards");
     assert.ok(/\$300\.00/.test(statsHtml), statsHtml);
     assert.strictEqual(t.els.whatIfTakeaway.hidden, false);
-    assert.strictEqual(t.els.whatIfTakeaway.textContent, "Your balance would stay above your preferred buffer.");
+    assert.strictEqual(t.els.whatIfTakeaway.textContent, `A $200.00 expense on ${todayLabel} would leave $800.00 that day. Your balance would stay above your preferred buffer.`);
     assert.ok(t.els.whatIfTakeaway.className.includes("--good"));
     assert.strictEqual(t.els.whatIfHorizonNote.hidden, false);
     assert.ok(/^Based on your forecast through /.test(t.els.whatIfHorizonNote.textContent), "the evaluated horizon is stated");
-    assert.ok(/\{ id: "bwWhatIfMarker"|bwWhatIfMarker/.test(sliceFn("drawWhatIfChart")) && /`Expense · \$\{/.test(sliceFn("drawWhatIfChart")), "marker reads Expense · date");
+    assert.strictEqual(markerText(t), `\u2212$200.00 · ${todayLabel}`, "the marker names the amount and the date");
     assert.ok(t.charts.slice(0, -1).every((x) => x.destroyed), "previous chart instances are destroyed");
 
     typeInto(t.els.whatIfAmount, "900");
     assert.ok(t.els.whatIfTakeaway.className.includes("--warn"));
-    assert.strictEqual(t.els.whatIfTakeaway.textContent, "This expense would take your balance below your preferred buffer.");
+    assert.strictEqual(t.els.whatIfTakeaway.textContent, `A $900.00 expense on ${todayLabel} would leave $100.00 that day. This would take your balance below your preferred buffer.`);
     assert.ok(/>Shortfall vs\. preferred buffer</.test(t.els.whatIfStats.innerHTML) && />\$400\.00</.test(t.els.whatIfStats.innerHTML), "shortfall against the buffer");
     assert.ok(/reports-kpi--calm[\s\S]*Current lowest[\s\S]*reports-kpi--warn[\s\S]*Lowest balance with expense/.test(t.els.whatIfStats.innerHTML), "each lowest balance is coloured by its own status");
     typeInto(t.els.whatIfAmount, "500");
     assert.ok(/>Shortfall vs\. preferred buffer</.test(t.els.whatIfStats.innerHTML) && />\$0\.00</.test(t.els.whatIfStats.innerHTML) && /Exactly at your \$500\.00 buffer/.test(t.els.whatIfStats.innerHTML), "exactly at the buffer");
-    assert.strictEqual(t.els.whatIfTakeaway.textContent, "This expense would bring your balance down to exactly your preferred buffer.");
+    assert.strictEqual(t.els.whatIfTakeaway.textContent, `A $500.00 expense on ${todayLabel} would leave $500.00 that day. This would bring your balance down to exactly your preferred buffer.`);
     typeInto(t.els.whatIfAmount, "1500");
     assert.ok(t.els.whatIfTakeaway.className.includes("--bad"));
-    assert.strictEqual(t.els.whatIfTakeaway.textContent, "This expense would make your balance negative.");
+    assert.strictEqual(t.els.whatIfTakeaway.textContent, `A $1,500.00 expense on ${todayLabel} would leave \u2212$500.00 that day. This would make your balance negative.`);
     assert.ok(/reports-kpi--risk[\s\S]*Lowest balance with expense/.test(t.els.whatIfStats.innerHTML));
 
     // Commas appear while typing, decimals stay as typed, and the amount evaluated is unchanged.
@@ -427,6 +515,207 @@ const lastChart = (t) => t.charts[t.charts.length - 1];
     forecastOnly(t, "after Reset");
     assert.strictEqual(lastChart(t).config.data.labels.length, 90, "back to Next 90 days");
     assert.deepStrictEqual(lastChart(t).config.data.datasets[0].data, initial.config.data.datasets[0].data, "the original forecast, unchanged");
+  }
+
+  // 4b. An existing scenario can be edited again and again without Reset, Enter, leaving the field or any button:
+  // every keystroke recalculates the cards, takeaway, dashed line and marker from the cached baseline.
+  {
+    const t = await loaded();
+    const amt = t.els.whatIfAmount;
+    const requests = t.calls.length;
+
+    // Repeated changes, increasing and decreasing.
+    typeKeys(amt, "200");
+    expectScenario(t, 20000, "first amount");
+    const steps = [["350", 35000], ["1000", 100000], ["250", 25000], ["5000", 500000], ["50", 5000], ["1250.75", 125075]];
+    for (const [typed, cents] of steps) {
+      typeKeys(amt, typed, selectAll(amt));
+      expectScenario(t, cents, `changed to ${typed}`);
+    }
+    assert.strictEqual(amt.value, "1,250.75", "grouped as typed");
+
+    // Selecting the whole amount and replacing it, one keystroke at a time.
+    key(amt, "8", selectAll(amt));
+    assert.strictEqual(amt.value, "8");
+    expectScenario(t, 800, "whole amount replaced by one digit");
+    key(amt, "0");
+    expectScenario(t, 8000, "second digit");
+    key(amt, "0");
+    key(amt, "0");
+    assert.strictEqual(amt.value, "8,000");
+    expectScenario(t, 800000, "fourth digit adds the comma");
+
+    // Editing individual digits of a comma-formatted amount.
+    typeKeys(amt, "12500", selectAll(amt));
+    assert.strictEqual(amt.value, "12,500");
+    key(amt, "Backspace", [2, 2]);
+    assert.deepStrictEqual([amt.value, amt.selectionStart], ["1,500", 1], "deleting the 2 regroups and keeps the caret by the 1");
+    expectScenario(t, 150000, "middle digit removed");
+    key(amt, "Backspace", [2, 2]);
+    assert.deepStrictEqual([amt.value, amt.selectionStart], ["500", 0], "Backspace just after a comma removes the digit before it");
+    expectScenario(t, 50000, "digit before the comma removed");
+    typeKeys(amt, "12500", selectAll(amt));
+    key(amt, "Delete", [2, 2]);
+    assert.strictEqual(amt.value, "1,200", "Delete just before a comma removes the digit after it");
+    expectScenario(t, 120000, "forward delete");
+    key(amt, "9", [2, 3]);
+    assert.strictEqual(amt.value, "1,900", "one selected digit replaced");
+    expectScenario(t, 190000, "replaced digit");
+    key(amt, "7", [1, 1]);
+    assert.deepStrictEqual([amt.value, amt.selectionStart], ["17,900", 2], "inserted digit regroups; the caret follows it");
+    expectScenario(t, 1790000, "inserted digit");
+    key(amt, "Backspace", [amt.value.length, amt.value.length]);
+    expectScenario(t, 179000, "last digit removed");
+
+    // Clearing restores the forecast alone immediately; entering again brings the scenario straight back.
+    key(amt, "Backspace", selectAll(amt));
+    assert.strictEqual(amt.value, "");
+    expectBaselineOnly(t, "cleared");
+    assert.strictEqual(t.els.whatIfHint.hidden, true, "no instruction banner after clearing");
+    key(amt, "4");
+    expectScenario(t, 400, "re-entered first digit");
+    key(amt, "0");
+    key(amt, "0");
+    expectScenario(t, 40000, "re-entered");
+
+    // Invalid or incomplete amounts never leave the previous result on screen.
+    for (const bad of ["12x", ".", "0", "0.00", "1.2.3", "-50"]) {
+      typeKeys(amt, "300", selectAll(amt));
+      expectScenario(t, 30000, `before ${bad}`);
+      amt.value = bad;
+      amt.selectionStart = bad.length;
+      amt.fire("input", { target: amt, inputType: "insertFromPaste" });
+      expectBaselineOnly(t, `invalid ${bad}`);
+    }
+    typeKeys(amt, "300", selectAll(amt));
+    expectScenario(t, 30000, "valid again");
+
+    // Rapid successive input: each keystroke is evaluated in order and the last one wins, with no extra requests.
+    key(amt, "Backspace", selectAll(amt));
+    let expected = "";
+    for (const ch of "987654.32") {
+      key(amt, ch);
+      expected += ch;
+      const cents = W.parseAmount(expected).cents;
+      expectScenario(t, cents, `rapid ${expected}`);
+    }
+    assert.strictEqual(amt.value, "987,654.32");
+    for (let i = 0; i < 40; i++) typeKeys(amt, String(100 + i * 7), selectAll(amt));
+    expectScenario(t, (100 + 39 * 7) * 100, "after 40 rapid replacements");
+    assert.strictEqual(t.calls.length, requests, "amount changes never request the forecast again");
+  }
+
+  // 4c. After the out-of-range recovery link, the amount keeps driving the scenario.
+  {
+    const t = await loaded();
+    const amt = t.els.whatIfAmount;
+    const requests = t.calls.length;
+    typeKeys(amt, "100");
+    t.els.whatIfHorizon.fire("click", { target: { closest: () => t.els.whatIfHorizon.children[0] } });
+    t.els.whatIfDate.value = W.addDays(todayIso, 45);
+    t.els.whatIfDate.fire("input");
+    assert.strictEqual(t.api.range, "60", "a later date moves to the shortest range that includes it");
+    t.els.whatIfHorizon.fire("click", { target: { closest: () => t.els.whatIfHorizon.children[0] } });
+    assert.ok(/data-whatif-extend="60"/.test(t.els.whatIfHint.innerHTML), "the recovery link is offered");
+    expectBaselineOnly(t, "date outside the range");
+    typeKeys(amt, "999", selectAll(amt));
+    expectBaselineOnly(t, "amount changes while out of range still show no stale result");
+    t.els.reportWhatIf.fire("click", { target: { closest: (s) => (s === "[data-whatif-extend]" ? { getAttribute: () => "60" } : null) } });
+    assert.strictEqual(t.api.range, "60");
+    const day45 = W.fmtDate(W.addDays(todayIso, 45), Number(todayIso.slice(0, 4)));
+    const afterLink = (cents) => {
+      const v = view(t);
+      assert.ok(v.takeaway.startsWith(`A ${W.fmtCents(cents)} expense on ${day45} would leave ${W.fmtCents(100000 - cents)} that day.`), v.takeaway);
+      assert.strictEqual(v.cards[1], W.fmtCents(100000 - cents));
+      assert.strictEqual(v.marker, `${W.fmtCents(-cents)} · ${day45}`);
+    };
+    afterLink(99900);
+    for (const [typed, cents] of [["250", 25000], ["1,500", 150000], ["75", 7500]]) {
+      typeKeys(amt, typed, selectAll(amt));
+      afterLink(cents);
+    }
+    key(amt, "Backspace", selectAll(amt));
+    expectBaselineOnly(t, "cleared after the link");
+    typeKeys(amt, "60");
+    afterLink(6000);
+    assert.strictEqual(t.calls.length, requests, "all inside the loaded 90 days");
+  }
+
+  // 4d. Mobile keyboards: events without an inputType, replacement text from suggestions, word deletion, a pasted
+  // amount with symbols, no caret position, and edits while the field isn't focused all recalculate the same way.
+  {
+    const t = await loaded();
+    const amt = t.els.whatIfAmount;
+    const requests = t.calls.length;
+    const fire = (value, inputType, caret) => {
+      amt.value = value;
+      amt.selectionStart = caret === undefined ? value.length : caret;
+      amt.fire("input", inputType ? { target: amt, inputType } : { target: amt });
+    };
+    fire("2500", null);
+    assert.strictEqual(amt.value, "2,500", "formatted without an inputType");
+    expectScenario(t, 250000, "no inputType");
+    fire("1200", "insertReplacementText");
+    expectScenario(t, 120000, "suggestion replaces the value");
+    fire("", "deleteWordBackward", 0);
+    expectBaselineOnly(t, "long-press delete clears it");
+    fire("$ 1 250", "insertFromPaste");
+    assert.strictEqual(amt.value, "1,250");
+    expectScenario(t, 125000, "pasted with symbols");
+    fire("640", "insertText", null);
+    expectScenario(t, 64000, "no caret position reported");
+    t.env.document.activeElement = null;
+    fire("3200", "insertReplacementText", 1);
+    assert.strictEqual(amt.value, "3,200");
+    assert.strictEqual(amt.selectionStart, 1, "the caret is only moved while focused");
+    expectScenario(t, 320000, "updated while not focused");
+    t.env.document.activeElement = amt;
+    amt.fire("blur");
+    assert.strictEqual(amt.value, "3,200");
+    key(amt, "Backspace", [amt.value.length, amt.value.length]);
+    expectScenario(t, 32000, "editing again after the keyboard closed");
+    assert.strictEqual(t.calls.length, requests);
+  }
+
+  // 4e. A background reload of the same forecast (other reports trigger these) keeps the results on screen and
+  // evaluating while it runs, then recalculates the current amount with the new data. An older response never
+  // replaces a newer one, and a different family or mode still waits for its own forecast.
+  {
+    const t = await loaded();
+    const amt = t.els.whatIfAmount;
+    typeKeys(amt, "200");
+    expectScenario(t, 20000, "before the reload");
+    t.env.hold = true;
+    t.env.balance = 1500;
+    const older = t.api.refreshWhatIfReport();
+    await flush();
+    const olderCalls = t.pending.splice(0);
+    expectScenario(t, 20000, "reload in flight: results stay");
+    typeKeys(amt, "300", selectAll(amt));
+    expectScenario(t, 30000, "still recalculating during the reload");
+    t.env.balance = 2000;
+    const newer = t.api.refreshWhatIfReport();
+    await flush();
+    const newerCalls = t.pending.splice(0);
+    typeKeys(amt, "450", selectAll(amt));
+    expectScenario(t, 45000, "two reloads in flight");
+    newerCalls.forEach((p) => p.run());
+    await newer;
+    expectScenario(t, 45000, "newer data applied to the current amount", 2000);
+    olderCalls.forEach((p) => p.run());
+    await older;
+    expectScenario(t, 45000, "the older response is ignored", 2000);
+    typeKeys(amt, "700", selectAll(amt));
+    expectScenario(t, 70000, "edits after the reload", 2000);
+    // A reload for another mode cannot reuse this forecast.
+    t.env.calendarMode.value = "projected";
+    const other = t.api.refreshWhatIfReport();
+    await flush();
+    assert.strictEqual(view(t).loading, true, "another mode waits for its own forecast");
+    assert.deepStrictEqual(view(t).cards, []);
+    t.pending.splice(0).forEach((p) => p.run());
+    await other;
+    expectScenario(t, 70000, "the new mode's forecast", 2000);
   }
 
   // 5. A newer scenario load always wins over an older, slower one.

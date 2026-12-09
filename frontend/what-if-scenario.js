@@ -289,8 +289,9 @@
 
   // ---- one concise takeaway ----------------------------------------------------------------------
   /**
-   * The consequence only: the cards already show the balances and dates. The verified-balance reset is
-   * kept because it explains why the expense stops lowering the forecast on a later day.
+   * Always names the amount, the payment date and the balance left that day, so the text follows every change
+   * to the inputs even when the lowest balance doesn't move; then the consequence for the lowest balance. The
+   * verified-balance reset is kept because it explains why the expense stops lowering the forecast on a later day.
    */
   function takeaway(ctx) {
     var B = ctx.bufferCents;
@@ -300,49 +301,57 @@
     var s0 = bufferState(base.cents, B);
     var s1 = bufferState(scen.cents, B);
     var floor = hasBuffer ? "your preferred buffer" : "$0";
+    var lead =
+      "A " + fmtCents(ctx.amountCents) + " expense on " + fmtDate(ctx.payIso, ctx.refYear) + " would leave " + fmtCents(ctx.afterPayCents) + " that day";
     var text;
     var tone;
 
     if (scen.cents === base.cents) {
+      text = lead + "; your lowest balance stays " + fmtCents(base.cents) + " on " + fmtDate(base.date, ctx.refYear) + ".";
       if (s0 === "negative") {
-        text = "Your current forecast already projects a negative balance. This expense wouldn\u2019t lower your lowest balance.";
+        text += " Your current forecast already projects a negative balance.";
         tone = "bad";
       } else if (s0 === "below") {
-        text = "Your forecast already dips below your preferred buffer. This expense doesn\u2019t lower your lowest balance.";
+        text += " That\u2019s already below your preferred buffer.";
         tone = "warn";
-      } else if (s0 === "at" || s0 === "zero") {
-        text = "Your balance already reaches " + floor + ". This expense doesn\u2019t lower your lowest balance.";
+      } else if (s0 === "at") {
+        text += " That\u2019s exactly your preferred buffer.";
+        tone = "warn";
+      } else if (s0 === "zero") {
+        text += " That\u2019s exactly $0.";
         tone = "warn";
       } else {
-        text = "Your balance stays above " + floor + ". This expense doesn\u2019t change your lowest balance.";
         tone = "good";
       }
-    } else if (s0 === "negative") {
-      text = "Your current forecast already projects a negative balance. This expense would increase the shortfall by " + fmtCents(base.cents - scen.cents) + ".";
-      tone = "bad";
-    } else if (s0 === "below") {
-      if (s1 === "negative") {
-        text = "Your forecast already dips below your preferred buffer. This expense would make your balance negative.";
-        tone = "bad";
-      } else {
-        text = "Your forecast already dips below your preferred buffer. This expense would take it " + fmtCents(base.cents - scen.cents) + " further below.";
-        tone = "warn";
-      }
-    } else if (s1 === "negative") {
-      text = "This expense would make your balance negative.";
-      tone = "bad";
-    } else if (s1 === "below") {
-      text = "This expense would take your balance below your preferred buffer.";
-      tone = "warn";
-    } else if (s1 === "at") {
-      text = "This expense would bring your balance down to exactly your preferred buffer.";
-      tone = "warn";
-    } else if (s1 === "zero") {
-      text = "This expense would bring your balance down to exactly $0.";
-      tone = "warn";
     } else {
-      text = "Your balance would stay above " + floor + ".";
-      tone = "good";
+      text = lead + ". ";
+      if (s0 === "negative") {
+        text += "Your current forecast already projects a negative balance, and this expense would increase the shortfall by " + fmtCents(base.cents - scen.cents) + ".";
+        tone = "bad";
+      } else if (s0 === "below") {
+        if (s1 === "negative") {
+          text += "Your forecast already dips below your preferred buffer, and this expense would make your balance negative.";
+          tone = "bad";
+        } else {
+          text += "Your forecast already dips below your preferred buffer, and this expense would take it " + fmtCents(base.cents - scen.cents) + " further below.";
+          tone = "warn";
+        }
+      } else if (s1 === "negative") {
+        text += "This would make your balance negative.";
+        tone = "bad";
+      } else if (s1 === "below") {
+        text += "This would take your balance below your preferred buffer.";
+        tone = "warn";
+      } else if (s1 === "at") {
+        text += "This would bring your balance down to exactly your preferred buffer.";
+        tone = "warn";
+      } else if (s1 === "zero") {
+        text += "This would bring your balance down to exactly $0.";
+        tone = "warn";
+      } else {
+        text += "Your balance would stay above " + floor + ".";
+        tone = "good";
+      }
     }
 
     if (ctx.cutoffDate) {
@@ -447,9 +456,14 @@
     );
     out.series = applied.points;
     var gap = bufferCents != null ? scenarioLow.cents - bufferCents : null;
+    var afterPay = null;
+    for (var k = 0; k < applied.points.length; k++) {
+      if (applied.points[k].date === pay) afterPay = applied.points[k].scenario;
+    }
     out.result = {
       amountCents: amount.cents,
       payIso: pay,
+      afterPayCents: afterPay,
       baseLow: baseLow,
       scenarioLow: scenarioLow,
       bufferCents: bufferCents,
@@ -460,6 +474,9 @@
       takeaway: takeaway({
         startIso: range.startIso,
         endIso: range.endIso,
+        amountCents: amount.cents,
+        payIso: pay,
+        afterPayCents: afterPay,
         baseLow: baseLow,
         scenarioLow: scenarioLow,
         bufferCents: bufferCents,

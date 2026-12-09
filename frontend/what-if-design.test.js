@@ -66,11 +66,17 @@ const fmtDay = (iso) => W.fmtDate(iso, 2026);
 // Takeaway never blames the expense for a shortfall that already existed.
 {
   const already = run([-20000, -20000], "50", 1200).result.takeaway.text;
-  assert.ok(/^Your current forecast already projects a negative balance. This expense would increase the shortfall by \$50.00.$/.test(already), already);
+  assert.strictEqual(
+    already,
+    "A $50.00 expense on Dec 8 would leave \u2212$250.00 that day. Your current forecast already projects a negative balance, and this expense would increase the shortfall by $50.00."
+  );
   const same = run([-20000, 100000], "50", 1200, W.addDays(todayIso, 1)).result.takeaway.text;
-  assert.strictEqual(same, "Your current forecast already projects a negative balance. This expense wouldn\u2019t lower your lowest balance.");
+  assert.strictEqual(
+    same,
+    "A $50.00 expense on Dec 9 would leave $950.00 that day; your lowest balance stays \u2212$200.00 on Dec 8. Your current forecast already projects a negative balance."
+  );
   const fresh = run([200000], "2500", 1200).result.takeaway;
-  assert.ok(/This expense would make your balance negative/.test(fresh.text) && fresh.tone === "bad");
+  assert.ok(/This would make your balance negative/.test(fresh.text) && fresh.tone === "bad");
   for (const amt of ["100", "800", "1000", "2500"]) {
     assert.ok(!/afford|safe to|guarantee/i.test(run([200000], amt, 1200).result.takeaway.text));
   }

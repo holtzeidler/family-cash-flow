@@ -29328,6 +29328,8 @@ function activateWhatIfReport() {
  * Check subscription access, then load the authoritative baseline through the same cached
  * calendar-month-daily requests the Balance Trendline uses. At least Next 90 days is loaded so the
  * shorter ranges are slices of it; 6 and 12 months load only when chosen. A newer load always wins.
+ * A reload for the same family, mode and day keeps the loaded baseline, so the inputs go on evaluating
+ * against it instead of the results disappearing behind "Loading" (other reports reload this one often).
  */
 async function refreshWhatIfReport() {
   const e = whatIfEls();
@@ -29339,7 +29341,10 @@ async function refreshWhatIfReport() {
   const todayIso = toISODate(new Date());
   const loadId = W.rangeIndex(whatIfRange) > W.rangeIndex(W.DEFAULT_RANGE) ? whatIfRange : W.DEFAULT_RANGE;
   const full = W.rangeFor(todayIso, getFamilyEarliestStartingBalanceIso(), loadId);
-  whatIfBaseline = { status: "loading", rows: [], fid, mode, todayIso, throughIso: "" };
+  const prev = whatIfBaseline;
+  if (!(prev.status === "ready" && prev.fid === fid && prev.mode === mode && prev.todayIso === todayIso)) {
+    whatIfBaseline = { status: "loading", rows: [], fid, mode, todayIso, throughIso: "" };
+  }
   renderWhatIfReport();
   let billing = null;
   try {
@@ -29623,7 +29628,8 @@ function drawWhatIfChart(ev) {
   const span = Math.max(800, hi - lo);
 
   const expenseIdx = hasScenario ? labels.indexOf(ev.result.payIso) : -1;
-  const markerLabel = `Expense · ${W.fmtDate(hasScenario ? ev.result.payIso : "", startYear)}`;
+  const expenseDay = hasScenario ? W.fmtDate(ev.result.payIso, startYear) : "";
+  const markerLabel = hasScenario ? `${W.fmtCents(-ev.result.amountCents)} · ${expenseDay}` : "";
   const markerPlugin = {
     id: "bwWhatIfMarker",
     afterDatasetsDraw(chart) {
@@ -29662,7 +29668,9 @@ function drawWhatIfChart(ev) {
 
   e.canvas.setAttribute(
     "aria-label",
-    hasScenario ? "Chart comparing your current forecast with the what-if scenario" : "Chart of your current forecast"
+    hasScenario
+      ? `Chart comparing your current forecast with a ${W.fmtCents(ev.result.amountCents)} expense on ${expenseDay}`
+      : "Chart of your current forecast"
   );
   const ctx2d = e.canvas.getContext("2d");
   if (!ctx2d) return;

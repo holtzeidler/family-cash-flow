@@ -156,7 +156,8 @@ assert.strictEqual(W.baselineFromRows(flat("2026-03-01", 100, 30), "2026-03-01",
   assert.strictEqual(r.result.gapCents, 30000, "$300.00 above the $500 buffer");
   assert.strictEqual(r.result.scenarioState, "above");
   assert.strictEqual(r.result.takeaway.tone, "good");
-  assert.strictEqual(r.result.takeaway.text, "Your balance would stay above your preferred buffer.");
+  assert.strictEqual(r.result.afterPayCents, 80000, "the balance left on the payment day");
+  assert.strictEqual(r.result.takeaway.text, "A $200.00 expense on Dec 20 would leave $800.00 that day. Your balance would stay above your preferred buffer.");
   assert.strictEqual(r.result.horizonNote, "Based on your forecast through Mar 7, 2027. Later activity isn\u2019t included.");
   assert.ok(!/afford/i.test(r.result.takeaway.text), "never says an expense is affordable");
   // The scenario series only changes from the payment date on.
@@ -172,7 +173,7 @@ assert.strictEqual(W.baselineFromRows(flat("2026-03-01", 100, 30), "2026-03-01",
   assert.strictEqual(r.result.gapCents, 0);
   assert.strictEqual(r.result.scenarioState, "at");
   assert.strictEqual(r.result.takeaway.tone, "warn");
-  assert.strictEqual(r.result.takeaway.text, "This expense would bring your balance down to exactly your preferred buffer.");
+  assert.strictEqual(r.result.takeaway.text, "A $500.00 expense on Dec 10 would leave $500.00 that day. This would bring your balance down to exactly your preferred buffer.");
 }
 
 // ---- 3. Falls below the buffer, and goes negative -----------------------------------------------------------
@@ -182,13 +183,13 @@ assert.strictEqual(W.baselineFromRows(flat("2026-03-01", 100, 30), "2026-03-01",
   assert.strictEqual(below.result.gapCents, -10001);
   assert.strictEqual(below.result.scenarioState, "below");
   assert.strictEqual(below.result.takeaway.tone, "warn");
-  assert.strictEqual(below.result.takeaway.text, "This expense would take your balance below your preferred buffer.");
+  assert.strictEqual(below.result.takeaway.text, "A $600.01 expense on Dec 10 would leave $399.99 that day. This would take your balance below your preferred buffer.");
 
   const neg = run({ amountRaw: "1,000.01", payIso: "2026-12-10" });
   assert.strictEqual(neg.result.scenarioLow.cents, -1);
   assert.strictEqual(neg.result.scenarioState, "negative");
   assert.strictEqual(neg.result.takeaway.tone, "bad");
-  assert.strictEqual(neg.result.takeaway.text, "This expense would make your balance negative.");
+  assert.strictEqual(neg.result.takeaway.text, "A $1,000.01 expense on Dec 10 would leave \u2212$0.01 that day. This would make your balance negative.");
 }
 
 // ---- 4. Existing shortfalls are not blamed on the hypothetical expense ---------------------------------------
@@ -202,14 +203,20 @@ assert.strictEqual(W.baselineFromRows(flat("2026-03-01", 100, 30), "2026-03-01",
   assert.strictEqual(after.result.baseLow.cents, -20000);
   assert.strictEqual(after.result.scenarioLow.cents, -20000);
   assert.strictEqual(after.result.takeaway.tone, "bad");
-  assert.strictEqual(after.result.takeaway.text, "Your current forecast already projects a negative balance. This expense wouldn\u2019t lower your lowest balance.");
+  assert.strictEqual(
+    after.result.takeaway.text,
+    "A $50.00 expense on Jan 5, 2027 would leave $950.00 that day; your lowest balance stays \u2212$200.00 on Dec 15. Your current forecast already projects a negative balance."
+  );
   assert.strictEqual(after.result.baseState, "negative");
 
   // Paid on the existing lowest day: the shortfall deepens by the full amount.
   const onLow = run({ rows: data, amountRaw: "50", payIso: "2026-12-15" });
   assert.strictEqual(onLow.result.scenarioLow.cents, -25000);
   assert.strictEqual(onLow.result.scenarioLow.date, "2026-12-15");
-  assert.strictEqual(onLow.result.takeaway.text, "Your current forecast already projects a negative balance. This expense would increase the shortfall by $50.00.");
+  assert.strictEqual(
+    onLow.result.takeaway.text,
+    "A $50.00 expense on Dec 15 would leave \u2212$250.00 that day. Your current forecast already projects a negative balance, and this expense would increase the shortfall by $50.00."
+  );
 
   // Paid after the low point: only an expense large enough to create a lower point later on changes it.
   const later = run({ rows: data, amountRaw: "1,000", payIso: "2027-01-05" });
@@ -217,12 +224,18 @@ assert.strictEqual(W.baselineFromRows(flat("2026-03-01", 100, 30), "2026-03-01",
   const deeper = run({ rows: data, amountRaw: "1,500", payIso: "2027-01-05" });
   assert.strictEqual(deeper.result.scenarioLow.cents, -50000);
   assert.strictEqual(deeper.result.scenarioLow.date, "2027-01-05", "the new lowest day moves to the payment");
-  assert.strictEqual(deeper.result.takeaway.text, "Your current forecast already projects a negative balance. This expense would increase the shortfall by $300.00.");
+  assert.strictEqual(
+    deeper.result.takeaway.text,
+    "A $1,500.00 expense on Jan 5, 2027 would leave \u2212$500.00 that day. Your current forecast already projects a negative balance, and this expense would increase the shortfall by $300.00."
+  );
 
   // Paid before the low point: worsens the existing shortfall, and says so separately.
   const before = run({ rows: data, amountRaw: "50", payIso: "2026-12-10" });
   assert.strictEqual(before.result.scenarioLow.cents, -25000);
-  assert.strictEqual(before.result.takeaway.text, "Your current forecast already projects a negative balance. This expense would increase the shortfall by $50.00.");
+  assert.strictEqual(
+    before.result.takeaway.text,
+    "A $50.00 expense on Dec 10 would leave $950.00 that day. Your current forecast already projects a negative balance, and this expense would increase the shortfall by $50.00."
+  );
   assert.strictEqual(before.result.takeaway.tone, "bad");
 
   // Already below the buffer (not negative): existing risk first, the added impact second.
@@ -230,17 +243,35 @@ assert.strictEqual(W.baselineFromRows(flat("2026-03-01", 100, 30), "2026-03-01",
   const w = run({ rows: dips, amountRaw: "100", payIso: "2026-12-09" });
   assert.strictEqual(w.result.baseState, "below");
   assert.strictEqual(w.result.scenarioState, "below");
-  assert.strictEqual(w.result.takeaway.text, "Your forecast already dips below your preferred buffer. This expense would take it $100.00 further below.");
+  assert.strictEqual(
+    w.result.takeaway.text,
+    "A $100.00 expense on Dec 9 would leave $900.00 that day. Your forecast already dips below your preferred buffer, and this expense would take it $100.00 further below."
+  );
   assert.strictEqual(w.result.takeaway.tone, "warn");
   const unchangedBelow = run({ rows: dips, amountRaw: "100", payIso: "2027-01-10" });
-  assert.strictEqual(unchangedBelow.result.takeaway.text, "Your forecast already dips below your preferred buffer. This expense doesn\u2019t lower your lowest balance.");
+  assert.strictEqual(
+    unchangedBelow.result.takeaway.text,
+    "A $100.00 expense on Jan 10, 2027 would leave $900.00 that day; your lowest balance stays $300.00 on Dec 18. That\u2019s already below your preferred buffer."
+  );
   assert.strictEqual(unchangedBelow.result.takeaway.tone, "warn");
   const toNeg = run({ rows: dips, amountRaw: "400", payIso: "2026-12-09" });
   assert.strictEqual(toNeg.result.scenarioState, "negative");
-  assert.strictEqual(toNeg.result.takeaway.text, "Your forecast already dips below your preferred buffer. This expense would make your balance negative.");
+  assert.strictEqual(
+    toNeg.result.takeaway.text,
+    "A $400.00 expense on Dec 9 would leave $600.00 that day. Your forecast already dips below your preferred buffer, and this expense would make your balance negative."
+  );
   assert.strictEqual(toNeg.result.takeaway.tone, "bad");
-  // The takeaway states the consequence only; the cards carry the balances and dates.
-  [w, toNeg, onLow, before].forEach((x) => assert.ok(!/Dec \d|Jan \d|lowest \u2212?\$/.test(x.result.takeaway.text), x.result.takeaway.text));
+  // Every takeaway opens with the amount, the payment date and the balance left that day.
+  [w, toNeg, onLow, before, after, unchangedBelow].forEach((x) => {
+    const lead = `A ${W.fmtCents(x.result.amountCents)} expense on ${W.fmtDate(x.result.payIso, 2026)} would leave ${W.fmtCents(x.result.afterPayCents)} that day`;
+    assert.ok(x.result.takeaway.text.startsWith(lead), x.result.takeaway.text);
+  });
+
+  // The lowest balance doesn't move here, yet every amount still changes the text: the inputs are never invisible.
+  const texts = ["100", "250", "999.99"].map((a) => run({ rows: data, amountRaw: a, payIso: "2027-01-05" }));
+  texts.forEach((x) => assert.strictEqual(x.result.scenarioLow.cents, -20000, "same lowest balance"));
+  assert.strictEqual(new Set(texts.map((x) => x.result.takeaway.text)).size, 3, "a different takeaway for each amount");
+  assert.ok(texts[1].result.takeaway.text.startsWith("A $250.00 expense on Jan 5, 2027 would leave $750.00 that day;"), texts[1].result.takeaway.text);
 }
 
 // ---- 5. Different dates and amounts: the lowest point follows the payment -------------------------------------------
@@ -418,10 +449,10 @@ assert.strictEqual(W.baselineFromRows(flat("2026-03-01", 100, 30), "2026-03-01",
   assert.strictEqual(none.result.bufferCents, null);
   assert.strictEqual(none.result.gapCents, null);
   assert.strictEqual(none.result.scenarioState, "above_zero");
-  assert.strictEqual(none.result.takeaway.text, "Your balance would stay above $0.");
+  assert.strictEqual(none.result.takeaway.text, "A $300.00 expense on Dec 8 would leave $700.00 that day. Your balance would stay above $0.");
   const toZero = run({ amountRaw: "1000", payIso: TODAY, bufferNumber: null });
   assert.strictEqual(toZero.result.scenarioState, "zero");
-  assert.strictEqual(toZero.result.takeaway.text, "This expense would bring your balance down to exactly $0.");
+  assert.strictEqual(toZero.result.takeaway.text, "A $1,000.00 expense on Dec 8 would leave $0.00 that day. This would bring your balance down to exactly $0.");
   assert.strictEqual(toZero.result.takeaway.tone, "warn");
   assert.strictEqual(run({ amountRaw: "300", bufferNumber: 0 }).result.bufferCents, null, "a $0 buffer counts as not set");
   assert.ok(/negative/.test(run({ amountRaw: "1500", bufferNumber: null }).result.takeaway.text));
@@ -434,27 +465,37 @@ assert.strictEqual(W.baselineFromRows(flat("2026-03-01", 100, 30), "2026-03-01",
   const same = run({ rows: atBuffer, amountRaw: "100", payIso: "2026-12-14" });
   assert.strictEqual(same.result.baseState, "at");
   assert.strictEqual(same.result.scenarioLow.cents, 50000, "the exact-buffer day stays the lowest");
-  assert.ok(same.result.takeaway.text.startsWith("Your balance already reaches your preferred buffer. This expense doesn\u2019t lower your lowest balance."), same.result.takeaway.text);
+  assert.ok(
+    same.result.takeaway.text.startsWith(
+      "A $100.00 expense on Dec 14 would leave $900.00 that day; your lowest balance stays $500.00 on Dec 13. That\u2019s exactly your preferred buffer."
+    ),
+    same.result.takeaway.text
+  );
   assert.ok(/verified balance on Dec 20 resets the forecast/.test(same.result.takeaway.text));
   assert.strictEqual(same.result.takeaway.tone, "warn");
   const under = run({ rows: atBuffer, amountRaw: "0.01", payIso: TODAY });
   assert.strictEqual(under.result.scenarioState, "below");
-  assert.ok(under.result.takeaway.text.startsWith("This expense would take your balance below your preferred buffer. Your verified balance on Dec 20"), under.result.takeaway.text);
+  assert.ok(
+    under.result.takeaway.text.startsWith(
+      "A $0.01 expense on Dec 8 would leave $999.99 that day. This would take your balance below your preferred buffer. Your verified balance on Dec 20"
+    ),
+    under.result.takeaway.text
+  );
 
   // Zero balance, no buffer: reaching $0 is a warning; going below it is negative.
   const zero = rows(TODAY, Array.from({ length: 90 }, (_, i) => (i === 3 ? 0 : 400)));
   const z = run({ rows: zero, amountRaw: "50", payIso: "2026-12-20", bufferNumber: null });
   assert.strictEqual(z.result.baseState, "zero");
-  assert.strictEqual(z.result.takeaway.text, "Your balance already reaches $0. This expense doesn\u2019t lower your lowest balance.");
+  assert.strictEqual(z.result.takeaway.text, "A $50.00 expense on Dec 20 would leave $350.00 that day; your lowest balance stays $0.00 on Dec 11. That\u2019s exactly $0.");
   const zNeg = run({ rows: zero, amountRaw: "50", payIso: TODAY, bufferNumber: null });
   assert.strictEqual(zNeg.result.scenarioState, "negative");
-  assert.strictEqual(zNeg.result.takeaway.text, "This expense would make your balance negative.");
+  assert.strictEqual(zNeg.result.takeaway.text, "A $50.00 expense on Dec 8 would leave $350.00 that day. This would make your balance negative.");
 
   // Healthy and unchanged: the payment lands after the lowest days, on a much higher balance.
   const healthy = rows(TODAY, Array.from({ length: 90 }, (_, i) => (i < 10 ? 800 : 2000)));
   const h = run({ rows: healthy, amountRaw: "100", payIso: "2026-12-18" });
   assert.strictEqual(h.result.baseLow.cents, h.result.scenarioLow.cents);
-  assert.strictEqual(h.result.takeaway.text, "Your balance stays above your preferred buffer. This expense doesn\u2019t change your lowest balance.");
+  assert.strictEqual(h.result.takeaway.text, "A $100.00 expense on Dec 18 would leave $1,900.00 that day; your lowest balance stays $800.00 on Dec 8.");
   assert.strictEqual(h.result.takeaway.tone, "good");
 }
 
@@ -465,7 +506,10 @@ assert.strictEqual(W.baselineFromRows(flat("2026-03-01", 100, 30), "2026-03-01",
   const worse = run({ rows: rows(TODAY, dollars), amountRaw: "2,000", payIso: "2026-12-12" });
   assert.strictEqual(worse.result.baseLow.cents, -100000);
   assert.strictEqual(worse.result.scenarioLow.cents, -300000);
-  assert.strictEqual(worse.result.takeaway.text, "Your current forecast already projects a negative balance. This expense would increase the shortfall by $2,000.00.");
+  assert.strictEqual(
+    worse.result.takeaway.text,
+    "A $2,000.00 expense on Dec 12 would leave \u2212$500.00 that day. Your current forecast already projects a negative balance, and this expense would increase the shortfall by $2,000.00."
+  );
   assert.strictEqual(worse.result.takeaway.tone, "bad");
   // Only part of the amount deepens the low when the payment falls after it and recovers less: the figure is the real change.
   const partial = run({ rows: rows(TODAY, Array.from({ length: 90 }, (_, i) => (i === 5 ? -1000 : i > 30 ? 500 : 1500))), amountRaw: "2,000", payIso: "2027-01-20" });
