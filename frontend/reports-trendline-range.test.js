@@ -362,7 +362,7 @@ const minus = (iso, n) => probe.api.isoAddDays(iso, -n);
 for (const page of ["reports", "calendar", "transactions", "settings", "reimbursements"]) {
   const file = path.join(__dirname, page, "index.html");
   if (!fs.existsSync(file)) continue;
-  const html = fs.readFileSync(file, "utf8");
+  const html = fs.readFileSync(file, "utf8").replace(/<span class="reports-horizon__dir">(Next|Past) <\/span>/g, "$1 ");
   const trendBar = html.slice(html.indexOf('id="chartStart"') - 1400, html.indexOf('id="chartStart"'));
   for (const n of [30, 60, 90]) {
     assert.ok(trendBar.includes(`data-report-days="${n}">Next ${n} days<`), `${page}: Trendline Next ${n} days`);
