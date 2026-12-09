@@ -28,7 +28,7 @@ function flat(startIso, dollars, n) {
 function run(over) {
   return W.evaluate(
     Object.assign(
-      { rows: flat(TODAY, 1000, 90), todayIso: TODAY, earliestIso: "2026-01-01", days: 90, amountRaw: "", payIso: TODAY, bufferNumber: 500 },
+      { rows: flat(TODAY, 1000, 90), todayIso: TODAY, earliestIso: "2026-01-01", range: "90", amountRaw: "", payIso: TODAY, bufferNumber: 500 },
       over
     )
   );
@@ -55,18 +55,59 @@ assert.strictEqual(W.moneyToCents("n/a"), null);
 assert.strictEqual(W.fmtCents(123456), "$1,234.56");
 assert.strictEqual(W.fmtCents(-5), "\u2212$0.05");
 assert.strictEqual(W.fmtCents(100000000), "$1,000,000.00");
+// Entered amounts are grouped with commas, cents kept exactly as typed.
+assert.strictEqual(W.formatAmountInput("1250"), "1,250");
+assert.strictEqual(W.formatAmountInput("1250.5"), "1,250.50");
+assert.strictEqual(W.formatAmountInput("1250.00"), "1,250.00");
+assert.strictEqual(W.formatAmountInput("1250."), "1,250.00");
+assert.strictEqual(W.formatAmountInput("$1000000"), "1,000,000");
+assert.strictEqual(W.formatAmountInput("1,2,5,0"), "1,250", "stray commas are regrouped");
+assert.strictEqual(W.formatAmountInput(".05"), "0.05");
+assert.strictEqual(W.formatAmountInput("999"), "999");
+["", "abc", "0", "-5", "1.234"].forEach((raw) => assert.strictEqual(W.formatAmountInput(raw), raw, `left as typed: ${raw}`));
+["1,250.50", "12,345", "1,000,000.99"].forEach((v) => assert.strictEqual(W.formatAmountInput(v), v, "formatting is idempotent"));
+["1250.5", "1000000", "7.07"].forEach((raw) =>
+  assert.strictEqual(W.parseAmount(W.formatAmountInput(raw)).cents, W.parseAmount(raw).cents, "formatting never changes the amount")
+);
 
 // ---- calendar-day windows ---------------------------------------------------------------------------
-assert.deepStrictEqual(W.rangeFor("2026-12-08", "2026-01-01", 90), { startIso: "2026-12-08", endIso: "2027-03-07", days: 90 });
-assert.deepStrictEqual(W.rangeFor("2026-12-08", "2026-01-01", 30), { startIso: "2026-12-08", endIso: "2027-01-06", days: 30 });
-assert.strictEqual(W.rangeFor("2026-12-08", "2026-01-01", 45).days, 90, "unknown horizon falls back to 90");
+const span = (r) => [r.startIso, r.endIso, r.id, r.days];
+assert.deepStrictEqual(span(W.rangeFor("2026-12-08", "2026-01-01", "90")), ["2026-12-08", "2027-03-07", "90", 90]);
+assert.deepStrictEqual(span(W.rangeFor("2026-12-08", "2026-01-01", "30")), ["2026-12-08", "2027-01-06", "30", 30]);
+assert.strictEqual(W.rangeFor("2026-12-08", "2026-01-01", "45").id, "90", "unknown range falls back to Next 90 days");
+assert.strictEqual(W.rangeFor("2026-12-08", "2026-01-01", 30).id, "30", "numeric ids are accepted");
+// Month ranges end the day before the same date N months later.
+assert.deepStrictEqual(span(W.rangeFor("2026-12-08", null, "6m")), ["2026-12-08", "2027-06-07", "6m", 182]);
+assert.deepStrictEqual(span(W.rangeFor("2026-12-08", null, "12m")), ["2026-12-08", "2027-12-07", "12m", 365]);
+assert.strictEqual(W.rangeFor("2027-01-01", null, "12m").days, 365);
+assert.strictEqual(W.rangeFor("2027-03-01", null, "12m").days, 366, "a leap day inside the year is counted");
+assert.strictEqual(W.rangeFor("2027-08-31", null, "6m").endIso, "2028-02-28", "Aug 31 + 6 months clamps to Feb 29, 2028");
+assert.strictEqual(W.rangeFor("2026-08-31", null, "6m").endIso, "2027-02-27", "and to Feb 28 in a common year");
+assert.strictEqual(W.addMonths("2026-01-31", 1), "2026-02-28");
+assert.strictEqual(W.addMonths("2026-11-15", 3), "2027-02-15");
+assert.deepStrictEqual(W.RANGES.map((r) => r.label), ["Next 30 days", "Next 60 days", "Next 90 days", "Next 6 months", "Next 12 months"]);
+assert.strictEqual(W.DEFAULT_RANGE, "90");
+// The shortest range that includes a payment date, at every boundary.
+assert.strictEqual(W.shortestRangeIncluding(TODAY, TODAY), "30");
+assert.strictEqual(W.shortestRangeIncluding(TODAY, "2027-01-06"), "30", "last day of 30");
+assert.strictEqual(W.shortestRangeIncluding(TODAY, "2027-01-07"), "60", "first day after 30");
+assert.strictEqual(W.shortestRangeIncluding(TODAY, "2027-02-05"), "60");
+assert.strictEqual(W.shortestRangeIncluding(TODAY, "2027-02-06"), "90");
+assert.strictEqual(W.shortestRangeIncluding(TODAY, "2027-03-07"), "90");
+assert.strictEqual(W.shortestRangeIncluding(TODAY, "2027-03-08"), "6m");
+assert.strictEqual(W.shortestRangeIncluding(TODAY, "2027-06-07"), "6m");
+assert.strictEqual(W.shortestRangeIncluding(TODAY, "2027-06-08"), "12m");
+assert.strictEqual(W.shortestRangeIncluding(TODAY, "2027-12-07"), "12m");
+assert.strictEqual(W.shortestRangeIncluding(TODAY, "2027-12-08"), "", "nothing past 12 months");
+assert.strictEqual(W.shortestRangeIncluding(TODAY, "2026-12-07"), "", "nothing before the start");
+assert.strictEqual(W.shortestRangeIncluding(TODAY, ""), "");
 // Spring-forward and fall-back never change the count: days are UTC calendar days.
 assert.strictEqual(W.rangeFor("2026-03-01", null, 30).endIso, "2026-03-30");
 assert.strictEqual(W.rangeFor("2026-03-01", null, 90).endIso, "2026-05-29");
 assert.strictEqual(W.rangeFor("2026-10-20", null, 30).endIso, "2026-11-18");
 assert.strictEqual(W.rangeFor("2026-09-15", null, 90).endIso, "2026-12-13");
 // A starting balance still in the future moves the window start (new customers).
-assert.deepStrictEqual(W.rangeFor("2026-12-08", "2026-12-20", 30), { startIso: "2026-12-20", endIso: "2027-01-18", days: 30 });
+assert.deepStrictEqual(span(W.rangeFor("2026-12-08", "2026-12-20", "30")), ["2026-12-20", "2027-01-18", "30", 30]);
 assert.strictEqual(W.baselineFromRows(flat("2026-03-01", 100, 30), "2026-03-01", "2026-03-30").points.length, 30);
 
 // ---- 1. Expense that remains above the buffer ---------------------------------------------------------
@@ -79,7 +120,8 @@ assert.strictEqual(W.baselineFromRows(flat("2026-03-01", 100, 30), "2026-03-01",
   assert.strictEqual(r.result.gapCents, 30000, "$300.00 above the $500 buffer");
   assert.strictEqual(r.result.scenarioState, "above");
   assert.strictEqual(r.result.takeaway.tone, "good");
-  assert.ok(/stays above your preferred buffer through Mar 7/.test(r.result.takeaway.text), r.result.takeaway.text);
+  assert.strictEqual(r.result.takeaway.text, "Your balance would stay above your preferred buffer.");
+  assert.strictEqual(r.result.horizonNote, "Based on your forecast through Mar 7, 2027. Later activity isn\u2019t included.");
   assert.ok(!/afford/i.test(r.result.takeaway.text), "never says an expense is affordable");
   // The scenario series only changes from the payment date on.
   assert.strictEqual(r.series.find((p) => p.date === "2026-12-19").scenario, 100000);
@@ -94,7 +136,7 @@ assert.strictEqual(W.baselineFromRows(flat("2026-03-01", 100, 30), "2026-03-01",
   assert.strictEqual(r.result.gapCents, 0);
   assert.strictEqual(r.result.scenarioState, "at");
   assert.strictEqual(r.result.takeaway.tone, "warn");
-  assert.ok(/exactly to your preferred buffer on Dec 10/.test(r.result.takeaway.text), r.result.takeaway.text);
+  assert.strictEqual(r.result.takeaway.text, "This expense would bring your balance down to exactly your preferred buffer.");
 }
 
 // ---- 3. Falls below the buffer, and goes negative -----------------------------------------------------------
@@ -104,13 +146,13 @@ assert.strictEqual(W.baselineFromRows(flat("2026-03-01", 100, 30), "2026-03-01",
   assert.strictEqual(below.result.gapCents, -10001);
   assert.strictEqual(below.result.scenarioState, "below");
   assert.strictEqual(below.result.takeaway.tone, "warn");
-  assert.ok(/\$100\.01 below your preferred buffer on Dec 10/.test(below.result.takeaway.text), below.result.takeaway.text);
+  assert.strictEqual(below.result.takeaway.text, "This expense would take your balance below your preferred buffer.");
 
   const neg = run({ amountRaw: "1,000.01", payIso: "2026-12-10" });
   assert.strictEqual(neg.result.scenarioLow.cents, -1);
   assert.strictEqual(neg.result.scenarioState, "negative");
   assert.strictEqual(neg.result.takeaway.tone, "bad");
-  assert.ok(/negative on Dec 10, \$0\.01 below \$0/.test(neg.result.takeaway.text), neg.result.takeaway.text);
+  assert.strictEqual(neg.result.takeaway.text, "This expense would make your balance negative.");
 }
 
 // ---- 4. Existing shortfalls are not blamed on the hypothetical expense ---------------------------------------
@@ -124,24 +166,45 @@ assert.strictEqual(W.baselineFromRows(flat("2026-03-01", 100, 30), "2026-03-01",
   assert.strictEqual(after.result.baseLow.cents, -20000);
   assert.strictEqual(after.result.scenarioLow.cents, -20000);
   assert.strictEqual(after.result.takeaway.tone, "bad");
-  assert.ok(/already goes negative/.test(after.result.takeaway.text), after.result.takeaway.text);
-  assert.ok(/doesn.t lower that point/.test(after.result.takeaway.text), after.result.takeaway.text);
+  assert.strictEqual(after.result.takeaway.text, "Your forecast already goes negative. This expense doesn\u2019t lower your lowest balance.");
+  assert.strictEqual(after.result.baseState, "negative");
+
+  // Paid on the existing lowest day: the shortfall deepens by the full amount.
+  const onLow = run({ rows: data, amountRaw: "50", payIso: "2026-12-15" });
+  assert.strictEqual(onLow.result.scenarioLow.cents, -25000);
+  assert.strictEqual(onLow.result.scenarioLow.date, "2026-12-15");
+  assert.strictEqual(onLow.result.takeaway.text, "Your forecast already goes negative. This expense would deepen the shortfall by $50.00.");
+
+  // Paid after the low point: only an expense large enough to create a lower point later on changes it.
+  const later = run({ rows: data, amountRaw: "1,000", payIso: "2027-01-05" });
+  assert.strictEqual(later.result.scenarioLow.cents, -20000, "1,000 - 1,000 = 0 later; the Dec 15 low still leads");
+  const deeper = run({ rows: data, amountRaw: "1,500", payIso: "2027-01-05" });
+  assert.strictEqual(deeper.result.scenarioLow.cents, -50000);
+  assert.strictEqual(deeper.result.scenarioLow.date, "2027-01-05", "the new lowest day moves to the payment");
+  assert.strictEqual(deeper.result.takeaway.text, "Your forecast already goes negative. This expense would deepen the shortfall by $300.00.");
 
   // Paid before the low point: worsens the existing shortfall, and says so separately.
   const before = run({ rows: data, amountRaw: "50", payIso: "2026-12-10" });
   assert.strictEqual(before.result.scenarioLow.cents, -25000);
-  assert.ok(/already goes negative \(lowest \u2212\$200\.00 on Dec 15\)/.test(before.result.takeaway.text), before.result.takeaway.text);
-  assert.ok(/lower the lowest point by \$50\.00, to \u2212\$250\.00/.test(before.result.takeaway.text), before.result.takeaway.text);
+  assert.strictEqual(before.result.takeaway.text, "Your forecast already goes negative. This expense would deepen the shortfall by $50.00.");
+  assert.strictEqual(before.result.takeaway.tone, "bad");
 
   // Already below the buffer (not negative): existing risk first, the added impact second.
   const dips = rows(TODAY, Array.from({ length: 90 }, (_, i) => (i === 10 ? 300 : 1000)));
   const w = run({ rows: dips, amountRaw: "100", payIso: "2026-12-09" });
   assert.strictEqual(w.result.baseState, "below");
   assert.strictEqual(w.result.scenarioState, "below");
-  assert.ok(/already dips \$200\.00 below your preferred buffer \(Dec 18\)\. This expense would take it \$300\.00 below on Dec 18\./.test(w.result.takeaway.text), w.result.takeaway.text);
+  assert.strictEqual(w.result.takeaway.text, "Your forecast already dips below your preferred buffer. This expense would take it $100.00 further below.");
+  assert.strictEqual(w.result.takeaway.tone, "warn");
+  const unchangedBelow = run({ rows: dips, amountRaw: "100", payIso: "2027-01-10" });
+  assert.strictEqual(unchangedBelow.result.takeaway.text, "Your forecast already dips below your preferred buffer. This expense doesn\u2019t lower your lowest balance.");
+  assert.strictEqual(unchangedBelow.result.takeaway.tone, "warn");
   const toNeg = run({ rows: dips, amountRaw: "400", payIso: "2026-12-09" });
   assert.strictEqual(toNeg.result.scenarioState, "negative");
-  assert.ok(/already dips below your preferred buffer/.test(toNeg.result.takeaway.text) && /negative on Dec 18/.test(toNeg.result.takeaway.text), toNeg.result.takeaway.text);
+  assert.strictEqual(toNeg.result.takeaway.text, "Your forecast already dips below your preferred buffer. This expense would make your balance negative.");
+  assert.strictEqual(toNeg.result.takeaway.tone, "bad");
+  // The takeaway states the consequence only; the cards carry the balances and dates.
+  [w, toNeg, onLow, before].forEach((x) => assert.ok(!/Dec \d|Jan \d|lowest \u2212?\$/.test(x.result.takeaway.text), x.result.takeaway.text));
 }
 
 // ---- 5. Different dates and amounts: the lowest point follows the payment -------------------------------------------
@@ -160,29 +223,47 @@ assert.strictEqual(W.baselineFromRows(flat("2026-03-01", 100, 30), "2026-03-01",
   assert.strictEqual(big.result.scenarioState, "below");
 }
 
-// ---- 6. Changing the horizon; expenses outside the selected range -----------------------------------------------------
+// ---- 6. Ranges; expenses outside the selected range ---------------------------------------------------------------------
 {
   const in45 = "2027-01-22"; // day 46 of the forecast
-  const thirty = run({ days: 30, amountRaw: "100", payIso: in45 });
+  const thirty = run({ range: "30", amountRaw: "100", payIso: in45 });
   assert.strictEqual(thirty.status, "after_range");
-  assert.strictEqual(thirty.extendToDays, 60, "prompts for the smallest horizon that includes the date");
-  assert.ok(/ends Jan 6/.test(thirty.hint) && /next 60 days/.test(thirty.hint), thirty.hint);
-  assert.strictEqual(thirty.result, null);
-  const sixty = run({ days: 60, amountRaw: "100", payIso: in45 });
+  assert.strictEqual(thirty.extendTo, "60", "offers the shortest range that includes the date");
+  assert.strictEqual(thirty.hint, "That date is after this range, which ends Jan 6, 2027.", "names the range that applies");
+  assert.strictEqual(thirty.result, null, "never a truncated result");
+  const sixty = run({ range: "60", amountRaw: "100", payIso: in45 });
   assert.strictEqual(sixty.status, "ok");
   assert.strictEqual(sixty.series.length, 60);
-  const ninety = run({ days: 90, amountRaw: "100", payIso: in45 });
+  const ninety = run({ range: "90", amountRaw: "100", payIso: in45 });
   assert.strictEqual(ninety.series.length, 90);
-  assert.ok(/through Mar 7/.test(ninety.result.takeaway.text), "the evaluated horizon is named");
-  const sixtyEnd = run({ days: 60, amountRaw: "100", payIso: "2027-02-05" });
+  assert.ok(/through Mar 7, 2027/.test(ninety.result.horizonNote), "the evaluated horizon is named");
+  const sixtyEnd = run({ range: "60", amountRaw: "100", payIso: "2027-02-05" });
   assert.strictEqual(sixtyEnd.status, "ok", "last day of the 60-day range is included");
-  assert.strictEqual(run({ days: 60, amountRaw: "100", payIso: "2027-02-06" }).status, "after_range");
-  const beyond = run({ days: 90, amountRaw: "100", payIso: "2027-03-08" });
-  assert.strictEqual(beyond.status, "after_range");
-  assert.strictEqual(beyond.extendToDays, null, "nothing beyond 90 days is evaluated");
-  assert.ok(/beyond the 90 days/.test(beyond.hint) && /through Mar 7/.test(beyond.hint), beyond.hint);
-  // Changing the horizon changes only what is evaluated: the same input over a shorter window.
-  assert.strictEqual(run({ days: 30, amountRaw: "100", payIso: "2026-12-20" }).series.length, 30);
+  assert.strictEqual(run({ range: "60", amountRaw: "100", payIso: "2027-02-06" }).status, "after_range");
+  const past90 = run({ range: "90", amountRaw: "100", payIso: "2027-03-08" });
+  assert.strictEqual(past90.status, "after_range");
+  assert.strictEqual(past90.extendTo, "6m");
+  assert.ok(/ends Mar 7, 2027/.test(past90.hint), past90.hint);
+  // Longer ranges evaluate the full window.
+  const year = flat(TODAY, 1000, 365);
+  const six = run({ rows: year, range: "6m", amountRaw: "100", payIso: "2027-03-08" });
+  assert.strictEqual(six.status, "ok");
+  assert.strictEqual(six.series.length, 182);
+  assert.ok(/through Jun 7, 2027/.test(six.result.horizonNote), six.result.horizonNote);
+  const twelve = run({ rows: year, range: "12m", amountRaw: "100", payIso: "2027-12-07" });
+  assert.strictEqual(twelve.status, "ok", "last day of 12 months is included");
+  assert.strictEqual(twelve.series.length, 365);
+  assert.strictEqual(twelve.series[364].scenario, 90000);
+  const beyond = run({ rows: year, range: "12m", amountRaw: "100", payIso: "2027-12-08" });
+  assert.strictEqual(beyond.status, "beyond_max");
+  assert.strictEqual(beyond.extendTo, "");
+  assert.strictEqual(beyond.hint, "That date is beyond the 12 months this report evaluates. Choose a date through Dec 7, 2027.");
+  assert.strictEqual(run({ range: "30", amountRaw: "100", payIso: "2028-01-01" }).status, "beyond_max", "from any range");
+  // A longer range without the rows to cover it is unavailable, never shown as a shorter one.
+  assert.strictEqual(run({ range: "12m", amountRaw: "100", payIso: "2027-01-01" }).status, "unavailable");
+  assert.strictEqual(run({ rows: flat(TODAY, 1000, 364), range: "12m", amountRaw: "100" }).status, "unavailable");
+  // Changing the range changes only what is evaluated: the same input over a shorter window.
+  assert.strictEqual(run({ range: "30", amountRaw: "100", payIso: "2026-12-20" }).series.length, 30);
 }
 
 // ---- 7. New customers with limited forecast history ------------------------------------------------------------------------
@@ -251,7 +332,7 @@ assert.strictEqual(W.baselineFromRows(flat("2026-03-01", 100, 30), "2026-03-01",
   assert.strictEqual(r.series.find((p) => p.date === "2027-01-04").scenario, 70000);
   assert.strictEqual(r.series.find((p) => p.date === "2027-01-05").scenario, 100000, "the verified balance is not lowered");
   assert.strictEqual(r.series[r.series.length - 1].scenario, 100000);
-  assert.ok(/verified balance on Jan 5 resets the forecast/.test(r.result.takeaway.text), r.result.takeaway.text);
+  assert.ok(/verified balance on Jan 5, 2027 resets the forecast/.test(r.result.takeaway.text), r.result.takeaway.text);
   // A verified balance on the payment day itself is treated as taken before the payment.
   const same = rows(TODAY, Array.from({ length: 90 }, () => 1000), [TODAY]);
   const s = run({ rows: same, amountRaw: "300", payIso: TODAY });
@@ -272,7 +353,7 @@ assert.strictEqual(W.baselineFromRows(flat("2026-03-01", 100, 30), "2026-03-01",
   const frozen = deepFreeze(rows(TODAY, Array.from({ length: 90 }, (_, i) => 1000 - i), ["2027-01-05"]));
   const snapshot = JSON.stringify(frozen);
   assert.doesNotThrow(() => run({ rows: frozen, amountRaw: "250.25", payIso: "2026-12-30" }));
-  assert.doesNotThrow(() => run({ rows: frozen, amountRaw: "99999", payIso: "2027-01-01", days: 30 }));
+  assert.doesNotThrow(() => run({ rows: frozen, amountRaw: "99999", payIso: "2027-01-01", range: "30" }));
   assert.strictEqual(JSON.stringify(frozen), snapshot, "baseline rows are never modified");
   // Repeated evaluation is stable: each call builds the scenario from the untouched baseline.
   const a = run({ rows: frozen, amountRaw: "250.25", payIso: "2026-12-30" });
@@ -301,9 +382,44 @@ assert.strictEqual(W.baselineFromRows(flat("2026-03-01", 100, 30), "2026-03-01",
   assert.strictEqual(none.result.bufferCents, null);
   assert.strictEqual(none.result.gapCents, null);
   assert.strictEqual(none.result.scenarioState, "above_zero");
-  assert.ok(/stays above \$0 through Mar 7/.test(none.result.takeaway.text), none.result.takeaway.text);
+  assert.strictEqual(none.result.takeaway.text, "Your balance would stay above $0.");
+  const toZero = run({ amountRaw: "1000", payIso: TODAY, bufferNumber: null });
+  assert.strictEqual(toZero.result.scenarioState, "zero");
+  assert.strictEqual(toZero.result.takeaway.text, "This expense would bring your balance down to exactly $0.");
+  assert.strictEqual(toZero.result.takeaway.tone, "warn");
   assert.strictEqual(run({ amountRaw: "300", bufferNumber: 0 }).result.bufferCents, null, "a $0 buffer counts as not set");
   assert.ok(/negative/.test(run({ amountRaw: "1500", bufferNumber: null }).result.takeaway.text));
+}
+
+// ---- 14. Exact-buffer and zero baselines; unchanged lowest balances ----------------------------------------------------------------
+{
+  // The current forecast already sits exactly on the buffer; a later payment is absorbed by a verified balance first.
+  const atBuffer = rows(TODAY, Array.from({ length: 90 }, (_, i) => (i === 5 ? 500 : 1000)), ["2026-12-20"]);
+  const same = run({ rows: atBuffer, amountRaw: "100", payIso: "2026-12-14" });
+  assert.strictEqual(same.result.baseState, "at");
+  assert.strictEqual(same.result.scenarioLow.cents, 50000, "the exact-buffer day stays the lowest");
+  assert.ok(same.result.takeaway.text.startsWith("Your balance already reaches your preferred buffer. This expense doesn\u2019t lower your lowest balance."), same.result.takeaway.text);
+  assert.ok(/verified balance on Dec 20 resets the forecast/.test(same.result.takeaway.text));
+  assert.strictEqual(same.result.takeaway.tone, "warn");
+  const under = run({ rows: atBuffer, amountRaw: "0.01", payIso: TODAY });
+  assert.strictEqual(under.result.scenarioState, "below");
+  assert.ok(under.result.takeaway.text.startsWith("This expense would take your balance below your preferred buffer. Your verified balance on Dec 20"), under.result.takeaway.text);
+
+  // Zero balance, no buffer: reaching $0 is a warning; going below it is negative.
+  const zero = rows(TODAY, Array.from({ length: 90 }, (_, i) => (i === 3 ? 0 : 400)));
+  const z = run({ rows: zero, amountRaw: "50", payIso: "2026-12-20", bufferNumber: null });
+  assert.strictEqual(z.result.baseState, "zero");
+  assert.strictEqual(z.result.takeaway.text, "Your balance already reaches $0. This expense doesn\u2019t lower your lowest balance.");
+  const zNeg = run({ rows: zero, amountRaw: "50", payIso: TODAY, bufferNumber: null });
+  assert.strictEqual(zNeg.result.scenarioState, "negative");
+  assert.strictEqual(zNeg.result.takeaway.text, "This expense would make your balance negative.");
+
+  // Healthy and unchanged: the payment lands after the lowest days, on a much higher balance.
+  const healthy = rows(TODAY, Array.from({ length: 90 }, (_, i) => (i < 10 ? 800 : 2000)));
+  const h = run({ rows: healthy, amountRaw: "100", payIso: "2026-12-18" });
+  assert.strictEqual(h.result.baseLow.cents, h.result.scenarioLow.cents);
+  assert.strictEqual(h.result.takeaway.text, "Your balance stays above your preferred buffer. This expense doesn\u2019t change your lowest balance.");
+  assert.strictEqual(h.result.takeaway.tone, "good");
 }
 
 console.log("what-if-scenario.test.js ok");

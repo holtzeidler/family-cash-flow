@@ -1,12 +1,23 @@
 // What If? report wiring in app.js, run against a small fake page: inputs update the scenario as they change,
-// the baseline comes only from the cached calendar-month-daily requests, a newer load always wins,
-// Reset restores the defaults, and nothing is ever written.
+// the baseline comes only from the cached calendar-month-daily requests, longer ranges load only when needed,
+// a newer load always wins, Reset restores the defaults, expired access sees a locked state, and nothing is written.
 const assert = require("assert");
 const fs = require("fs");
 const path = require("path");
 const W = require("./what-if-scenario.js");
 
 const app = fs.readFileSync(path.join(__dirname, "app.js"), "utf8");
+const trial = fs.readFileSync(path.join(__dirname, "trial-status-notice.js"), "utf8");
+// The real entitlement rule, shared with every other billing lock in the app.
+const entitlement = new Function(
+  "cachedBillingStatusForActiveFamily",
+  ["isComplimentaryAccessActive", "isBillingWriteLocked"]
+    .map((n) => {
+      const start = trial.indexOf(`function ${n}(`);
+      return trial.slice(start, trial.indexOf("\n}\n", start) + 3);
+    })
+    .join("\n") + "\nreturn { isBillingWriteLocked };"
+)(() => null);
 
 function sliceFn(name, from) {
   const start = app.indexOf(`${from || ""}function ${name}(`);
@@ -61,7 +72,6 @@ function setup(opts) {
     "reportWhatIf",
     "whatIfAmount",
     "whatIfDate",
-    "whatIfDesc",
     "whatIfHorizon",
     "whatIfReset",
     "whatIfRangeText",
@@ -73,12 +83,17 @@ function setup(opts) {
     "whatIfChartCanvas",
     "whatIfChartEmpty",
     "whatIfChartWrap",
+    "whatIfHorizonNote",
+    "whatIfPanel",
+    "whatIfResults",
+    "whatIfLocked",
+    "whatIfChoosePlan",
   ];
   const els = {};
   ids.forEach((id) => (els[id] = el("div")));
-  els.whatIfHorizon.children = [30, 60, 90].map((d) => {
+  els.whatIfHorizon.children = ["30", "60", "90", "6m", "12m"].map((id) => {
     const b = el("button");
-    b.setAttribute("data-whatif-days", d);
+    b.setAttribute("data-whatif-range", id);
     return b;
   });
   els.reportWhatIf.hidden = opts.hidden === true;
@@ -106,6 +121,8 @@ function setup(opts) {
     threshold: opts.threshold === undefined ? 500 : opts.threshold,
     balance: opts.balance == null ? 1000 : opts.balance,
     mode: "ok",
+    billing: opts.billing === undefined ? { entitled: true, phase: "active" } : opts.billing,
+    billingChecks: 0,
   };
 
   const requestCalendarMonthDaily = (fid, mode, ym) => {
@@ -132,7 +149,9 @@ function setup(opts) {
     "calendarMonthDailyDays",
     "whatIfEls",
     "isWhatIfVisible",
-    "setWhatIfDays",
+    "whatIfCurrentRange",
+    "setWhatIfRange",
+    "onWhatIfDateChange",
     "resetWhatIfInputs",
     "wireWhatIfReport",
     "activateWhatIfReport",
@@ -146,7 +165,7 @@ function setup(opts) {
     .map((n) => sliceFn(n, n === "refreshWhatIfReport" ? "async " : ""))
     .join("\n");
   const stateDecl =
-    app.match(/let whatIfDays = 90;[\s\S]*?let whatIfBaseline = [^;]+;/)[0] +
+    app.match(/let whatIfRange = "90";[\s\S]*?let whatIfBaseline = [^;]+;/)[0] +
     "\n" +
     app.match(/const WHAT_IF_UNAVAILABLE_HTML = [^\n]+/)[0] +
     "\n" +
@@ -166,11 +185,14 @@ function setup(opts) {
     "ensureProjectionChartDefaults",
     "formatProjectionTooltipDate",
     "formatProjectionAxisDate",
+    "ensureBillingWriteLockReady",
+    "isBillingWriteLocked",
+    "billingChoosePlanHref",
     `${stateDecl}
      ${src}
      return {
-       wireWhatIfReport, activateWhatIfReport, refreshWhatIfReport, renderWhatIfReport, setWhatIfDays, isWhatIfVisible,
-       get baseline() { return whatIfBaseline; }, get days() { return whatIfDays; }
+       wireWhatIfReport, activateWhatIfReport, refreshWhatIfReport, renderWhatIfReport, setWhatIfRange, isWhatIfVisible,
+       get baseline() { return whatIfBaseline; }, get range() { return whatIfRange; }
      };`
   )(
     env.document,
@@ -186,7 +208,13 @@ function setup(opts) {
     (n) => Number(n).toFixed(2),
     () => {},
     (s) => s,
-    (s) => s
+    (s) => s,
+    () => {
+      env.billingChecks++;
+      return Promise.resolve(env.billing);
+    },
+    entitlement.isBillingWriteLocked,
+    () => "/checkout/?family_id=1"
   );
   return { api, els, charts, calls, pending, env };
 }
@@ -210,13 +238,13 @@ const lastChart = (t) => t.charts[t.charts.length - 1];
     assert.strictEqual(t.els.whatIfAmount.value, "");
     assert.strictEqual(t.els.whatIfDate.value, todayIso, "payment date defaults to today");
     assert.strictEqual(t.els.whatIfDate.min, todayIso, "past dates cannot be picked");
-    assert.strictEqual(t.api.days, 90, "defaults to Next 90 days");
+    assert.strictEqual(t.api.range, "90", "defaults to Next 90 days");
     assert.ok(t.els.whatIfHorizon.children[2].classes.has("is-active"));
     assert.strictEqual(t.calls.length, 0, "wiring alone makes no requests");
 
     t.api.activateWhatIfReport();
     await flush();
-    assert.ok(t.calls.length >= 3 && t.calls.length <= 5, "90 days span 3-4 months");
+    assert.ok(t.calls.length >= 3 && t.calls.length <= 5, "90 days span 3-4 months; longer ranges are not loaded up front");
     t.calls.forEach((c) => assert.deepStrictEqual([c.fid, c.mode], [1, "both"]));
     assert.strictEqual(t.api.baseline.status, "ready");
     assert.ok(/^[A-Z][a-z]{2} \d+ – [A-Z][a-z]{2} \d+, \d{4}$|^[A-Z][a-z]{2} \d+ – [A-Z][a-z]{2} \d+$/.test(t.els.whatIfRangeText.textContent), t.els.whatIfRangeText.textContent);
@@ -249,51 +277,130 @@ const lastChart = (t) => t.charts[t.charts.length - 1];
     const statsHtml = t.els.whatIfStats.innerHTML;
     assert.ok(/Current lowest balance/.test(statsHtml) && /New lowest balance/.test(statsHtml), statsHtml);
     assert.ok(/Remaining headroom/.test(statsHtml) && /Preferred buffer \$500\.00/.test(statsHtml), statsHtml);
+    assert.strictEqual((statsHtml.match(/reports-kpi--calm/g) || []).length, 3, "both lowest balances and the headroom share the healthy colour");
     assert.strictEqual((statsHtml.match(/class="reports-kpi /g) || []).length, 3, "three compact cards");
     assert.ok(/\$300\.00/.test(statsHtml), statsHtml);
     assert.strictEqual(t.els.whatIfTakeaway.hidden, false);
-    assert.ok(/stays above your preferred buffer through/.test(t.els.whatIfTakeaway.textContent));
+    assert.strictEqual(t.els.whatIfTakeaway.textContent, "Your balance would stay above your preferred buffer.");
     assert.ok(t.els.whatIfTakeaway.className.includes("--good"));
+    assert.strictEqual(t.els.whatIfHorizonNote.hidden, false);
+    assert.ok(/^Based on your forecast through /.test(t.els.whatIfHorizonNote.textContent), "the evaluated horizon is stated");
+    assert.ok(/\{ id: "bwWhatIfMarker"|bwWhatIfMarker/.test(sliceFn("drawWhatIfChart")) && /`Expense · \$\{/.test(sliceFn("drawWhatIfChart")), "marker reads Expense · date");
     assert.ok(t.charts.slice(0, -1).every((x) => x.destroyed), "previous chart instances are destroyed");
 
     typeInto(t.els.whatIfAmount, "900");
     assert.ok(t.els.whatIfTakeaway.className.includes("--warn"));
-    assert.ok(/below your preferred buffer/.test(t.els.whatIfTakeaway.textContent));
+    assert.strictEqual(t.els.whatIfTakeaway.textContent, "This expense would take your balance below your preferred buffer.");
+    assert.ok(/>Below preferred buffer</.test(t.els.whatIfStats.innerHTML) && !/Shortfall/.test(t.els.whatIfStats.innerHTML), "gap card is named for the buffer");
+    assert.ok(/reports-kpi--calm[\s\S]*Current lowest[\s\S]*reports-kpi--warn[\s\S]*New lowest/.test(t.els.whatIfStats.innerHTML), "each lowest balance is coloured by its own status");
     typeInto(t.els.whatIfAmount, "1500");
     assert.ok(t.els.whatIfTakeaway.className.includes("--bad"));
-    assert.ok(/negative/.test(t.els.whatIfTakeaway.textContent));
+    assert.strictEqual(t.els.whatIfTakeaway.textContent, "This expense would make your balance negative.");
+    assert.ok(/reports-kpi--risk[\s\S]*New lowest/.test(t.els.whatIfStats.innerHTML));
 
-    // The description is optional and only labels the chart marker.
-    typeInto(t.els.whatIfDesc, "New tires");
-    assert.strictEqual(t.els.whatIfTakeaway.hidden, false);
+    // Commas are added once the amount is entered, not while typing; the scenario is unchanged.
+    typeInto(t.els.whatIfAmount, "1250.5");
+    assert.strictEqual(t.els.whatIfAmount.value, "1250.5", "no reformatting mid-typing");
+    const midTyping = t.els.whatIfStats.innerHTML;
+    t.els.whatIfAmount.fire("blur");
+    assert.strictEqual(t.els.whatIfAmount.value, "1,250.50", "grouped, with cents preserved");
+    typeInto(t.els.whatIfAmount, t.els.whatIfAmount.value);
+    assert.strictEqual(t.els.whatIfStats.innerHTML, midTyping, "the formatted amount evaluates identically");
+    t.els.whatIfAmount.fire("blur");
+    assert.strictEqual(t.els.whatIfAmount.value, "1,250.50", "formatting again changes nothing");
+    typeInto(t.els.whatIfAmount, "12x");
+    t.els.whatIfAmount.fire("blur");
+    assert.strictEqual(t.els.whatIfAmount.value, "12x", "invalid input is left for the customer to fix");
 
-    // 3. Horizon: a date after the range prompts to extend; extending includes it. No new requests.
+    // 3. Ranges. Choosing a shorter range that excludes the date offers the shortest one that includes it;
+    // within the loaded 90 days, range and input changes never refetch.
     typeInto(t.els.whatIfAmount, "100");
     const day45 = W.addDays(todayIso, 45);
     t.els.whatIfDate.value = day45;
     t.els.whatIfDate.fire("change");
+    assert.strictEqual(t.api.range, "90", "a date inside the range keeps it");
     assert.strictEqual(t.els.whatIfStats.hidden, false);
     t.els.whatIfHorizon.fire("click", { target: { closest: () => t.els.whatIfHorizon.children[0] } });
-    assert.strictEqual(t.api.days, 30);
+    assert.strictEqual(t.api.range, "30");
     assert.ok(t.els.whatIfHorizon.children[0].classes.has("is-active") && !t.els.whatIfHorizon.children[2].classes.has("is-active"));
     assert.strictEqual(t.els.whatIfStats.hidden, true, "no results for a date outside the range");
-    assert.ok(/after this range/.test(t.els.whatIfHint.innerHTML), t.els.whatIfHint.innerHTML);
-    const ext = /data-whatif-extend="(\d+)"/.exec(t.els.whatIfHint.innerHTML);
-    assert.ok(ext && ext[1] === "60", "offers the smallest range that includes the date");
+    assert.strictEqual(t.els.whatIfHorizonNote.hidden, true);
+    assert.ok(/after this range, which ends/.test(t.els.whatIfHint.innerHTML), t.els.whatIfHint.innerHTML);
+    const ext = /data-whatif-extend="([^"]+)">([^<]+)</.exec(t.els.whatIfHint.innerHTML);
+    assert.ok(ext && ext[1] === "60" && ext[2] === "Show next 60 days", "offers the smallest range that includes the date");
     assert.strictEqual(t.els.whatIfChartWrap.hidden, true, "no chart for an invalid scenario");
     assert.ok(/Complete your scenario/.test(t.els.whatIfState.innerHTML));
     t.els.reportWhatIf.fire("click", { target: { closest: (s) => (s === "[data-whatif-extend]" ? { getAttribute: () => "60" } : null) } });
-    assert.strictEqual(t.api.days, 60);
+    assert.strictEqual(t.api.range, "60");
     assert.strictEqual(t.els.whatIfStats.hidden, false);
     assert.strictEqual(lastChart(t).config.data.labels.length, 60);
-    assert.strictEqual(t.calls.length, before, "input and horizon changes never refetch");
+    assert.strictEqual(t.calls.length, before, "input and range changes inside the loaded 90 days never refetch");
+
+    // A later payment date extends automatically to the shortest range that includes it.
+    t.els.whatIfDate.value = W.addDays(todayIso, 75);
+    t.els.whatIfDate.fire("change");
+    assert.strictEqual(t.api.range, "90", "day 76 needs Next 90 days");
+    assert.ok(t.els.whatIfHorizon.children[2].classes.has("is-active"));
+    assert.strictEqual(lastChart(t).config.data.labels.length, 90);
+    assert.strictEqual(t.calls.length, before, "still inside the loaded window");
+
+    // Past 90 days: Next 6 months loads, showing "loading" rather than a partial result, then the full range.
+    const day120 = W.addDays(todayIso, 120);
+    t.els.whatIfDate.value = day120;
+    t.els.whatIfDate.fire("change");
+    assert.strictEqual(t.api.range, "6m");
+    assert.strictEqual(t.els.whatIfStats.hidden, true, "nothing is shown while the longer range loads");
+    assert.ok(/Loading your forecast/.test(t.els.whatIfState.innerHTML));
+    await flush();
+    await flush();
+    const six = W.rangeFor(todayIso, "2020-01-01", "6m");
+    assert.strictEqual(t.api.baseline.throughIso, six.endIso);
+    assert.strictEqual(t.els.whatIfStats.hidden, false);
+    assert.strictEqual(lastChart(t).config.data.labels.length, six.days, "the whole 6 months, never truncated");
+    assert.strictEqual(lastChart(t).config.data.labels[six.days - 1], six.endIso);
+    assert.ok(new RegExp(`through ${W.fmtDate(six.endIso, Number(todayIso.slice(0, 4))).replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}\\.`).test(t.els.whatIfHorizonNote.textContent), t.els.whatIfHorizonNote.textContent);
+    const sixMonths = new Set(t.calls.slice(before).map((c) => c.ym));
+    assert.ok(sixMonths.size >= 6 && sixMonths.size <= 8, `6 months span 6-7 months, got ${sixMonths.size}`);
+    const afterSix = t.calls.length;
+
+    // Beyond 12 months: an explanation that names the limit, and no results.
+    const tooFar = W.addDays(todayIso, 400);
+    t.els.whatIfDate.value = tooFar;
+    t.els.whatIfDate.fire("change");
+    assert.strictEqual(t.api.range, "6m", "no range covers it, so the range stays");
+    assert.strictEqual(t.els.whatIfStats.hidden, true);
+    assert.ok(/beyond the 12 months this report evaluates/.test(t.els.whatIfHint.innerHTML), t.els.whatIfHint.innerHTML);
+    assert.strictEqual(t.calls.length, afterSix, "nothing is loaded for a date that can't be evaluated");
+
+    // Inside 12 months: Next 12 months loads in full.
+    t.els.whatIfDate.value = W.addDays(todayIso, 300);
+    t.els.whatIfDate.fire("change");
+    assert.strictEqual(t.api.range, "12m");
+    await flush();
+    await flush();
+    const twelve = W.rangeFor(todayIso, "2020-01-01", "12m");
+    assert.strictEqual(lastChart(t).config.data.labels.length, twelve.days);
+    assert.strictEqual(t.els.whatIfHint.hidden, true);
+    const allMonths = new Set(t.calls.map((c) => c.ym));
+    assert.ok(allMonths.size >= 12 && allMonths.size <= 13, `12 months span 12-13 months, got ${allMonths.size}`);
+
+    // Going back to a shorter range uses what is already loaded.
+    const afterTwelve = t.calls.length;
+    t.els.whatIfDate.value = day45;
+    t.els.whatIfDate.fire("change");
+    assert.strictEqual(t.api.range, "12m", "an earlier date never shrinks the range on its own");
+    t.els.whatIfHorizon.fire("click", { target: { closest: () => t.els.whatIfHorizon.children[1] } });
+    assert.strictEqual(t.api.range, "60");
+    assert.strictEqual(lastChart(t).config.data.labels.length, 60);
+    assert.strictEqual(t.calls.length, afterTwelve, "shorter ranges are slices of the loaded baseline");
 
     // 4. Reset restores every default.
     t.els.whatIfReset.fire("click", { target: t.els.whatIfReset });
     assert.strictEqual(t.els.whatIfAmount.value, "");
-    assert.strictEqual(t.els.whatIfDesc.value, "");
     assert.strictEqual(t.els.whatIfDate.value, todayIso);
-    assert.strictEqual(t.api.days, 90);
+    assert.strictEqual(t.api.range, "90");
+    assert.ok(t.els.whatIfHorizon.children[2].classes.has("is-active") && !t.els.whatIfHorizon.children[4].classes.has("is-active"));
+    assert.strictEqual(t.els.whatIfHorizonNote.hidden, true);
     assert.strictEqual(t.els.whatIfStats.hidden, true);
     assert.strictEqual(t.els.whatIfTakeaway.hidden, true);
     assert.strictEqual(t.els.whatIfChartWrap.hidden, true);
@@ -371,6 +478,67 @@ const lastChart = (t) => t.charts[t.charts.length - 1];
     assert.strictEqual(t2.api.isWhatIfVisible(), false);
   }
 
+  // 8b. Subscription access uses the app's own entitlement rule: the tool for active subscriptions, trials and
+  // complimentary access; a locked invitation for expired trials and inactive subscriptions, with no forecast loaded.
+  {
+    const open = [
+      ["active subscription", { entitled: true, phase: "active", status: "active" }],
+      ["active free trial", { entitled: true, phase: "trial", status: "trialing" }],
+      ["complimentary access", { entitled: false, phase: "complimentary", complimentary_access_active: true }],
+      ["billing status unavailable", null],
+    ];
+    for (const [name, billing] of open) {
+      const t = setup({ billing });
+      t.api.activateWhatIfReport();
+      await flush();
+      await flush();
+      assert.strictEqual(t.els.whatIfLocked.hidden, true, `${name}: not locked`);
+      assert.strictEqual(t.els.whatIfPanel.hidden, false, `${name}: inputs shown`);
+      assert.strictEqual(t.els.whatIfResults.hidden, false, `${name}: results shown`);
+      assert.strictEqual(t.api.baseline.status, "ready", `${name}: forecast loaded`);
+      typeInto(t.els.whatIfAmount, "100");
+      assert.strictEqual(t.els.whatIfStats.hidden, false, `${name}: scenario evaluates`);
+    }
+    const locked = [
+      ["expired trial", { entitled: false, phase: "expired", status: "" }],
+      ["inactive subscription", { entitled: false, phase: "canceled", status: "canceled", stripe_subscription_id: "sub_1" }],
+      ["expired phase without an entitled flag", { phase: "expired" }],
+    ];
+    for (const [name, billing] of locked) {
+      const t = setup({ billing });
+      t.api.activateWhatIfReport();
+      await flush();
+      await flush();
+      assert.strictEqual(t.els.whatIfLocked.hidden, false, `${name}: locked state shown`);
+      assert.strictEqual(t.els.whatIfPanel.hidden, true, `${name}: no inputs`);
+      assert.strictEqual(t.els.whatIfResults.hidden, true, `${name}: no results`);
+      assert.strictEqual(t.els.whatIfChoosePlan.getAttribute("href"), "/checkout/?family_id=1", `${name}: the existing subscription flow`);
+      assert.strictEqual(t.calls.length, 0, `${name}: no forecast requests`);
+      assert.strictEqual(t.charts.length, 0, `${name}: nothing drawn`);
+      typeInto(t.els.whatIfAmount, "100");
+      assert.strictEqual(t.els.whatIfStats.hidden, true, `${name}: typing reveals nothing`);
+      assert.strictEqual(t.els.whatIfLocked.hidden, false);
+    }
+    // Reactivating (a new status on the next load) restores the tool.
+    const t = setup({ billing: { entitled: false, phase: "expired" } });
+    t.api.activateWhatIfReport();
+    await flush();
+    assert.strictEqual(t.els.whatIfLocked.hidden, false);
+    t.env.billing = { entitled: true, phase: "active" };
+    await t.api.refreshWhatIfReport();
+    assert.strictEqual(t.els.whatIfLocked.hidden, true);
+    assert.strictEqual(t.els.whatIfPanel.hidden, false);
+    assert.strictEqual(t.api.baseline.status, "ready");
+    // Access is per family: another family is re-checked rather than inheriting the lock.
+    const f = setup({ billing: { entitled: false, phase: "expired" } });
+    f.api.activateWhatIfReport();
+    await flush();
+    f.env.state.activeFamilyId = 2;
+    f.api.renderWhatIfReport();
+    assert.strictEqual(f.els.whatIfLocked.hidden, true, "a different family is not shown the first family's lock");
+    assert.ok(/Loading your forecast/.test(f.els.whatIfState.innerHTML));
+  }
+
   // 9. Source checks: loading is tied to visibility, and nothing here can write financial data.
   {
     assert.ok(/if \(isWhatIfVisible\(\)\) void refreshWhatIfReport\(\);/.test(sliceFn("renderReportsOperationalPanels")), "reloads only while visible");
@@ -385,15 +553,20 @@ const lastChart = (t) => t.charts[t.charts.length - 1];
   }
 
   // 10. Markup and wording on every page that carries Reports, and the module loads before app.js.
-  ["reports", "calendar", "settings", "transactions"].forEach((page) => {
+  ["reports", "calendar", "settings", "transactions", "reimbursements"].forEach((page) => {
     const html = fs.readFileSync(path.join(__dirname, page, "index.html"), "utf8");
     assert.ok(html.includes('id="reportWhatIf"'), `${page}: What If? card present`);
     assert.ok(html.includes('<h2 class="reports-card__title">What If?</h2>'), `${page}: title`);
     assert.ok(html.includes("See the impact of a purchase before you commit."), `${page}: description`);
     assert.ok(html.includes("Your actual forecast won't change."), `${page}: reassurance`);
-    ["whatIfAmount", "whatIfDate", "whatIfDesc", "whatIfReset"].forEach((id) => assert.ok(html.includes(`id="${id}"`), `${page}: ${id}`));
+    ["whatIfAmount", "whatIfDate", "whatIfReset", "whatIfHorizonNote", "whatIfPanel", "whatIfResults"].forEach((id) => assert.ok(html.includes(`id="${id}"`), `${page}: ${id}`));
+    assert.ok(!/whatIfDesc|Description \(optional\)/.test(html), `${page}: no description field`);
+    assert.ok(/<div id="whatIfLocked" class="reports-whatif__locked" hidden>/.test(html), `${page}: locked state, hidden by default`);
+    assert.ok(html.includes(">Explore your options with BalanceWhiz</h3>"), `${page}: locked heading`);
+    assert.ok(html.includes("Reactivate your subscription to explore potential expenses and see how they could affect your forecast."), `${page}: locked copy`);
+    assert.ok(/<a id="whatIfChoosePlan" class="reports-whatif__locked-cta" href="\/checkout\/">Choose a plan<\/a>/.test(html), `${page}: Choose a plan`);
     assert.ok(html.includes('>What are you considering?</h3>') && html.includes('>Impact on your forecast</h3>'), `${page}: section headings`);
-    for (const lbl of ["Expense amount", "Payment date", "Description (optional)"]) {
+    for (const lbl of ["Expense amount", "Payment date"]) {
       assert.ok(new RegExp(`<label class="reports-whatif__label" for="whatIf[A-Za-z]+">${lbl.replace(/[()]/g, "\\$&")}</label>`).test(html), `${page}: persistent label ${lbl}`);
     }
     assert.ok(html.includes('class="reports-whatif__prefix"'), `${page}: dollar prefix`);
@@ -402,9 +575,11 @@ const lastChart = (t) => t.charts[t.charts.length - 1];
     assert.ok(html.indexOf('id="whatIfReset"') < panelEnd && html.indexOf('id="whatIfHorizon"') > panelEnd, `${page}: reset is in the input panel, ranges in the results`);
     assert.ok(!/Enter an amount to see how it would change your balance/.test(html), `${page}: no instruction banner`);
     assert.ok(html.indexOf('id="whatIfTakeaway"') < html.indexOf('id="whatIfChartWrap"'), `${page}: conclusion sits above the chart`);
-    assert.ok(/data-whatif-days="30"[^>]*>Next 30 days/.test(html) && /data-whatif-days="60"[^>]*>Next 60 days/.test(html), `${page}: 30/60 presets`);
-    assert.ok(/is-active" data-whatif-days="90"[^>]*>Next 90 days/.test(html), `${page}: Next 90 days is the default`);
-    assert.ok(!/data-whatif-days="custom"/.test(html), `${page}: no custom range`);
+    const ranges = [...html.matchAll(/data-whatif-range="([^"]+)"[^>]*>([^<]+)</g)].map((m) => [m[1], m[2]]);
+    assert.deepStrictEqual(ranges, W.RANGES.map((r) => [r.id, r.label]), `${page}: the five ranges, in order`);
+    assert.ok(/is-active" data-whatif-range="90" aria-pressed="true">Next 90 days/.test(html), `${page}: Next 90 days is the default`);
+    assert.strictEqual((html.match(/reports-horizon__btn is-active" data-whatif-range/g) || []).length, 1, `${page}: one default`);
+    assert.ok(!/data-whatif-range="custom"/.test(html), `${page}: no custom range`);
     assert.ok(html.indexOf("what-if-scenario.js") > 0 && html.indexOf("what-if-scenario.js") < html.indexOf("app.js?v="), `${page}: module loads before app.js`);
     assert.ok(html.indexOf('id="reportWhatIf"') > html.indexOf('id="chartPanel"') && html.indexOf('id="reportWhatIf"') < html.indexOf('id="reportCashTiming"'), `${page}: placed right after Balance Trendline`);
   });

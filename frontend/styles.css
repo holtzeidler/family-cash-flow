@@ -38269,7 +38269,7 @@ body[data-bw-view] #sidebarBodyMonth .total--net .v.danger{
 }
 #reportWhatIf .reports-whatif__fields {
   display: grid;
-  grid-template-columns: minmax(190px, 1.15fr) minmax(158px, 0.85fr) minmax(170px, 1.4fr) auto;
+  grid-template-columns: minmax(220px, 1.3fr) minmax(170px, 1fr) auto;
   gap: 12px 14px;
   align-items: end;
 }
@@ -38454,6 +38454,13 @@ body[data-bw-view] #sidebarBodyMonth .total--net .v.danger{
 #reportWhatIf .reports-kpi__value {
   font-size: 1.25rem;
 }
+#reportWhatIf .reports-kpi--calm {
+  border-color: rgba(4, 120, 87, 0.2);
+  box-shadow: inset 3px 0 0 rgba(4, 120, 87, 0.45);
+}
+#reportWhatIf .reports-kpi--calm .reports-kpi__value {
+  color: rgba(4, 108, 78, 0.96);
+}
 #reportWhatIf .reports-whatif__takeaway {
   margin: 10px 0 0;
   padding: 11px 14px;
@@ -38477,6 +38484,69 @@ body[data-bw-view] #sidebarBodyMonth .total--net .v.danger{
 #reportWhatIf .reports-whatif__takeaway--bad {
   border-color: rgba(167, 55, 68, 0.22);
   border-left-color: rgba(167, 55, 68, 0.75);
+}
+#reportWhatIf .reports-whatif__horizon-note {
+  margin: 6px 0 0;
+  font-size: 0.78rem;
+  line-height: 1.4;
+  font-weight: 500;
+  color: rgba(71, 85, 105, 0.92);
+}
+#reportWhatIf .reports-whatif__horizon-note[hidden] {
+  display: none;
+}
+#reportWhatIf .reports-horizon {
+  flex-wrap: wrap;
+  max-width: 100%;
+}
+/* Expired trials and inactive subscriptions: a calm invitation in place of the tool. */
+#reportWhatIf .reports-whatif__locked {
+  margin-top: 4px;
+  padding: 22px 18px;
+  border-radius: 14px;
+  border: 1px solid rgba(11, 61, 46, 0.16);
+  background: rgba(11, 61, 46, 0.035);
+  text-align: center;
+}
+#reportWhatIf .reports-whatif__locked[hidden],
+#reportWhatIf .reports-whatif__panel[hidden],
+#reportWhatIf .reports-whatif__results[hidden] {
+  display: none;
+}
+#reportWhatIf .reports-whatif__locked-title {
+  margin: 0;
+  font-size: 1.05rem;
+  font-weight: 700;
+  letter-spacing: -0.015em;
+  color: rgba(11, 61, 46, 0.96);
+}
+#reportWhatIf .reports-whatif__locked-body {
+  max-width: 460px;
+  margin: 6px auto 0;
+  font-size: 0.88rem;
+  line-height: 1.45;
+  color: rgba(51, 65, 85, 0.95);
+}
+#reportWhatIf .reports-whatif__locked-cta {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 42px;
+  margin-top: 14px;
+  padding: 0 20px;
+  border-radius: 10px;
+  background: rgba(11, 61, 46, 0.96);
+  color: #fff;
+  font-size: 0.9rem;
+  font-weight: 650;
+  text-decoration: none;
+}
+#reportWhatIf .reports-whatif__locked-cta:hover {
+  background: rgba(11, 61, 46, 0.86);
+}
+#reportWhatIf .reports-whatif__locked-cta:focus-visible {
+  outline: none;
+  box-shadow: 0 0 0 3px rgba(11, 61, 46, 0.28);
 }
 #reportWhatIf .reports-whatif__legend {
   display: flex;
@@ -38511,8 +38581,7 @@ body[data-bw-view] #sidebarBodyMonth .total--net .v.danger{
   #reportWhatIf .reports-whatif__fields {
     grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
   }
-  #reportWhatIf .reports-whatif__field--amount,
-  #reportWhatIf .reports-whatif__field--desc {
+  #reportWhatIf .reports-whatif__field--amount {
     grid-column: 1 / -1;
   }
   #reportWhatIf .reports-whatif__reset {

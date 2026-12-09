@@ -22,10 +22,10 @@ const todayIso = "2026-12-08";
 const rows = (balances) =>
   balances.map((b, i) => ({ date: W.addDays(todayIso, i), end: (b / 100).toFixed(2), verified: false }));
 const run = (balances, amountRaw, buffer, payIso) =>
-  W.evaluate({ rows: rows(balances.concat(Array(90).fill(balances[balances.length - 1])).slice(0, 90)), todayIso, earliestIso: null, days: 90, amountRaw, payIso: payIso || todayIso, bufferNumber: buffer });
+  W.evaluate({ rows: rows(balances.concat(Array(90).fill(balances[balances.length - 1])).slice(0, 90)), todayIso, earliestIso: null, range: "90", amountRaw, payIso: payIso || todayIso, bufferNumber: buffer });
 const fmtDay = (iso) => W.fmtDate(iso, 2026);
 
-// Result cards: current lowest, new lowest, then headroom / shortfall with the buffer as context.
+// Result cards: current lowest, new lowest, then headroom / below buffer with the buffer as context.
 {
   const above = cardsFor(run([200000, 200000], "300", 1200).result, fmtDay);
   assert.deepStrictEqual(above.map((c) => c.label), ["Current lowest balance", "New lowest balance", "Remaining headroom"]);
@@ -35,18 +35,29 @@ const fmtDay = (iso) => W.fmtDate(iso, 2026);
   assert.strictEqual(above[2].sub, "Preferred buffer $1,200.00");
   assert.strictEqual(above[2].tone, "calm");
   assert.strictEqual(above[0].sub, "Dec 8", "dates come with the lowest balances");
+  assert.deepStrictEqual(above.slice(0, 2).map((c) => c.tone), ["calm", "calm"], "both lowest balances use the status colours");
 
   const exact = cardsFor(run([200000], "800", 1200).result, fmtDay);
   assert.strictEqual(exact[2].value, "Exactly at buffer");
   assert.strictEqual(exact[2].tone, "warn");
 
   const below = cardsFor(run([200000], "1000", 1200).result, fmtDay);
-  assert.deepStrictEqual([below[2].label, below[2].value, below[2].tone], ["Shortfall", "$200.00", "warn"]);
+  assert.deepStrictEqual([below[2].label, below[2].value, below[2].tone], ["Below preferred buffer", "$200.00", "warn"]);
+  assert.deepStrictEqual(below.slice(0, 2).map((c) => c.tone), ["calm", "warn"]);
 
   const neg = cardsFor(run([200000], "2500", 1200).result, fmtDay);
   assert.strictEqual(neg[1].value, "\u2212$500.00");
   assert.strictEqual(neg[1].tone, "risk");
-  assert.deepStrictEqual([neg[2].label, neg[2].value, neg[2].tone], ["Shortfall", "$1,700.00", "risk"]);
+  assert.deepStrictEqual([neg[2].label, neg[2].value, neg[2].tone], ["Below preferred buffer", "$1,700.00", "risk"]);
+
+  // The current lowest balance follows the same colours as the hypothetical one.
+  const tone = (balances, amt, buffer) => cardsFor(run(balances, amt, buffer).result, fmtDay).map((c) => c.tone);
+  assert.deepStrictEqual(tone([100000], "50", 1200).slice(0, 2), ["warn", "warn"], "already below the buffer");
+  assert.deepStrictEqual(tone([-20000], "50", 1200).slice(0, 2), ["risk", "risk"], "already negative");
+  assert.deepStrictEqual(tone([120000], "0.01", 1200).slice(0, 2), ["warn", "warn"], "exactly at the buffer, then below");
+  assert.deepStrictEqual(tone([0, 50000], "1", null).slice(0, 2), ["warn", "risk"], "$0 with no buffer, then negative");
+  assert.deepStrictEqual(tone([50000], "1", null).slice(0, 2), ["calm", "calm"], "above $0 with no buffer");
+  assert.ok(!/Shortfall/.test(sliceFn("whatIfResultCards")));
 
   const none = cardsFor(run([200000], "300", null).result, fmtDay);
   assert.deepStrictEqual([none[2].label, none[2].value], ["Preferred buffer", "Not set"], "no buffer, no invented headroom");
@@ -57,7 +68,7 @@ const fmtDay = (iso) => W.fmtDate(iso, 2026);
   const already = run([-20000, -20000], "50", 1200).result.takeaway.text;
   assert.ok(/already goes negative/.test(already));
   const same = run([-20000, 100000], "50", 1200, W.addDays(todayIso, 1)).result.takeaway.text;
-  assert.ok(/already goes negative/.test(same) && /doesn.t lower that point/.test(same), same);
+  assert.strictEqual(same, "Your forecast already goes negative. This expense doesn\u2019t lower your lowest balance.");
   const fresh = run([200000], "2500", 1200).result.takeaway;
   assert.ok(/This expense would make your balance negative/.test(fresh.text) && fresh.tone === "bad");
   for (const amt of ["100", "800", "1000", "2500"]) {
@@ -77,7 +88,8 @@ const fmtDay = (iso) => W.fmtDate(iso, 2026);
   assert.ok(/height: 52px/.test(money), "the amount is the tallest control");
   assert.ok(/#reportWhatIf \.reports-whatif__money \.reports-whatif__input \{[^}]*font-size: 1\.5rem/.test(flat), "and the largest type");
   assert.ok(/#reportWhatIf \.reports-whatif__prefix \{[^}]*font-size: 1\.4rem/.test(flat), "clear dollar prefix");
-  assert.ok(/#reportWhatIf \.reports-whatif__fields \{ display: grid; grid-template-columns: minmax\(190px, 1\.15fr\) minmax\(158px, 0\.85fr\) minmax\(170px, 1\.4fr\) auto;/.test(flat), "fields in one row on desktop");
+  assert.ok(/#reportWhatIf \.reports-whatif__fields \{ display: grid; grid-template-columns: minmax\(220px, 1\.3fr\) minmax\(170px, 1fr\) auto;/.test(flat), "amount, date and Reset in one row on desktop");
+  assert.ok(!/reports-whatif__field--desc/.test(flat), "no description field styles remain");
   assert.ok(/@media \(max-width: 560px\) \{[^@]*reports-whatif__fields \{ grid-template-columns: minmax\(0, 1fr\);/.test(flat), "fields stack on mobile");
   assert.ok(/#reportWhatIf \.reports-whatif__input,\s*#reportWhatIf \.reports-whatif__money \{ font-size: 16px;/.test(flat), "16px inputs on mobile (no iOS zoom)");
   assert.ok(!/reports-whatif__hint \{[^}]*background: rgba\(255, 251, 235/.test(flat), "no yellow banner styling");
@@ -98,12 +110,19 @@ const fmtDay = (iso) => W.fmtDate(iso, 2026);
   assert.ok(legend.includes('"Current forecast"') && legend.includes('"With expense"') && legend.includes('"Preferred buffer"'));
 }
 
-// Access policy: the simulation reads forecast data only and has no subscription or write gating of its own.
+// Access policy: reuses the app's billing entitlement (no rule of its own), reads forecast data only, never writes.
 {
   const start = app.indexOf("function whatIfEls()");
   const block = app.slice(start, app.indexOf("function projectionChartUnavailableCopy()")).replace(/\/\/.*$/gm, "");
-  assert.ok(!/viewOnly|activeFamilyAccessMode|trial|subscription|billing|entitle/i.test(block), "no view-only or subscription checks in What If?");
+  assert.ok(/await ensureBillingWriteLockReady\(\)/.test(block) && /isBillingWriteLocked\(billing\)/.test(block), "the shared entitlement check");
+  assert.ok(/billingChoosePlanHref\(\)/.test(block), "Choose a plan uses the existing subscription flow");
+  assert.ok(!/viewOnly|activeFamilyAccessMode|\.entitled|\.phase|complimentary/i.test(block), "no separate access rules in What If?");
   assert.ok(!/\bapi\(|fetch\(|"(POST|PUT|PATCH|DELETE)"/.test(block), "no writes");
+  const refresh = block.slice(block.indexOf("async function refreshWhatIfReport"));
+  assert.ok(refresh.indexOf("whatIfAccess.locked") < refresh.indexOf("requestCalendarMonthDaily("), "a locked family loads no forecast");
+  // Locked styling: a calm invitation, and hidden blocks really disappear.
+  assert.ok(/#reportWhatIf \.reports-whatif__locked\[hidden\],\s*#reportWhatIf \.reports-whatif__panel\[hidden\],\s*#reportWhatIf \.reports-whatif__results\[hidden\] \{\s*display: none;/.test(css));
+  assert.ok(/#reportWhatIf \.reports-whatif__locked-cta \{[^}]*background: rgba\(11, 61, 46/.test(flat), "brand-green Choose a plan button");
 }
 
 console.log("what-if-design.test.js ok");

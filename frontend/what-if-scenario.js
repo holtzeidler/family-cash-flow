@@ -21,8 +21,15 @@
 })(typeof self !== "undefined" ? self : this, function () {
   "use strict";
 
-  var HORIZONS = [30, 60, 90];
-  var DEFAULT_HORIZON = 90;
+  // Shortest first: automatic extension picks the first range that includes the payment date.
+  var RANGES = [
+    { id: "30", days: 30, label: "Next 30 days" },
+    { id: "60", days: 60, label: "Next 60 days" },
+    { id: "90", days: 90, label: "Next 90 days" },
+    { id: "6m", months: 6, label: "Next 6 months" },
+    { id: "12m", months: 12, label: "Next 12 months" },
+  ];
+  var DEFAULT_RANGE = "90";
   var MAX_AMOUNT_CENTS = 100000000000; // $1,000,000,000.00
   var MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 
@@ -93,6 +100,14 @@
     return (cents < 0 ? "\u2212$" : "$") + body;
   }
 
+  /** Comma-group a valid amount once it has been entered ("1250.5" -> "1,250.50"); anything else is left as typed. */
+  function formatAmountInput(raw) {
+    var p = parseAmount(raw);
+    if (!p.ok) return String(raw == null ? "" : raw);
+    var body = fmtCents(p.cents).slice(1);
+    return /\./.test(String(raw)) || p.cents % 100 !== 0 ? body : body.slice(0, -3);
+  }
+
   function fmtDate(iso, refYear) {
     var n = dayNumber(iso);
     if (!Number.isFinite(n)) return String(iso || "");
@@ -102,18 +117,61 @@
   }
 
   // ---- forecast window -------------------------------------------------------------------------
-  function horizonOrDefault(days) {
-    var n = Number(days);
-    return HORIZONS.indexOf(n) !== -1 ? n : DEFAULT_HORIZON;
+  function rangeIndex(id) {
+    for (var i = 0; i < RANGES.length; i++) if (RANGES[i].id === String(id)) return i;
+    return -1;
+  }
+
+  function rangeOrDefault(id) {
+    return rangeIndex(id) !== -1 ? String(id) : DEFAULT_RANGE;
+  }
+
+  /** Same day `n` months later, clamped to that month's last day (Jan 31 + 1 month = Feb 28). */
+  function addMonths(iso, n) {
+    if (!Number.isFinite(dayNumber(iso))) return "";
+    var y = Number(iso.slice(0, 4));
+    var m = Number(iso.slice(5, 7)) - 1 + n;
+    var ty = y + Math.floor(m / 12);
+    var tm = ((m % 12) + 12) % 12;
+    var last = new Date(Date.UTC(ty, tm + 1, 0)).getUTCDate();
+    var d = Math.min(Number(iso.slice(8, 10)), last);
+    return ty + "-" + String(tm + 1).padStart(2, "0") + "-" + String(d).padStart(2, "0");
+  }
+
+  function rangeEndIso(startIso, id) {
+    var r = RANGES[rangeIndex(rangeOrDefault(id))];
+    return r.months ? addDays(addMonths(startIso, r.months), -1) : addDays(startIso, r.days - 1);
   }
 
   /** Forward range: starts today, or on the starting-balance date when that is still in the future. */
-  function rangeFor(todayIso, earliestIso, days) {
+  function rangeFor(todayIso, earliestIso, id) {
     var today = normalizeIso(todayIso);
     var earliest = normalizeIso(earliestIso);
-    var n = horizonOrDefault(days);
+    var key = rangeOrDefault(id);
     var start = earliest && earliest > today ? earliest : today;
-    return { startIso: start, endIso: addDays(start, n - 1), days: n };
+    var end = rangeEndIso(start, key);
+    return {
+      startIso: start,
+      endIso: end,
+      id: key,
+      label: RANGES[rangeIndex(key)].label,
+      days: dayNumber(end) - dayNumber(start) + 1,
+    };
+  }
+
+  /** The shortest range starting at `startIso` that includes `payIso`, or "" when none does. */
+  function shortestRangeIncluding(startIso, payIso) {
+    var pay = normalizeIso(payIso);
+    if (!pay || !normalizeIso(startIso) || pay < startIso) return "";
+    for (var i = 0; i < RANGES.length; i++) {
+      if (pay <= rangeEndIso(startIso, RANGES[i].id)) return RANGES[i].id;
+    }
+    return "";
+  }
+
+  function rangeLabel(id) {
+    var i = rangeIndex(id);
+    return i === -1 ? "" : RANGES[i].label;
   }
 
   /**
@@ -188,84 +246,76 @@
   }
 
   // ---- one concise takeaway ----------------------------------------------------------------------
+  /**
+   * The consequence only: the cards already show the balances and dates. The verified-balance reset is
+   * kept because it explains why the expense stops lowering the forecast on a later day.
+   */
   function takeaway(ctx) {
-    // Everything is within 90 days of today, so month and day are unambiguous.
-    var D = function (iso) {
-      return fmtDate(iso);
-    };
     var B = ctx.bufferCents;
     var hasBuffer = B != null && B > 0;
     var base = ctx.baseLow;
     var scen = ctx.scenarioLow;
     var s0 = bufferState(base.cents, B);
     var s1 = bufferState(scen.cents, B);
-    var through = "through " + D(ctx.endIso);
+    var floor = hasBuffer ? "your preferred buffer" : "$0";
     var text;
     var tone;
 
     if (scen.cents === base.cents) {
-      // The expense does not lower the lowest point, so it adds no new risk to it.
       if (s0 === "negative") {
-        text = "Your forecast already goes negative (lowest " + fmtCents(base.cents) + " on " + D(base.date) + "). This expense doesn\u2019t lower that point.";
+        text = "Your forecast already goes negative. This expense doesn\u2019t lower your lowest balance.";
         tone = "bad";
       } else if (s0 === "below") {
-        text = "Your forecast already dips below your preferred buffer (lowest " + fmtCents(base.cents) + " on " + D(base.date) + "). This expense doesn\u2019t lower that point.";
+        text = "Your forecast already dips below your preferred buffer. This expense doesn\u2019t lower your lowest balance.";
         tone = "warn";
       } else if (s0 === "at" || s0 === "zero") {
-        text = "Your balance already reaches " + (hasBuffer ? "your preferred buffer" : "$0") + " on " + D(base.date) + ". This expense doesn\u2019t lower that point.";
+        text = "Your balance already reaches " + floor + ". This expense doesn\u2019t lower your lowest balance.";
         tone = "warn";
       } else {
-        text = "Your balance stays above " + (hasBuffer ? "your preferred buffer" : "$0") + " " + through + ". This expense doesn\u2019t change your lowest point.";
+        text = "Your balance stays above " + floor + ". This expense doesn\u2019t change your lowest balance.";
         tone = "good";
       }
     } else if (s0 === "negative") {
-      text =
-        "Your forecast already goes negative (lowest " + fmtCents(base.cents) + " on " + D(base.date) + "). This expense would lower the lowest point by " +
-        fmtCents(base.cents - scen.cents) + ", to " + fmtCents(scen.cents) + " on " + D(scen.date) + ".";
+      text = "Your forecast already goes negative. This expense would deepen the shortfall by " + fmtCents(base.cents - scen.cents) + ".";
       tone = "bad";
     } else if (s0 === "below") {
       if (s1 === "negative") {
-        text =
-          "Your forecast already dips below your preferred buffer (lowest " + fmtCents(base.cents) + " on " + D(base.date) + "). This expense would make your balance negative on " +
-          D(scen.date) + ", " + fmtCents(-scen.cents) + " below $0.";
+        text = "Your forecast already dips below your preferred buffer. This expense would make your balance negative.";
         tone = "bad";
       } else {
-        text =
-          "Your forecast already dips " + fmtCents(B - base.cents) + " below your preferred buffer (" + D(base.date) + "). This expense would take it " +
-          fmtCents(B - scen.cents) + " below on " + D(scen.date) + ".";
+        text = "Your forecast already dips below your preferred buffer. This expense would take it " + fmtCents(base.cents - scen.cents) + " further below.";
         tone = "warn";
       }
     } else if (s1 === "negative") {
-      text = "This expense would make your balance negative on " + D(scen.date) + ", " + fmtCents(-scen.cents) + " below $0.";
+      text = "This expense would make your balance negative.";
       tone = "bad";
     } else if (s1 === "below") {
-      text = "This expense would take your balance " + fmtCents(B - scen.cents) + " below your preferred buffer on " + D(scen.date) + ".";
+      text = "This expense would take your balance below your preferred buffer.";
       tone = "warn";
     } else if (s1 === "at") {
-      text = "This expense would bring your balance exactly to your preferred buffer on " + D(scen.date) + ".";
+      text = "This expense would bring your balance down to exactly your preferred buffer.";
       tone = "warn";
     } else if (s1 === "zero") {
-      text = "This expense would bring your balance to exactly $0 on " + D(scen.date) + ".";
+      text = "This expense would bring your balance down to exactly $0.";
       tone = "warn";
-    } else if (hasBuffer) {
-      text =
-        "Your balance stays above your preferred buffer " + through + ". The lowest point is " + fmtCents(scen.cents) + " on " + D(scen.date) + ", " +
-        fmtCents(scen.cents - B) + " above it.";
-      tone = "good";
     } else {
-      text = "Your balance stays above $0 " + through + ". The lowest point is " + fmtCents(scen.cents) + " on " + D(scen.date) + ".";
+      text = "Your balance would stay above " + floor + ".";
       tone = "good";
     }
 
     if (ctx.cutoffDate) {
-      text += " Your verified balance on " + D(ctx.cutoffDate) + " resets the forecast, so this expense isn\u2019t carried past that day.";
+      text += " Your verified balance on " + fmtDate(ctx.cutoffDate, ctx.refYear) + " resets the forecast, so this expense isn\u2019t carried past that day.";
     }
     return { text: text, tone: tone };
   }
 
+  /** The evaluated window, stated once below the takeaway. */
+  function horizonNote(range) {
+    return "Based on your forecast through " + fmtDate(range.endIso, Number(range.startIso.slice(0, 4))) + ". Later activity isn\u2019t included.";
+  }
   // ---- everything the report needs ---------------------------------------------------------------
   function hint(status, ctx) {
-    var ref = null;
+    var ref = ctx.range ? Number(ctx.range.startIso.slice(0, 4)) : null;
     switch (status) {
       case "needs_amount":
         return "Enter an amount to see how it would change your balance.";
@@ -278,10 +328,9 @@
       case "before_forecast":
         return "Your forecast starts on " + fmtDate(ctx.range.startIso, ref) + ". Choose that date or later.";
       case "after_range":
-        return ctx.extendToDays
-          ? "That date is after this range, which ends " + fmtDate(ctx.range.endIso, ref) + ". Extend to the next " + ctx.extendToDays + " days to include it."
-          : "That date is beyond the " + HORIZONS[HORIZONS.length - 1] + " days this report evaluates. Choose a date through " +
-            fmtDate(ctx.maxEndIso, ref) + ".";
+        return "That date is after this range, which ends " + fmtDate(ctx.range.endIso, ref) + ".";
+      case "beyond_max":
+        return "That date is beyond the 12 months this report evaluates. Choose a date through " + fmtDate(ctx.maxEndIso, ref) + ".";
       case "empty":
         return "No forecast yet. Add your account and starting balance to try a scenario.";
       default:
@@ -294,14 +343,14 @@
    *   rows        calendar-month-daily day rows ({date, end, verified})
    *   todayIso    today (local calendar day)
    *   earliestIso earliest starting-balance date, or null
-   *   days        30 | 60 | 90 (anything else is 90)
+   *   range       a RANGES id: "30" | "60" | "90" | "6m" | "12m" (anything else is "90")
    *   amountRaw   what the customer typed
    *   payIso      hypothetical payment date
    *   bufferNumber preferred buffer in dollars, or null
    */
   function evaluate(o) {
-    var range = rangeFor(o.todayIso, o.earliestIso, o.days);
-    var out = { range: range, status: "", hint: "", baseline: null, series: [], result: null, extendToDays: null };
+    var range = rangeFor(o.todayIso, o.earliestIso, o.range);
+    var out = { range: range, status: "", hint: "", baseline: null, series: [], result: null, extendTo: "" };
 
     var base = baselineFromRows(o.rows, range.startIso, range.endIso);
     if (!base.ok) {
@@ -323,7 +372,7 @@
 
     var amount = parseAmount(o.amountRaw);
     var pay = normalizeIso(o.payIso);
-    var maxEndIso = addDays(range.startIso, HORIZONS[HORIZONS.length - 1] - 1);
+    var maxEndIso = rangeEndIso(range.startIso, RANGES[RANGES.length - 1].id);
     var ctx = { range: range, maxEndIso: maxEndIso, amountReason: amount.reason };
 
     if (!amount.ok) {
@@ -334,15 +383,11 @@
       out.status = "past_date";
     } else if (pay < range.startIso) {
       out.status = "before_forecast";
+    } else if (pay > maxEndIso) {
+      out.status = "beyond_max";
     } else if (pay > range.endIso) {
       out.status = "after_range";
-      for (var i = 0; i < HORIZONS.length; i++) {
-        if (HORIZONS[i] > range.days && pay <= addDays(range.startIso, HORIZONS[i] - 1)) {
-          out.extendToDays = HORIZONS[i];
-          break;
-        }
-      }
-      ctx.extendToDays = out.extendToDays;
+      out.extendTo = shortestRangeIncluding(range.startIso, pay);
     } else {
       out.status = "ok";
     }
@@ -377,28 +422,36 @@
         scenarioLow: scenarioLow,
         bufferCents: bufferCents,
         cutoffDate: applied.cutoffDate,
+        refYear: Number(range.startIso.slice(0, 4)),
       }),
+      horizonNote: horizonNote(range),
     };
     return out;
   }
 
   return {
-    HORIZONS: HORIZONS,
-    DEFAULT_HORIZON: DEFAULT_HORIZON,
+    RANGES: RANGES,
+    DEFAULT_RANGE: DEFAULT_RANGE,
     dayNumber: dayNumber,
     addDays: addDays,
     moneyToCents: moneyToCents,
     parseAmount: parseAmount,
     fmtCents: fmtCents,
     fmtDate: fmtDate,
-    horizonOrDefault: horizonOrDefault,
+    formatAmountInput: formatAmountInput,
+    rangeOrDefault: rangeOrDefault,
+    rangeIndex: rangeIndex,
+    rangeLabel: rangeLabel,
+    addMonths: addMonths,
     rangeFor: rangeFor,
+    shortestRangeIncluding: shortestRangeIncluding,
     baselineFromRows: baselineFromRows,
     applyExpense: applyExpense,
     lowest: lowest,
     bufferState: bufferState,
     bufferCentsFrom: bufferCentsFrom,
     takeaway: takeaway,
+    horizonNote: horizonNote,
     evaluate: evaluate,
   };
 });
