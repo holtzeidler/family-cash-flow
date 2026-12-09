@@ -45,8 +45,8 @@ EXPECTED = [
     ("Income", ["Paycheck", "Other Income"]),
     ("Housing & Bills", ["Mortgage / Rent", "Utilities", "Insurance", "Subscriptions"]),
     ("Debt & Payments", ["Credit Card Payment", "Loan Payment"]),
-    ("Savings & Transfers", ["Savings Transfer", "Investment Transfer", "Other Transfer", "Cash & ATM"]),
-    ("Other", ["Other Expense"]),
+    ("Savings & Transfers", ["Savings Transfer", "Investment Transfer", "Other Transfer"]),
+    ("Other", ["Cash & ATM", "Other Expense"]),
 ]
 
 
@@ -112,6 +112,6 @@ def test_new_account_gets_starters_and_later_seeds_leave_them_alone():
         assert names[-1][0] == "Other"
         assert "Dog food" in names[-1][1]
         assert "Paycheck" not in [name for _group, cats in names for name in cats]
-        savings = next(cats for group, cats in names if group == "Savings & Transfers")
-        assert savings.count("Cash & ATM") == 1
+        assert names[-1][1].count("Cash & ATM") == 1
+        assert "Cash & ATM" not in next(cats for group, cats in names if group == "Savings & Transfers")
         assert [group for group, _cats in names] == [group for group, _cats in EXPECTED]
