@@ -1945,11 +1945,12 @@ def _send_signup_welcome_email(*, user: User, family: Family) -> None:
 
 def _send_password_reset_email_sync(*, to_addr: str, subject: str, text_body: str) -> None:
     """Transactional email to the account owner (same delivery stack as invites)."""
+    reply_to = (settings.TRANSACTIONAL_REPLY_TO or "").strip() or None
     if _contact_resend_configured():
-        _send_invite_via_resend_sync(to_addr=to_addr, subject=subject, text_body=text_body, reply_to=None)
+        _send_invite_via_resend_sync(to_addr=to_addr, subject=subject, text_body=text_body, reply_to=reply_to)
         return
     if _contact_smtp_configured():
-        _send_invite_via_smtp_sync(to_addr=to_addr, subject=subject, text_body=text_body, reply_to=None)
+        _send_invite_via_smtp_sync(to_addr=to_addr, subject=subject, text_body=text_body, reply_to=reply_to)
         return
     raise RuntimeError("Password reset email is not configured (need Resend or SMTP).")
 

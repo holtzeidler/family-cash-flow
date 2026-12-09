@@ -8,8 +8,8 @@
 # Trial reminders run twice a day. The staging cron never sets
 # TRIAL_ENDING_REMINDERS_ALLOW_PRODUCTION and only emails the staging allowlist.
 # The production cron is a separate service on branch main. Set its DATABASE_URL
-# to the production Neon host (ep-ancient-union-…), plus RESEND_API_KEY and
-# STRIPE_SECRET_KEY, in the Render dashboard. Do not copy the staging allowlist
+# to the production Neon host (ep-ancient-union-…), plus RESEND_API_KEY,
+# RESEND_FROM and STRIPE_SECRET_KEY, in the Render dashboard. Do not copy the staging allowlist
 # onto it. A second run the same day does not send the 3-day or trial-expired
 # note again: lifecycle_email_sends is unique per family, kind, and trial end.
 # DATABASE_URL on family-cash-flow-api-staging and the staging cron must be the
