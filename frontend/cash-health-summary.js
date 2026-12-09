@@ -297,7 +297,7 @@ function buildCashHealthCopy(summary, expl) {
 
   if (summary.state === "healthy") {
     const amountText = lowest ? cashHealthMoney(lowest.amount) : "";
-    const descriptor = lowest ? "lowest projected" : "";
+    const descriptor = lowest ? "lowest projected balance" : "";
     return {
       tone: "healthy",
       kicker: "Looking good",
@@ -311,7 +311,7 @@ function buildCashHealthCopy(summary, expl) {
       footer: windowText,
       actionIso: null,
       chip: "",
-      ariaLabel: ["Looking good", amountText && `${amountText} lowest projected`, windowText].filter(Boolean).join(". "),
+      ariaLabel: ["Looking good", amountText && `${amountText} lowest projected balance`, windowText].filter(Boolean).join(". "),
     };
   }
 

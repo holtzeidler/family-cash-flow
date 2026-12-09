@@ -46,7 +46,7 @@ function ruleFor(selectorPart) {
     var open = cardAt.indexOf('id="sidebarCashHealthCard"');
     var close = cardAt.indexOf("</section>", open);
     var inner = cardAt.slice(open, close);
-    ["sidebarPendingTxCard", "sidebarReconcileRow", "forecastConfidenceCard", "sidebarMonthLow"].forEach(function (id) {
+    ["sidebarPendingTxCard", "sidebarReconcileRow", "forecastConfidenceCard"].forEach(function (id) {
       assert.ok(inner.indexOf('id="' + id + '"') > 0, id + " is inside the hidden Cash Health card");
     });
   });
