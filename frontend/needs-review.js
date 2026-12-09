@@ -71,6 +71,13 @@ function needsReviewMonthDay(iso) {
   return `${NEEDS_REVIEW_MONTHS[m - 1]} ${d}`;
 }
 
+/** "Due Dec 12" in the amount-confirmation modal; income is expected rather than due. */
+function formatNeedsReviewModalDate(iso, kind) {
+  const day = needsReviewMonthDay(iso);
+  if (!day) return "";
+  return `${String(kind || "").toLowerCase() === "income" ? "Expected" : "Due"} ${day}`;
+}
+
 function needsReviewMonthLabel(ym) {
   const key = needsReviewYm(ym);
   if (!key) return "";
@@ -272,6 +279,7 @@ if (typeof module !== "undefined" && module.exports) {
     isNeedsReviewMonthEligible,
     needsReviewTodayChanged,
     needsReviewMonthDay,
+    formatNeedsReviewModalDate,
     needsReviewMonthLabel,
     needsReviewFlowKey,
     needsReviewOccurrenceKey,

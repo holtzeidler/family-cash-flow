@@ -22150,7 +22150,9 @@ function openReviewAmountModal(item, series) {
   if (reviewAmountName) reviewAmountName.textContent = name;
   if (reviewAmountDate) {
     reviewAmountDate.textContent =
-      typeof needsReviewMonthDay === "function" ? needsReviewMonthDay(iso) || iso : iso;
+      typeof formatNeedsReviewModalDate === "function"
+        ? formatNeedsReviewModalDate(iso, item.kind || series?.kind) || iso
+        : iso;
   }
   const amt = Number(item.amount);
   if (reviewAmountInput) {

@@ -38,7 +38,7 @@
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
-    <link rel="stylesheet" href="../styles.css?v=994" />
+    <link rel="stylesheet" href="../styles.css?v=995" />
     <link rel="stylesheet" href="../balance-check-in-mobile.css?v=1" />
   </head>
   <body>
@@ -1879,14 +1879,16 @@
       <div class="modal modal--review-amount" role="dialog" aria-labelledby="reviewAmountTitle" aria-modal="true">
         <h3 id="reviewAmountTitle">Confirm amount</h3>
         <p id="reviewAmountDate" class="review-amount__date"></p>
+        <p id="reviewAmountHelp" class="review-amount__help">Review the estimated amount and confirm the actual amount for this transaction.</p>
         <label class="review-amount__actual" for="reviewAmountInput">
-          <span class="sr-only">Amount</span>
+          <span class="review-amount__label">Amount</span>
           <div class="money-input">
             <span class="money-input__prefix" aria-hidden="true">$</span>
             <input id="reviewAmountInput" type="text" inputmode="decimal" autocomplete="off" aria-label="Amount" />
           </div>
         </label>
         <div id="reviewAmountErr" class="error"></div>
+        <p id="reviewAmountNote" class="review-amount__note">Confirming the amount updates your forecast and removes this transaction from Needs Review.</p>
         <div class="modal-actions review-amount__actions">
           <button type="button" id="reviewAmountCancelBtn" class="secondary">Cancel</button>
           <button type="button" id="reviewAmountConfirmBtn">Confirm amount</button>
@@ -2114,11 +2116,11 @@
     <script src="../cash-flow-forecast-chart.js?v=5"></script>
     <script src="../what-if-scenario.js?v=2"></script>
     <script src="../cash-health-summary.js?v=11"></script>
-    <script src="../needs-review.js?v=8"></script>
+    <script src="../needs-review.js?v=9"></script>
     <script src="../sidebar-reconcile.js?v=4"></script>
     <script src="../tx-edit-scope.js?v=4"></script>
     <script src="../reconcile-record-tip.js?v=5"></script>
-    <script src="../app.js?v=683"></script>
+    <script src="../app.js?v=684"></script>
     <script src="../feedback.js?v=6" defer></script>
     <script src="../tour.js?v=28" defer></script>
   </body>

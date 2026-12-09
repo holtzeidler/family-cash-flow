@@ -25643,15 +25643,30 @@ body[data-bw-view="transactions"] .tm__field label{
   padding: 16px;
 }
 .review-amount__date{
-  margin: 0 0 12px;
+  margin: 0 0 4px;
   font-size: 12px;
   font-weight: 400;
   line-height: 1.35;
   color: rgba(100, 116, 139, 0.78);
 }
+.review-amount__help,
+.review-amount__note{
+  margin: 0 0 12px;
+  font-size: 12px;
+  font-weight: 400;
+  line-height: 1.4;
+  color: rgba(71, 85, 105, 0.85);
+}
+.review-amount__note{
+  margin: 0;
+}
 .review-amount__actual{
   display: block;
   margin: 0 0 8px;
+}
+.review-amount__label{
+  display: block;
+  margin: 0 0 5px;
 }
 .modal.modal--review-amount .money-input{
   width: 100%;
@@ -33390,6 +33405,9 @@ body[data-bw-view="settings"] .settings-nav--flat .settings-nav-item.is-active::
   .modal.modal--review-amount{
     width: min(100%, 380px);
     max-width: calc(100vw - 16px);
+    max-height: calc(var(--bw-vv-height, 100dvh) - 20px);
+    overflow-x: hidden;
+    overflow-y: auto;
   }
   .review-amount__actions #reviewAmountCancelBtn,
   .review-amount__actions #reviewAmountConfirmBtn,
