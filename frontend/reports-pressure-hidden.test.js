@@ -109,6 +109,7 @@ function setup(withWhatIf) {
     "requestAnimationFrame",
     "reflowReportChartFor",
     "wireWhatIfReport",
+    "revealReportsContentTop",
     `${consts[0]}
      ${sliceFn("reportsIsHiddenId")}
      ${sliceFn("reportsResolveVisibleId")}
@@ -121,6 +122,7 @@ function setup(withWhatIf) {
     reportsViewPanel,
     (fn) => fn(),
     (id) => reflowed.push(id),
+    () => {},
     () => {}
   );
   return { init, cards, hub, sidebar, doc, lookups, reflowed };

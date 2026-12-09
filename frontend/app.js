@@ -4906,11 +4906,11 @@ function initReportsLeftNav() {
     if (!el) return;
     setActiveNav(targetId);
     showOnlyReport(targetId);
+    revealReportsContentTop(hub || el);
     requestAnimationFrame(() => {
       try {
         reflowReportChartFor(targetId);
       } catch (_) {}
-      el.scrollIntoView({ behavior: "smooth", block: "start" });
     });
   }
 
@@ -4979,6 +4979,21 @@ function initReportsLeftNav() {
     },
     { passive: true }
   );
+}
+
+/**
+ * Switching reports never scrolls to the menu item or the card. The page moves only when the content area's top
+ * is hidden behind the sticky header (the user had scrolled down), and then just far enough to show it, instantly.
+ * Element.scrollIntoView put the card's top at y=0, under the header.
+ */
+function revealReportsContentTop(contentEl) {
+  if (!contentEl || typeof contentEl.getBoundingClientRect !== "function") return;
+  const header = document.querySelector(".top-nav");
+  const headerBottom = header ? Math.max(0, header.getBoundingClientRect().bottom) : 0;
+  const top = contentEl.getBoundingClientRect().top;
+  if (top >= headerBottom) return;
+  const y = Math.max(0, Math.round((window.scrollY || 0) + top - headerBottom));
+  window.scrollTo({ top: y, behavior: "auto" });
 }
 
 /*
