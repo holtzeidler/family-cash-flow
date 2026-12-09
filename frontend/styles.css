@@ -38250,6 +38250,20 @@ body[data-bw-view] #sidebarBodyMonth .total--net .v.danger{
   }
 }
 
+/* Desktop: the report menu stays anchored under the header while long reports scroll. It only scrolls on its
+   own when the window is shorter than the menu (overflow auto shows no scrollbar otherwise). Below 901px the
+   menu is hidden and the mobile report picker takes over. */
+@media (min-width: 901px){
+  body[data-bw-view="reports"] .app-layout > .sidebar{
+    position: sticky;
+    top: var(--app-top-nav-offset);
+    align-self: start;
+    max-height: calc(100vh - var(--app-top-nav-offset) - 12px);
+    overflow-x: visible;
+    overflow-y: auto;
+  }
+}
+
 /* ==========================================================================
    Reports sidebar = report navigation only (presentation and visibility only).
    Cash Health (with Needs review and Reconciliation inside it) and Monthly Cash Flow are hidden

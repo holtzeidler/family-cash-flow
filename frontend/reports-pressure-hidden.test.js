@@ -107,6 +107,7 @@ function setup() {
     "reportsViewPanel",
     "requestAnimationFrame",
     "reflowReportChartFor",
+    "revealReportsContentTop",
     `${consts[0]}
      ${sliceFn("reportsIsHiddenId")}
      ${sliceFn("reportsResolveVisibleId")}
@@ -118,7 +119,8 @@ function setup() {
     { addEventListener() {} },
     reportsViewPanel,
     (fn) => fn(),
-    (id) => reflowed.push(id)
+    (id) => reflowed.push(id),
+    () => {}
   );
   return { init, cards, hub, sidebar, doc, lookups, reflowed };
 }
