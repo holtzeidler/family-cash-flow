@@ -107,6 +107,9 @@ def _add_planned_item(page, iso: str, amount: str, *, kind: str, repeat: str = "
     chip.click()
     page.locator("#txAddRecurrence").select_option(repeat or "")
     if variable:
+        toggle = page.locator("#txAddMoreOptionsToggle")
+        if toggle.get_attribute("aria-expanded") != "true":
+            toggle.click()
         page.locator("#txAddVariable").check()
     page.locator("#txAddAmount").fill(amount)
     with page.expect_response(lambda response: response.request.method == "POST" and "/api/families/" in response.url) as saved:
