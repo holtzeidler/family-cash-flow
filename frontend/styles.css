@@ -39424,8 +39424,8 @@ body[data-bw-view="reports"] .sidebar .reports-left-nav__item.is-active{
      ====================================================================== */
   /* Cash Health: every state shows a short label above the amount + date. The status sentence (and its
      icon or dot) leaves the screen but stays for screen readers; the nav button's label and the detail view keep it too.
-     Text carries the state as well as colour: "Lowest projected balance", "First below preferred buffer",
-     or "First projected shortfall".
+     Text carries the state as well as colour: "Lowest projected balance", "First balance below preferred buffer",
+     or "First projected negative balance".
      The loading card ("Checking cash health…") keeps its visible kicker. */
   body[data-bw-view] .app-layout .sidebar .cash-health-card--healthy .cash-health-card__kicker,
   body[data-bw-view] .app-layout .sidebar .cash-health-card--below .cash-health-card__kicker,
