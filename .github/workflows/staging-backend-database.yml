@@ -65,6 +65,23 @@ jobs:
       - name: Email verification
         run: python -m pytest backend/tests/test_email_verification.py -q
 
+      - name: Session invalidation
+        run: python -m pytest backend/tests/test_session_invalidation.py -q
+
+      - name: Login persistence
+        run: python -m pytest backend/tests/test_login_persistence.py -q
+
+      - name: Transaction history
+        run: python -m pytest backend/tests/test_transaction_history.py -q
+
+      - name: Transaction history on Postgres
+        env:
+          TEST_POSTGRES_URL: postgresql://ci:ci@localhost:5432/balancewhiz_history
+        run: python -m pytest backend/tests/test_transaction_history_postgres.py -q
+
+      - name: Starter categories
+        run: python -m pytest backend/tests/test_default_categories.py -q
+
       - name: Staging access allowlist
         run: python -m pytest backend/tests/test_staging_auth_allowlist.py -q
 
