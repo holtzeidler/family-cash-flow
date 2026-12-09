@@ -3707,7 +3707,9 @@ function cashHealthCardHtml(copy) {
   const when = escapeHtml(copy.whenLabel || "");
   const descriptor = escapeHtml(copy.descriptor || "");
   const kicker = escapeHtml(copy.kicker || copy.headline || "");
+  const label = escapeHtml(copy.label || "");
   const figureBits = [];
+  if (label && amount) figureBits.push(`<span class="cash-health-card__label">${label}</span>`);
   if (amount) figureBits.push(`<span class="cash-health-card__amount">${amount}</span>`);
   // The below-buffer descriptor replaces the visible kicker on the desktop sidebar only; elsewhere the kicker says it.
   if (descriptor) {

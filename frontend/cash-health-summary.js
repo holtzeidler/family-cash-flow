@@ -284,7 +284,7 @@ function cashHealthHighlightRefs(expl) {
 /**
  * Card wording. Plain strings only; the caller escapes them.
  * Payment selection stays on `expl` for calendar highlighting; the card itself is status-only.
- * @returns {{tone:"healthy"|"below"|"negative", kicker:string, headline:string, amountText:string, whenLabel:string, descriptor:string, lines:string[],
+ * @returns {{tone:"healthy"|"below"|"negative", kicker:string, headline:string, label?:string, amountText:string, whenLabel:string, descriptor:string, lines:string[],
  *   payments:Array, paymentsHeading:string, paymentsNote:string, horizon:string, viewAction:string, footer:string,
  *   actionIso:string|null, chip:string, ariaLabel:string}|null}
  */
@@ -297,21 +297,24 @@ function buildCashHealthCopy(summary, expl) {
 
   if (summary.state === "healthy") {
     const amountText = lowest ? cashHealthMoney(lowest.amount) : "";
-    const descriptor = lowest ? "lowest projected balance" : "";
+    const lowWhen = lowest ? cashHealthMonthDay(lowest.date, today) : "";
+    const whenLabel = !lowWhen ? "" : lowWhen === "today" ? "today" : `on ${lowWhen}`;
+    const label = lowest ? "Lowest projected balance" : "";
     return {
       tone: "healthy",
       kicker: "Looking good",
       headline: "Looking good",
+      label,
       amountText,
-      whenLabel: "",
-      descriptor,
+      whenLabel,
+      descriptor: "",
       ...emptyCard,
       horizon: windowText,
       viewAction: "",
       footer: windowText,
       actionIso: null,
       chip: "",
-      ariaLabel: ["Looking good", amountText && `${amountText} lowest projected balance`, windowText].filter(Boolean).join(". "),
+      ariaLabel: ["Looking good", amountText && `${label} ${amountText} ${whenLabel}`, windowText].filter(Boolean).join(". "),
     };
   }
 

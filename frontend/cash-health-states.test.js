@@ -49,9 +49,15 @@ var negative = summary.buildCashHealthCopy(
 );
 
 // Copy: descriptors are text, so the state never depends on colour alone.
-assert.strictEqual(healthy.ariaLabel, "Looking good. $4,200 lowest projected balance. Next 90 days");
-assert.strictEqual(healthy.descriptor, "lowest projected balance");
-assert.strictEqual(healthy.whenLabel, "");
+assert.strictEqual(healthy.ariaLabel, "Looking good. Lowest projected balance $4,200 on Jan 2. Next 90 days", "the date is announced");
+assert.strictEqual(healthy.label, "Lowest projected balance");
+assert.strictEqual(healthy.descriptor, "");
+assert.strictEqual(healthy.whenLabel, "on Jan 2", "date of the 90-day lowest balance");
+assert.ok(below.label == null && negative.label == null, "warning states keep their own amount + date line");
+var healthyToday = summary.buildCashHealthCopy(Object.assign({ state: "healthy", lowest: { date: "2026-12-08", amount: 4200 } }, base), null);
+assert.strictEqual(healthyToday.whenLabel, "today");
+var healthyNone = summary.buildCashHealthCopy(Object.assign({ state: "healthy", lowest: null }, base), null);
+assert.deepStrictEqual([healthyNone.label, healthyNone.amountText, healthyNone.whenLabel], ["", "", ""], "no figure, no label");
 assert.strictEqual(below.descriptor, "below buffer");
 assert.strictEqual(below.whenLabel, "on Dec 19");
 assert.strictEqual(negative.descriptor, "");
@@ -74,7 +80,14 @@ var n = cardHtml(negative);
   assert.ok(pair[0].indexOf('class="cash-health-card__kicker"') >= 0 && pair[0].indexOf(pair[1]) >= 0, "kicker kept: " + pair[1]);
   assert.ok(pair[0].indexOf('class="cash-health-card__figure"') >= 0, "figure present");
 });
-assert.ok(/cash-health-card__amount">\$4,200<\/span><span class="cash-health-card__desc">lowest projected balance</.test(h), "healthy: amount + lowest projected balance");
+assert.ok(
+  /<span class="cash-health-card__figure"><span class="cash-health-card__label">Lowest projected balance<\/span><span class="cash-health-card__amount">\$4,200<\/span><span class="cash-health-card__when">on Jan 2<\/span><\/span>/.test(h),
+  "healthy: label above, then amount + date"
+);
+assert.ok(h.indexOf("cash-health-card__desc") < 0, "healthy has no trailing descriptor");
+assert.ok(b.indexOf("cash-health-card__label") < 0 && n.indexOf("cash-health-card__label") < 0, "warnings unchanged");
+assert.ok(cardHtml(healthyNone).indexOf("cash-health-card__label") < 0, "no orphan label without an amount");
+assert.ok(h.indexOf("this month") < 0, "no monthly-low figure");
 assert.ok(
   /cash-health-card__amount">\$750<\/span><span class="cash-health-card__desc cash-health-card__desc--state">below buffer<\/span><span class="cash-health-card__when">on Dec 19</.test(b),
   "below: amount, below buffer, date"
@@ -104,6 +117,12 @@ assert.ok(/var\(--sb-neg\)/.test(sharedRule(S + " .cash-health-card--negative .c
   assert.ok(/position:\s*absolute/.test(body) && /clip-path:\s*inset\(50%\)/.test(body), tone + " kicker visually hidden");
 });
 assert.ok(/margin-top:\s*0/.test(sharedRule(S + " .cash-health-card__figure").body), "same figure spacing for every state");
+// Healthy label: its own line, smaller and muted; the date uses the same neutral style as the warning dates.
+var labelBase = css.match(/\n\.cash-health-card__label\{([^}]*)\}/);
+assert.ok(labelBase && /flex:\s*0 0 100%/.test(labelBase[1]), "label sits on its own line above the amount");
+var sbLabel = sharedRule(S + " .cash-health-card__label").body;
+assert.ok(/font-size:\s*12px/.test(sbLabel) && /var\(--sb-support-color\)/.test(sbLabel), "smaller, muted label");
+assert.ok(/font-size:\s*12\.5px/.test(sharedRule(S + " .cash-health-card__when").body), "date style shared with warnings");
 
 // One horizon: the card no longer carries the calendar-month low (its calculation is kept, only the row is gone).
 ["calendar", "transactions", "reports", "settings", "reimbursements"].forEach(function (page) {
