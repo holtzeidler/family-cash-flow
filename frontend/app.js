@@ -5001,7 +5001,7 @@ function reflowReportChartFor(reportId) {
       try { txnBreakdownChartInstance.resize(); } catch (_) {}
     }
     if (lastTxnBreakdownRowsForChart?.length) {
-      try { drawTxnBreakdownChart(lastTxnBreakdownRowsForChart); } catch (_) {}
+      try { drawTxnBreakdownChart(lastTxnBreakdownRowsForChart, lastTxnBreakdownColorMapForChart); } catch (_) {}
     } else if (state.activeFamilyId) {
       void refreshTxnBreakdownReport().catch(() => {});
     }
@@ -25201,6 +25201,8 @@ const txnBreakdownCenterPlugin = {
 let txnBreakdownChartInstance = null;
 /** @type {Array<{id:string|number,name:string,amount:number,pct:number}>|null} */
 let lastTxnBreakdownRowsForChart = null;
+/** The color map those rows were drawn with (the table's swatches use the same one). @type {Map<string,string>|null} */
+let lastTxnBreakdownColorMapForChart = null;
 /** @type {Array<object>} */
 let lastTxnBreakdownTxCache = [];
 let txnBreakdownControlsBound = false;
@@ -25528,6 +25530,10 @@ function drawTxnBreakdownChart(rows, colorMap) {
   ensureProjectionChartDefaults();
   lastTxnBreakdownRowsForChart = rows || [];
   const active = txnBreakdownActiveChartRows(rows);
+  // Slices must never fall back to palette order: that is how a slice and its table swatch drifted apart on redraw.
+  const map = colorMap || assignTxnBreakdownColors(active, txnBreakdownUi.level, txnBreakdownUi.groupName);
+  lastTxnBreakdownColorMapForChart = map;
+  const colorOf = (r) => map.get(txnBreakdownColorKey(txnBreakdownUi.level, txnBreakdownUi.groupName, r.name));
   applyTxnBreakdownLayout(rows);
   destroyTxnBreakdownChart();
   hideTxnBreakdownChartSummary();
@@ -25545,18 +25551,14 @@ function drawTxnBreakdownChart(rows, colorMap) {
     return;
   }
   if (active.length === 1) {
-    renderTxnBreakdownChartSummary(active[0], (colorMap && colorMap.get(txnBreakdownColorKey(txnBreakdownUi.level, txnBreakdownUi.groupName, active[0].name))) || TXN_BREAKDOWN_COLORS[0]);
+    renderTxnBreakdownChartSummary(active[0], colorOf(active[0]));
     return;
   }
   canvas.style.display = "block";
   if (emptyEl) emptyEl.style.display = "none";
   const labels = active.map((r) => r.name);
   const data = active.map((r) => Math.abs(r.amount));
-  const colors = active.map(
-    (r, i) =>
-      colorMap?.get(txnBreakdownColorKey(txnBreakdownUi.level, txnBreakdownUi.groupName, r.name)) ||
-      TXN_BREAKDOWN_COLORS[i % TXN_BREAKDOWN_COLORS.length]
-  );
+  const colors = active.map(colorOf);
   const center = txnBreakdownCenterSummary(active, txnBreakdownUi.flow, txnBreakdownUi.level, txnBreakdownUi.groupName);
   canvas.setAttribute("aria-label", center ? `Breakdown chart. ${center.label}: ${center.value}` : "Breakdown chart");
   const cutout = active.length <= 2 ? "72%" : active.length <= 4 ? "62%" : "52%";
@@ -25809,6 +25811,7 @@ function renderTxnBreakdownFromCache() {
     if (canvas) canvas.style.display = "none";
     if (emptyEl) emptyEl.style.display = "none";
     lastTxnBreakdownRowsForChart = [];
+    lastTxnBreakdownColorMapForChart = null;
   } else {
     drawTxnBreakdownChart(chartRows, colorMap);
   }
@@ -25877,6 +25880,7 @@ async function refreshTxnBreakdownReport() {
     show(errEl, e?.message || "Failed to load transaction breakdown");
     destroyTxnBreakdownChart();
     lastTxnBreakdownRowsForChart = null;
+    lastTxnBreakdownColorMapForChart = null;
     const tbody = document.getElementById("txnBreakdownTableBody");
     const tfoot = document.getElementById("txnBreakdownTableFoot");
     if (tbody) tbody.replaceChildren();
