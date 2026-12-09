@@ -69,6 +69,42 @@ assert.strictEqual(W.formatAmountInput("999"), "999");
 ["1250.5", "1000000", "7.07"].forEach((raw) =>
   assert.strictEqual(W.parseAmount(W.formatAmountInput(raw)).cents, W.parseAmount(raw).cents, "formatting never changes the amount")
 );
+// While typing: commas appear as digits are added, the caret stays beside the same digit, decimals are untouched.
+{
+  const typed = (value, caret, opts) => W.formatAmountTyping(value, caret, opts);
+  // Typing 1, 2, 5, 0, ., 5 one key at a time, caret at the end.
+  let v = "";
+  const seen = [];
+  for (const k of "1250.5") {
+    const r = typed(v + k, (v + k).length);
+    assert.strictEqual(r.caret, r.value.length, `caret stays at the end after ${k}`);
+    v = r.value;
+    seen.push(v);
+  }
+  assert.deepStrictEqual(seen, ["1", "12", "125", "1,250", "1,250.", "1,250.5"]);
+  assert.deepStrictEqual(typed("1234567.89", 10), { value: "1,234,567.89", caret: 12 });
+  assert.deepStrictEqual(typed("1,250.", 6), { value: "1,250.", caret: 6 }, "a trailing decimal point is kept");
+  assert.deepStrictEqual(typed("1,250.0", 7), { value: "1,250.0", caret: 7 }, "a trailing zero in cents is kept");
+  assert.deepStrictEqual(typed(".5", 2), { value: ".5", caret: 2 }, "a leading decimal point is kept");
+  // Editing in the middle keeps the caret after the digit just typed.
+  assert.deepStrictEqual(typed("12,9345", 4), { value: "129,345", caret: 3 }, "9 typed after 12");
+  assert.deepStrictEqual(typed("1,2350", 5), { value: "12,350", caret: 5 }, "caret stays after the 5");
+  assert.deepStrictEqual(typed("1,250", 0), { value: "1,250", caret: 0 });
+  // Removing a digit regroups; removing only a comma removes the digit beside it instead.
+  assert.deepStrictEqual(typed("1,50", 2, { prev: "1,250", inputType: "deleteContentBackward" }), { value: "150", caret: 1 });
+  assert.deepStrictEqual(typed("1250", 1, { prev: "1,250", inputType: "deleteContentBackward" }), { value: "250", caret: 0 }, "Backspace after a comma removes the 1");
+  assert.deepStrictEqual(typed("1250", 1, { prev: "1,250", inputType: "deleteContentForward" }), { value: "150", caret: 1 }, "Delete before a comma removes the 2");
+  assert.deepStrictEqual(typed("1250", 1, { prev: "1,250", inputType: "insertText" }), { value: "1,250", caret: 1 }, "only deletions do this");
+  // Pasted symbols are cleaned; anything that isn't an amount is left exactly as typed.
+  assert.deepStrictEqual(typed("$ 2500", 6), { value: "2,500", caret: 5 });
+  ["abc", "12x", "-5", "1.2.3"].forEach((raw) => assert.strictEqual(typed(raw, raw.length), null, `left as typed: ${raw}`));
+  assert.deepStrictEqual(typed("", 0), { value: "", caret: 0 });
+  // The formatted text always evaluates to the same amount as what was typed.
+  ["1250.5", "1000000", "7.07", "0.5", "12,34"].forEach((raw) =>
+    assert.deepStrictEqual(W.parseAmount(typed(raw, raw.length).value), W.parseAmount(raw), `same amount: ${raw}`)
+  );
+  assert.strictEqual(W.parseAmount(typed("1.234", 5).value).ok, false, "a third decimal is not rounded away: it stays invalid");
+}
 
 // ---- calendar-day windows ---------------------------------------------------------------------------
 const span = (r) => [r.startIso, r.endIso, r.id, r.days];
@@ -166,14 +202,14 @@ assert.strictEqual(W.baselineFromRows(flat("2026-03-01", 100, 30), "2026-03-01",
   assert.strictEqual(after.result.baseLow.cents, -20000);
   assert.strictEqual(after.result.scenarioLow.cents, -20000);
   assert.strictEqual(after.result.takeaway.tone, "bad");
-  assert.strictEqual(after.result.takeaway.text, "Your forecast already goes negative. This expense doesn\u2019t lower your lowest balance.");
+  assert.strictEqual(after.result.takeaway.text, "Your current forecast already projects a negative balance. This expense wouldn\u2019t lower your lowest balance.");
   assert.strictEqual(after.result.baseState, "negative");
 
   // Paid on the existing lowest day: the shortfall deepens by the full amount.
   const onLow = run({ rows: data, amountRaw: "50", payIso: "2026-12-15" });
   assert.strictEqual(onLow.result.scenarioLow.cents, -25000);
   assert.strictEqual(onLow.result.scenarioLow.date, "2026-12-15");
-  assert.strictEqual(onLow.result.takeaway.text, "Your forecast already goes negative. This expense would deepen the shortfall by $50.00.");
+  assert.strictEqual(onLow.result.takeaway.text, "Your current forecast already projects a negative balance. This expense would increase the shortfall by $50.00.");
 
   // Paid after the low point: only an expense large enough to create a lower point later on changes it.
   const later = run({ rows: data, amountRaw: "1,000", payIso: "2027-01-05" });
@@ -181,12 +217,12 @@ assert.strictEqual(W.baselineFromRows(flat("2026-03-01", 100, 30), "2026-03-01",
   const deeper = run({ rows: data, amountRaw: "1,500", payIso: "2027-01-05" });
   assert.strictEqual(deeper.result.scenarioLow.cents, -50000);
   assert.strictEqual(deeper.result.scenarioLow.date, "2027-01-05", "the new lowest day moves to the payment");
-  assert.strictEqual(deeper.result.takeaway.text, "Your forecast already goes negative. This expense would deepen the shortfall by $300.00.");
+  assert.strictEqual(deeper.result.takeaway.text, "Your current forecast already projects a negative balance. This expense would increase the shortfall by $300.00.");
 
   // Paid before the low point: worsens the existing shortfall, and says so separately.
   const before = run({ rows: data, amountRaw: "50", payIso: "2026-12-10" });
   assert.strictEqual(before.result.scenarioLow.cents, -25000);
-  assert.strictEqual(before.result.takeaway.text, "Your forecast already goes negative. This expense would deepen the shortfall by $50.00.");
+  assert.strictEqual(before.result.takeaway.text, "Your current forecast already projects a negative balance. This expense would increase the shortfall by $50.00.");
   assert.strictEqual(before.result.takeaway.tone, "bad");
 
   // Already below the buffer (not negative): existing risk first, the added impact second.
@@ -420,6 +456,59 @@ assert.strictEqual(W.baselineFromRows(flat("2026-03-01", 100, 30), "2026-03-01",
   assert.strictEqual(h.result.baseLow.cents, h.result.scenarioLow.cents);
   assert.strictEqual(h.result.takeaway.text, "Your balance stays above your preferred buffer. This expense doesn\u2019t change your lowest balance.");
   assert.strictEqual(h.result.takeaway.tone, "good");
+}
+
+// ---- 15. Release validation: worsening a shortfall, later payments, future adjustments and checkpoints ----------------------
+{
+  // A forecast that already reaches -$1,000: a $2,000 expense before that day increases the shortfall by $2,000.
+  const dollars = Array.from({ length: 90 }, (_, i) => (i === 20 ? -1000 : 1500));
+  const worse = run({ rows: rows(TODAY, dollars), amountRaw: "2,000", payIso: "2026-12-12" });
+  assert.strictEqual(worse.result.baseLow.cents, -100000);
+  assert.strictEqual(worse.result.scenarioLow.cents, -300000);
+  assert.strictEqual(worse.result.takeaway.text, "Your current forecast already projects a negative balance. This expense would increase the shortfall by $2,000.00.");
+  assert.strictEqual(worse.result.takeaway.tone, "bad");
+  // Only part of the amount deepens the low when the payment falls after it and recovers less: the figure is the real change.
+  const partial = run({ rows: rows(TODAY, Array.from({ length: 90 }, (_, i) => (i === 5 ? -1000 : i > 30 ? 500 : 1500))), amountRaw: "2,000", payIso: "2027-01-20" });
+  assert.strictEqual(partial.result.scenarioLow.cents, -150000);
+  assert.ok(partial.result.takeaway.text.endsWith("increase the shortfall by $500.00."), partial.result.takeaway.text);
+
+  // Several weeks out: nothing changes before the payment date, and everything after it is lowered.
+  const weeks = run({ amountRaw: "250", payIso: "2027-01-12" }); // five weeks from Dec 8
+  const before = weeks.series.filter((p) => p.date < "2027-01-12");
+  const after = weeks.series.filter((p) => p.date >= "2027-01-12");
+  assert.strictEqual(before.length, 35);
+  assert.ok(before.every((p) => p.scenario === p.base), "untouched before the payment");
+  assert.ok(after.every((p) => p.scenario === p.base - 25000), "lowered by exactly the amount from the payment on");
+  assert.strictEqual(weeks.result.scenarioLow.date, "2027-01-12");
+
+  // A future balance adjustment (a starting balance or deposit that raises the carried balance) is already in the
+  // forecast rows; the expense is subtracted on top of it, never recalculated.
+  const adjusted = rows(TODAY, Array.from({ length: 90 }, (_, i) => (i < 20 ? 1000 : 4000)));
+  const adj = run({ rows: adjusted, amountRaw: "1,500", payIso: "2026-12-15" });
+  assert.strictEqual(adj.series.find((p) => p.date === "2026-12-27").scenario, -50000, "before the adjustment");
+  assert.strictEqual(adj.series.find((p) => p.date === "2026-12-28").scenario, 250000, "after it, still lowered by the expense");
+  assert.strictEqual(adj.result.scenarioLow.cents, -50000);
+  assert.strictEqual(adj.result.scenarioState, "negative");
+
+  // A future verified balance absorbs the expense, matching the engine; two checkpoints stop it at the first.
+  const checkpoints = rows(TODAY, Array.from({ length: 90 }, () => 1000), ["2026-12-31", "2027-01-31"]);
+  const cp = run({ rows: checkpoints, amountRaw: "300", payIso: "2026-12-20" });
+  assert.strictEqual(cp.result.cutoffDate, "2026-12-31");
+  assert.ok(cp.series.filter((p) => p.date >= "2026-12-31").every((p) => p.scenario === p.base));
+  const between = run({ rows: checkpoints, amountRaw: "300", payIso: "2027-01-10" });
+  assert.strictEqual(between.result.cutoffDate, "2027-01-31", "the next checkpoint after the payment applies");
+  assert.strictEqual(between.series.find((p) => p.date === "2027-01-30").scenario, 70000);
+
+  // Changing the amount, date or range always re-derives every figure from the same untouched baseline.
+  const base = flat(TODAY, 1000, 90);
+  const first = run({ rows: base, amountRaw: "300", payIso: "2026-12-20" });
+  run({ rows: base, amountRaw: "900", payIso: "2027-02-01", range: "60" });
+  assert.deepStrictEqual(run({ rows: base, amountRaw: "300", payIso: "2026-12-20" }).result, first.result);
+  ["30", "60", "90"].forEach((range) => {
+    const r = run({ rows: base, amountRaw: "300", payIso: "2026-12-20", range });
+    assert.strictEqual(r.result.baseLow.cents, 100000, `${range}: same current lowest balance`);
+    assert.strictEqual(r.series.length, Number(range));
+  });
 }
 
 console.log("what-if-scenario.test.js ok");

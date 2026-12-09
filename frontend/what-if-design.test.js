@@ -28,7 +28,7 @@ const fmtDay = (iso) => W.fmtDate(iso, 2026);
 // Result cards: current lowest, new lowest, then headroom / below buffer with the buffer as context.
 {
   const above = cardsFor(run([200000, 200000], "300", 1200).result, fmtDay);
-  assert.deepStrictEqual(above.map((c) => c.label), ["Current lowest balance", "New lowest balance", "Remaining headroom"]);
+  assert.deepStrictEqual(above.map((c) => c.label), ["Current lowest balance", "Lowest balance with expense", "Above preferred buffer"]);
   assert.strictEqual(above[0].value, "$2,000.00");
   assert.strictEqual(above[1].value, "$1,700.00");
   assert.strictEqual(above[2].value, "$500.00");
@@ -38,17 +38,17 @@ const fmtDay = (iso) => W.fmtDate(iso, 2026);
   assert.deepStrictEqual(above.slice(0, 2).map((c) => c.tone), ["calm", "calm"], "both lowest balances use the status colours");
 
   const exact = cardsFor(run([200000], "800", 1200).result, fmtDay);
-  assert.strictEqual(exact[2].value, "Exactly at buffer");
+  assert.deepStrictEqual([exact[2].label, exact[2].value, exact[2].sub], ["Shortfall vs. preferred buffer", "$0.00", "Exactly at your $1,200.00 buffer"]);
   assert.strictEqual(exact[2].tone, "warn");
 
   const below = cardsFor(run([200000], "1000", 1200).result, fmtDay);
-  assert.deepStrictEqual([below[2].label, below[2].value, below[2].tone], ["Below preferred buffer", "$200.00", "warn"]);
+  assert.deepStrictEqual([below[2].label, below[2].value, below[2].tone], ["Shortfall vs. preferred buffer", "$200.00", "warn"]);
   assert.deepStrictEqual(below.slice(0, 2).map((c) => c.tone), ["calm", "warn"]);
 
   const neg = cardsFor(run([200000], "2500", 1200).result, fmtDay);
   assert.strictEqual(neg[1].value, "\u2212$500.00");
   assert.strictEqual(neg[1].tone, "risk");
-  assert.deepStrictEqual([neg[2].label, neg[2].value, neg[2].tone], ["Below preferred buffer", "$1,700.00", "risk"]);
+  assert.deepStrictEqual([neg[2].label, neg[2].value, neg[2].tone], ["Shortfall vs. preferred buffer", "$1,700.00", "risk"]);
 
   // The current lowest balance follows the same colours as the hypothetical one.
   const tone = (balances, amt, buffer) => cardsFor(run(balances, amt, buffer).result, fmtDay).map((c) => c.tone);
@@ -57,7 +57,7 @@ const fmtDay = (iso) => W.fmtDate(iso, 2026);
   assert.deepStrictEqual(tone([120000], "0.01", 1200).slice(0, 2), ["warn", "warn"], "exactly at the buffer, then below");
   assert.deepStrictEqual(tone([0, 50000], "1", null).slice(0, 2), ["warn", "risk"], "$0 with no buffer, then negative");
   assert.deepStrictEqual(tone([50000], "1", null).slice(0, 2), ["calm", "calm"], "above $0 with no buffer");
-  assert.ok(!/Shortfall/.test(sliceFn("whatIfResultCards")));
+  assert.ok(!/Remaining headroom|New lowest balance|Against your buffer/.test(sliceFn("whatIfResultCards")), "old labels are gone");
 
   const none = cardsFor(run([200000], "300", null).result, fmtDay);
   assert.deepStrictEqual([none[2].label, none[2].value], ["Preferred buffer", "Not set"], "no buffer, no invented headroom");
@@ -66,9 +66,9 @@ const fmtDay = (iso) => W.fmtDate(iso, 2026);
 // Takeaway never blames the expense for a shortfall that already existed.
 {
   const already = run([-20000, -20000], "50", 1200).result.takeaway.text;
-  assert.ok(/already goes negative/.test(already));
+  assert.ok(/^Your current forecast already projects a negative balance. This expense would increase the shortfall by \$50.00.$/.test(already), already);
   const same = run([-20000, 100000], "50", 1200, W.addDays(todayIso, 1)).result.takeaway.text;
-  assert.strictEqual(same, "Your forecast already goes negative. This expense doesn\u2019t lower your lowest balance.");
+  assert.strictEqual(same, "Your current forecast already projects a negative balance. This expense wouldn\u2019t lower your lowest balance.");
   const fresh = run([200000], "2500", 1200).result.takeaway;
   assert.ok(/This expense would make your balance negative/.test(fresh.text) && fresh.tone === "bad");
   for (const amt of ["100", "800", "1000", "2500"]) {
@@ -84,11 +84,16 @@ const fmtDay = (iso) => W.fmtDate(iso, 2026);
   const input = flat.match(/#reportWhatIf \.reports-whatif__input, #reportWhatIf \.reports-whatif__money \{([^}]*)\}/)[1];
   assert.ok(/height: 44px/.test(input) && /border: 1\.5px solid/.test(input) && /border-radius: 10px/.test(input), "larger controls, stronger borders");
   assert.ok(/#reportWhatIf \.reports-whatif__money:focus-within/.test(flat) && /#reportWhatIf \.reports-whatif__input:focus/.test(flat), "clear focus states");
+  // Amount and date are the same control: one height, one border, one type size, labels aligned on one line.
   const money = flat.match(/#reportWhatIf \.reports-whatif__money \{ display: flex;([^}]*)\}/)[1];
-  assert.ok(/height: 52px/.test(money), "the amount is the tallest control");
-  assert.ok(/#reportWhatIf \.reports-whatif__money \.reports-whatif__input \{[^}]*font-size: 1\.5rem/.test(flat), "and the largest type");
-  assert.ok(/#reportWhatIf \.reports-whatif__prefix \{[^}]*font-size: 1\.4rem/.test(flat), "clear dollar prefix");
-  assert.ok(/#reportWhatIf \.reports-whatif__fields \{ display: grid; grid-template-columns: minmax\(220px, 1\.3fr\) minmax\(170px, 1fr\) auto;/.test(flat), "amount, date and Reset in one row on desktop");
+  assert.ok(!/height|border|font-size/.test(money), "the amount box adds no size or border of its own");
+  const inner = flat.match(/#reportWhatIf \.reports-whatif__money \.reports-whatif__input \{([^}]*)\}/)[1];
+  assert.ok(!/font-size|font-weight/.test(inner), "amount text matches the date field");
+  assert.ok(/#reportWhatIf \.reports-whatif__prefix \{[^}]*font-size: 1rem/.test(flat), "dollar prefix at input size");
+  assert.ok(!/reports-whatif__[a-z-]+ \{[^}]*height: 52px/.test(flat), "no oversized amount box");
+  assert.ok(/#reportWhatIf \.reports-whatif__fields \{ display: grid; grid-template-columns: minmax\(220px, 1\.3fr\) minmax\(170px, 1fr\) auto; gap: 12px 14px; align-items: start; \}/.test(flat), "amount, date and Reset in one row, labels top-aligned");
+  assert.ok(/#reportWhatIf \.reports-whatif__reset \{ appearance: none; align-self: end; height: 44px;/.test(flat), "Reset lines up with the fields");
+  assert.ok(/@supports \(-webkit-touch-callout: none\) \{ #reportWhatIf \.reports-whatif__input--date \{ -webkit-appearance: none;/.test(flat), "iOS date field keeps the shared height");
   assert.ok(!/reports-whatif__field--desc/.test(flat), "no description field styles remain");
   assert.ok(/@media \(max-width: 560px\) \{[^@]*reports-whatif__fields \{ grid-template-columns: minmax\(0, 1fr\);/.test(flat), "fields stack on mobile");
   assert.ok(/#reportWhatIf \.reports-whatif__input,\s*#reportWhatIf \.reports-whatif__money \{ font-size: 16px;/.test(flat), "16px inputs on mobile (no iOS zoom)");
@@ -105,9 +110,24 @@ const fmtDay = (iso) => W.fmtDate(iso, 2026);
   assert.ok(app.includes('const WHAT_IF_BLUE = "#2F6FB0";'));
   assert.ok(/borderColor: WHAT_IF_BLUE/.test(sliceFn("drawWhatIfChart")));
   assert.ok(/#reportWhatIf \.reports-whatif__takeaway \{[^}]*font-size: 0\.95rem/.test(flat), "conclusion is prominent");
-  assert.ok(/@media \(max-width: 560px\) \{[^@]*#reportWhatIf \.reports-kpi-strip \{ grid-template-columns: repeat\(2, minmax\(0, 1fr\)\);/.test(flat), "cards wrap on mobile");
+  assert.ok(/@media \(max-width: 560px\) \{[^@]*#reportWhatIf \.reports-kpi-strip \{ grid-template-columns: repeat\(2, minmax\(0, 1fr\)\); \} #reportWhatIf \.reports-kpi:last-child:nth-child\(odd\) \{ grid-column: 1 \/ -1; \}/.test(flat), "cards wrap on mobile; the third spans the row");
+  assert.ok(/body\[data-bw-view="reports"\] #reportWhatIf \.reports-horizon__btn\{ min-height: 40px;/.test(flat), "range buttons are comfortable touch targets");
+  assert.ok(/body\[data-bw-view="reports"\] #reportWhatIf \.reports-kpi:last-child:nth-child\(odd\)\{ flex-wrap: wrap;/.test(flat), "the full-width card wraps instead of squeezing");
   const legend = sliceFn("drawWhatIfChart");
   assert.ok(legend.includes('"Current forecast"') && legend.includes('"With expense"') && legend.includes('"Preferred buffer"'));
+  // Neutral borders: status colour lives only in the amounts.
+  assert.ok(/#reportWhatIf \.reports-kpi--calm, #reportWhatIf \.reports-kpi--warn, #reportWhatIf \.reports-kpi--risk \{ border-color: rgba\(17, 24, 39, 0\.1\); box-shadow: none; \}/.test(flat), "no coloured card borders");
+  assert.ok(/#reportWhatIf \.reports-kpi--calm \.reports-kpi__value \{ color: rgba\(4, 108, 78/.test(flat), "green amounts kept");
+  assert.ok(/\.reports-kpi--warn \.reports-kpi__value\{ color: rgba\(146, 64, 14/.test(flat) && /\.reports-kpi--risk \.reports-kpi__value\{ color: rgba\(153, 49, 62/.test(flat), "amber and muted red amounts kept");
+  const takeaway = flat.match(/#reportWhatIf \.reports-whatif__takeaway \{([^}]*)\}/)[1];
+  assert.ok(/border: 1px solid rgba\(17, 24, 39, 0\.1\)/.test(takeaway) && !/border-left/.test(takeaway), "neutral takeaway border");
+  assert.ok(!/reports-whatif__takeaway--(good|warn|bad) \{/.test(flat), "no tone borders on the takeaway");
+  // Lines are coloured by series only: solid green current (also below $0), dashed blue with the expense.
+  assert.ok(app.includes('const WHAT_IF_GREEN = "rgba(11, 61, 46, 0.94)";'));
+  assert.ok(!/segment/.test(legend), "no per-segment colouring in What If?");
+  assert.ok(/#reportWhatIf \.reports-whatif__swatch \{[^}]*border-top: 3px solid rgba\(11, 61, 46, 0\.94\)/.test(flat), "legend swatch matches the green line");
+  // Other reports keep their own colouring: the Balance Trendline still turns red below $0.
+  assert.ok(/185, 28, 28/.test(sliceFn("drawProjectionChart") || ""), "Balance Trendline colours are unchanged");
 }
 
 // Access policy: reuses the app's billing entitlement (no rule of its own), reads forecast data only, never writes.

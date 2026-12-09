@@ -108,6 +108,48 @@
     return /\./.test(String(raw)) || p.cents % 100 !== 0 ? body : body.slice(0, -3);
   }
 
+  /**
+   * Comma-group the amount while it is typed, keeping the caret beside the same digit and the decimals exactly
+   * as typed. `opts.prev` and `opts.inputType` let a Backspace or Delete that only removed a comma remove the
+   * neighbouring digit instead, so a comma never blocks deletion. Returns null for anything that is not a plain
+   * amount (letters, a minus sign, two decimal points), which is left exactly as typed.
+   */
+  function formatAmountTyping(value, caret, opts) {
+    var raw = String(value == null ? "" : value);
+    var pos = typeof caret === "number" && caret >= 0 ? Math.min(caret, raw.length) : raw.length;
+    var sig = function (s) {
+      return s.replace(/[^\d.]/g, "");
+    };
+    if (!/^[\d,.\s$]*$/.test(raw)) return null;
+    var prev = opts && opts.prev != null ? String(opts.prev) : null;
+    var kind = (opts && opts.inputType) || "";
+    if (prev != null && prev !== raw && /^delete/.test(kind) && sig(prev) === sig(raw)) {
+      var i;
+      if (kind === "deleteContentForward") {
+        for (i = pos; i < raw.length && !/[\d.]/.test(raw.charAt(i)); i++);
+      } else {
+        for (i = pos - 1; i >= 0 && !/[\d.]/.test(raw.charAt(i)); i--);
+      }
+      if (i >= 0 && i < raw.length) {
+        raw = raw.slice(0, i) + raw.slice(i + 1);
+        pos = i;
+      }
+    }
+    var clean = sig(raw);
+    if ((clean.match(/\./g) || []).length > 1) return null;
+    var before = sig(raw.slice(0, pos)).length;
+    var dot = clean.indexOf(".");
+    var whole = dot === -1 ? clean : clean.slice(0, dot);
+    var out = whole.replace(/\B(?=(\d{3})+(?!\d))/g, ",") + (dot === -1 ? "" : clean.slice(dot));
+    var n = 0;
+    var at = 0;
+    while (at < out.length && n < before) {
+      if (out.charAt(at) !== ",") n++;
+      at++;
+    }
+    return { value: out, caret: at };
+  }
+
   function fmtDate(iso, refYear) {
     var n = dayNumber(iso);
     if (!Number.isFinite(n)) return String(iso || "");
@@ -263,7 +305,7 @@
 
     if (scen.cents === base.cents) {
       if (s0 === "negative") {
-        text = "Your forecast already goes negative. This expense doesn\u2019t lower your lowest balance.";
+        text = "Your current forecast already projects a negative balance. This expense wouldn\u2019t lower your lowest balance.";
         tone = "bad";
       } else if (s0 === "below") {
         text = "Your forecast already dips below your preferred buffer. This expense doesn\u2019t lower your lowest balance.";
@@ -276,7 +318,7 @@
         tone = "good";
       }
     } else if (s0 === "negative") {
-      text = "Your forecast already goes negative. This expense would deepen the shortfall by " + fmtCents(base.cents - scen.cents) + ".";
+      text = "Your current forecast already projects a negative balance. This expense would increase the shortfall by " + fmtCents(base.cents - scen.cents) + ".";
       tone = "bad";
     } else if (s0 === "below") {
       if (s1 === "negative") {
@@ -439,6 +481,7 @@
     fmtCents: fmtCents,
     fmtDate: fmtDate,
     formatAmountInput: formatAmountInput,
+    formatAmountTyping: formatAmountTyping,
     rangeOrDefault: rangeOrDefault,
     rangeIndex: rangeIndex,
     rangeLabel: rangeLabel,

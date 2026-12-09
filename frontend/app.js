@@ -29277,11 +29277,26 @@ function wireWhatIfReport() {
   whatIfWired = true;
   resetWhatIfInputs();
   setWhatIfRange(window.BwWhatIf.DEFAULT_RANGE);
-  e.amount.addEventListener("input", renderWhatIfReport);
-  // Grouping is applied once the amount is entered, so typing and the caret are never disturbed.
+  let typedAmount = e.amount.value;
+  e.amount.addEventListener("input", (ev) => {
+    const caret = typeof e.amount.selectionStart === "number" ? e.amount.selectionStart : null;
+    const next = window.BwWhatIf.formatAmountTyping(e.amount.value, caret, { prev: typedAmount, inputType: ev && ev.inputType });
+    if (next && next.value !== e.amount.value) {
+      e.amount.value = next.value;
+      if (document.activeElement === e.amount) {
+        try {
+          e.amount.setSelectionRange(next.caret, next.caret);
+        } catch (_) {}
+      }
+    }
+    typedAmount = e.amount.value;
+    renderWhatIfReport();
+  });
+  // Cents are completed once the amount is entered ("1,250." becomes "1,250.00").
   e.amount.addEventListener("blur", () => {
     const next = window.BwWhatIf.formatAmountInput(e.amount.value);
     if (next !== e.amount.value) e.amount.value = next;
+    typedAmount = e.amount.value;
   });
   e.date.addEventListener("input", onWhatIfDateChange);
   e.date.addEventListener("change", onWhatIfDateChange);
@@ -29291,6 +29306,7 @@ function wireWhatIfReport() {
   });
   e.reset?.addEventListener("click", () => {
     resetWhatIfInputs();
+    typedAmount = "";
     setWhatIfRange(window.BwWhatIf.DEFAULT_RANGE);
   });
   e.card.addEventListener("click", (ev) => {
@@ -29376,8 +29392,8 @@ function whatIfKpi(label, value, sub, extraClass) {
 const WHAT_IF_UNAVAILABLE_HTML = `Your forecast could not be loaded. <button type="button" class="reports-whatif__link" data-whatif-retry>Try again</button>`;
 
 /**
- * The three result cards for a valid scenario: lowest balance now, lowest with the expense, and where that
- * lowest point sits against the preferred buffer (headroom or below it, with the buffer itself as the sub line).
+ * The three result cards for a valid scenario: lowest balance now, lowest with the expense, and how far that
+ * lowest point sits above the preferred buffer or short of it (with the buffer itself as the sub line).
  * Both lowest balances use the same status colours. Pure: returns plain card descriptions.
  */
 function whatIfResultCards(r, fmtDay) {
@@ -29386,13 +29402,13 @@ function whatIfResultCards(r, fmtDay) {
   let gap = { label: "Preferred buffer", value: "Not set", sub: "Set one in Settings", tone: "neutral" };
   if (r.bufferCents != null) {
     const bufferSub = `Preferred buffer ${money(r.bufferCents)}`;
-    if (r.gapCents > 0) gap = { label: "Remaining headroom", value: money(r.gapCents), sub: bufferSub, tone: "calm" };
-    else if (r.gapCents === 0) gap = { label: "Against your buffer", value: "Exactly at buffer", sub: bufferSub, tone: "warn" };
-    else gap = { label: "Below preferred buffer", value: money(-r.gapCents), sub: bufferSub, tone: r.scenarioState === "negative" ? "risk" : "warn" };
+    if (r.gapCents > 0) gap = { label: "Above preferred buffer", value: money(r.gapCents), sub: bufferSub, tone: "calm" };
+    else if (r.gapCents === 0) gap = { label: "Shortfall vs. preferred buffer", value: money(0), sub: `Exactly at your ${money(r.bufferCents)} buffer`, tone: "warn" };
+    else gap = { label: "Shortfall vs. preferred buffer", value: money(-r.gapCents), sub: bufferSub, tone: r.scenarioState === "negative" ? "risk" : "warn" };
   }
   return [
     { label: "Current lowest balance", value: money(r.baseLow.cents), sub: fmtDay(r.baseLow.date), tone: toneFor(r.baseState) },
-    { label: "New lowest balance", value: money(r.scenarioLow.cents), sub: fmtDay(r.scenarioLow.date), tone: toneFor(r.scenarioState) },
+    { label: "Lowest balance with expense", value: money(r.scenarioLow.cents), sub: fmtDay(r.scenarioLow.date), tone: toneFor(r.scenarioState) },
     gap,
   ];
 }
@@ -29492,10 +29508,9 @@ function renderWhatIfReport() {
     return;
   }
   if (ev.status !== "ok") {
-    // No hypothetical numbers exist until the inputs are valid.
+    // Until the inputs are valid, the current forecast is shown on its own: no hypothetical line or numbers.
     if (ev.status === "needs_amount") {
       setHint("");
-      showState("idle", "Enter an expense to see its impact", "We\u2019ll compare your lowest balance with and without it.");
     } else {
       let html = escapeHtml(ev.hint);
       if (ev.status === "after_range" && ev.extendTo) {
@@ -29503,8 +29518,11 @@ function renderWhatIfReport() {
         html += ` <button type="button" class="reports-whatif__link" data-whatif-extend="${ev.extendTo}">Show ${escapeHtml(label.charAt(0).toLowerCase() + label.slice(1))}</button>`;
       }
       setHint(html);
-      showState("idle", "Complete your scenario to see its impact", "We\u2019ll compare your lowest balance with and without it.");
     }
+    hideResults();
+    hideState();
+    if (e.wrap) e.wrap.hidden = false;
+    drawWhatIfChart(ev);
     return;
   }
 
@@ -29533,6 +29551,7 @@ function renderWhatIfReport() {
 }
 
 const WHAT_IF_BLUE = "#2F6FB0";
+const WHAT_IF_GREEN = "rgba(11, 61, 46, 0.94)";
 
 function drawWhatIfChart(ev) {
   const e = whatIfEls();
@@ -29555,19 +29574,19 @@ function drawWhatIfChart(ev) {
   const buffer = bufferCents != null ? bufferCents / 100 : null;
   const startYear = Number(ev.range.startIso.slice(0, 4));
 
+  // What If? colours its lines by series only (solid green current, dashed blue with expense), so the current
+  // line stays green below $0 here, unlike the Balance Trendline.
   const datasets = [
     {
       label: "Current forecast",
       data: current,
-      borderColor: "rgba(11, 61, 46, 0.88)",
+      borderColor: WHAT_IF_GREEN,
+      backgroundColor: WHAT_IF_GREEN,
       borderWidth: 3,
       fill: false,
       tension: 0.12,
       pointRadius: 0,
       pointHoverRadius: 4,
-      segment: {
-        borderColor: (c) => ((Number(c.p0.parsed.y) + Number(c.p1.parsed.y)) / 2 >= 0 ? "rgba(11, 61, 46, 0.94)" : "rgba(185, 28, 28, 0.9)"),
-      },
     },
   ];
   if (hasScenario) {
@@ -29575,6 +29594,7 @@ function drawWhatIfChart(ev) {
       label: "With expense",
       data: scenario,
       borderColor: WHAT_IF_BLUE,
+      backgroundColor: WHAT_IF_BLUE,
       borderWidth: 2.75,
       borderDash: [7, 5],
       fill: false,
@@ -29626,7 +29646,7 @@ function drawWhatIfChart(ev) {
       const w = ctx.measureText(markerLabel).width;
       const padX = 6;
       const boxW = w + padX * 2;
-      const boxX = x + boxW + 4 > chartArea.right ? x - boxW - 4 : x + 4;
+      const boxX = Math.max(chartArea.left, x + boxW + 4 > chartArea.right ? x - boxW - 4 : x + 4);
       ctx.fillStyle = "rgba(239, 246, 255, 0.97)";
       ctx.strokeStyle = "rgba(47, 111, 176, 0.45)";
       ctx.lineWidth = 1;
@@ -29640,6 +29660,10 @@ function drawWhatIfChart(ev) {
     },
   };
 
+  e.canvas.setAttribute(
+    "aria-label",
+    hasScenario ? "Chart comparing your current forecast with the what-if scenario" : "Chart of your current forecast"
+  );
   const ctx2d = e.canvas.getContext("2d");
   if (!ctx2d) return;
   whatIfChartInstance = new Chart(ctx2d, {
