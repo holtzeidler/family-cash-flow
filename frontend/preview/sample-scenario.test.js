@@ -73,8 +73,14 @@ if (preview.indexOf("Future days continue from that balance. Nothing is saved.")
 if (month.indexOf("../sample-forecast-cta.js?v=2") === -1) fail("month cta script");
 if (month.indexOf("../sample-scenario.js?v=2") === -1) fail("month page script");
 if (week.indexOf("./sample-scenario.js?v=2") === -1) fail("week page script");
-if (week.indexOf("./intro.js?v=9") === -1) fail("week tour script");
+if (week.indexOf("./intro.js?v=10") === -1) fail("week tour script");
 if (week.indexOf("./sample-forecast-cta.js?v=2") === -1) fail("week cta script");
+var weekFixedNav = week.slice(week.indexOf("@media (max-width: 768px)"));
+if (weekFixedNav.indexOf("body.preview-intro .container {\n          padding-top: var(--preview-nav-h") === -1) {
+  fail("week content must start below the fixed mobile header");
+}
+if (weekFixedNav.indexOf("scroll-padding-top: calc(var(--preview-nav-h") === -1) fail("week anchors must land below the header");
+if (intro.indexOf('setProperty("--preview-nav-h"') === -1) fail("week tour must measure the header");
 if (intro.indexOf("Make your money work harder") === -1) fail("transfer step");
 if (intro.indexOf("Make decisions with confidence") === -1) fail("decision step");
 if (intro.indexOf("Start my free forecast") === -1) fail("tour signup");

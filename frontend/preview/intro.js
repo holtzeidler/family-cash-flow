@@ -374,6 +374,12 @@
     return Math.max(12, nav.getBoundingClientRect().bottom + 8);
   }
 
+  function syncNavOffset() {
+    var nav = document.querySelector(".top-nav");
+    if (!nav) return;
+    document.documentElement.style.setProperty("--preview-nav-h", Math.ceil(nav.getBoundingClientRect().height) + "px");
+  }
+
   function pointed(nodes) {
     return (nodes || []).filter(function (el) {
       return el.classList.contains("bw-tour-target");
@@ -580,6 +586,9 @@
     }
   }
 
+  syncNavOffset();
+  var topNav = document.querySelector(".top-nav");
+  if (topNav && typeof ResizeObserver === "function") new ResizeObserver(syncNavOffset).observe(topNav);
   renderCalendar();
   applySampleSignupLinks();
   backdrop = document.createElement("div");
@@ -589,6 +598,7 @@
   document.body.appendChild(backdrop);
   document.getElementById("previewReplay").addEventListener("click", openTour);
   window.addEventListener("resize", function () {
+    syncNavOffset();
     renderCalendar();
     if (!open) return;
     var step = STEPS[stepIndex];
