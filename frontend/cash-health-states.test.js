@@ -53,8 +53,8 @@ assert.strictEqual(healthy.ariaLabel, "Looking good. Lowest projected balance $4
 assert.strictEqual(healthy.label, "Lowest projected balance");
 assert.strictEqual(healthy.descriptor, "");
 assert.strictEqual(healthy.whenLabel, "on Jan 2", "date of the 90-day lowest balance");
-assert.strictEqual(below.label, "First below preferred buffer", "below: the first day under the buffer, not the lowest day");
-assert.strictEqual(negative.label, "First projected shortfall", "negative: the first day under $0");
+assert.strictEqual(below.label, "First balance below preferred buffer", "below: the first day under the buffer, not the lowest day");
+assert.strictEqual(negative.label, "First projected negative balance", "negative: the first day under $0");
 assert.strictEqual(below.amountText, "$750", "below shows the anchor (first day below), not the lower $700");
 // Descriptors match the calculation: lowest day when healthy, first crossing day otherwise.
 (function () {
@@ -73,10 +73,18 @@ assert.strictEqual(below.amountText, "$750", "below shows the anchor (first day 
   }
   var ok = copyFor(function (i) { return i === 20 ? 1500 : 3000; });
   assert.deepStrictEqual([ok.label, ok.amountText, ok.whenLabel], ["Lowest projected balance", "$1,500", "on Dec 28"]);
-  var low = copyFor(function (i) { return i === 5 ? 900 : i === 6 ? 400 : 3000; });
-  assert.deepStrictEqual([low.label, low.amountText, low.whenLabel], ["First below preferred buffer", "$900", "on Dec 13"]);
-  var neg = copyFor(function (i) { return i === 3 ? 500 : i === 9 ? -50 : i === 10 ? -300 : 3000; });
-  assert.deepStrictEqual([neg.label, neg.amountText, neg.whenLabel], ["First projected shortfall", "−$50", "on Dec 17"]);
+  var low = copyFor(function (i) { return i === 5 ? 900 : i === 6 ? 400 : i === 40 ? 200 : 3000; });
+  assert.deepStrictEqual(
+    [low.label, low.amountText, low.whenLabel],
+    ["First balance below preferred buffer", "$900", "on Dec 13"],
+    "amber amount is the projected balance ($900), not the $100 gap to the $1,000 buffer; later, lower dips do not replace the first"
+  );
+  var neg = copyFor(function (i) { return i === 3 ? 500 : i === 9 ? -50 : i === 10 ? -300 : i === 50 ? -900 : 3000; });
+  assert.deepStrictEqual(
+    [neg.label, neg.amountText, neg.whenLabel],
+    ["First projected negative balance", "−$50", "on Dec 17"],
+    "first day under $0, not the deepest"
+  );
 })();
 var healthyToday = summary.buildCashHealthCopy(Object.assign({ state: "healthy", lowest: { date: "2026-12-08", amount: 4200 } }, base), null);
 assert.strictEqual(healthyToday.whenLabel, "today");
@@ -112,11 +120,11 @@ assert.ok(h.indexOf("cash-health-card__label--state") < 0, "healthy label shows 
 assert.ok(cardHtml(healthyNone).indexOf("cash-health-card__label") < 0, "no orphan label without an amount");
 assert.ok(h.indexOf("this month") < 0, "no monthly-low figure");
 assert.ok(
-  /<span class="cash-health-card__figure"><span class="cash-health-card__label cash-health-card__label--state">First below preferred buffer<\/span><span class="cash-health-card__amount">\$750<\/span><span class="cash-health-card__when">on Dec 19<\/span><\/span>/.test(b),
+  /<span class="cash-health-card__figure"><span class="cash-health-card__label cash-health-card__label--state">First balance below preferred buffer<\/span><span class="cash-health-card__amount">\$750<\/span><span class="cash-health-card__when">on Dec 19<\/span><\/span>/.test(b),
   "below: label above, then amount + date"
 );
 assert.ok(
-  /<span class="cash-health-card__figure"><span class="cash-health-card__label cash-health-card__label--state">First projected shortfall<\/span><span class="cash-health-card__amount">−\$152<\/span><span class="cash-health-card__when">on Jan 14<\/span><\/span>/.test(n),
+  /<span class="cash-health-card__figure"><span class="cash-health-card__label cash-health-card__label--state">First projected negative balance<\/span><span class="cash-health-card__amount">−\$152<\/span><span class="cash-health-card__when">on Jan 14<\/span><\/span>/.test(n),
   "negative: label above, then amount + date"
 );
 [h, b, n].forEach(function (html) {
