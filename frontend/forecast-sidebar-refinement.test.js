@@ -264,7 +264,7 @@ function mix(a, b, pct) {
   // Every summary card rule is shared; page-scoped legacy rules cannot out-rank them for the same properties.
   ["calendar", "transactions"].forEach(function (p) {
     var html = fs.readFileSync(path.join(__dirname, p, "index.html"), "utf8");
-    ["sidebarCashHealthCard", "sidebarPendingTxCard", "sidebarReconcileRow", "sidebarBodyMonth", "sidebarMonthLow"].forEach(function (id) {
+    ["sidebarCashHealthCard", "sidebarPendingTxCard", "sidebarReconcileRow", "sidebarBodyMonth"].forEach(function (id) {
       assert.ok(html.indexOf('id="' + id + '"') > 0, p + ": " + id);
     });
   });

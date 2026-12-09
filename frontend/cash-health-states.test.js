@@ -49,7 +49,8 @@ var negative = summary.buildCashHealthCopy(
 );
 
 // Copy: descriptors are text, so the state never depends on colour alone.
-assert.strictEqual(healthy.descriptor, "lowest projected");
+assert.strictEqual(healthy.ariaLabel, "Looking good. $4,200 lowest projected balance. Next 90 days");
+assert.strictEqual(healthy.descriptor, "lowest projected balance");
 assert.strictEqual(healthy.whenLabel, "");
 assert.strictEqual(below.descriptor, "below buffer");
 assert.strictEqual(below.whenLabel, "on Dec 19");
@@ -73,7 +74,7 @@ var n = cardHtml(negative);
   assert.ok(pair[0].indexOf('class="cash-health-card__kicker"') >= 0 && pair[0].indexOf(pair[1]) >= 0, "kicker kept: " + pair[1]);
   assert.ok(pair[0].indexOf('class="cash-health-card__figure"') >= 0, "figure present");
 });
-assert.ok(/cash-health-card__amount">\$4,200<\/span><span class="cash-health-card__desc">lowest projected</.test(h), "healthy: amount + lowest projected");
+assert.ok(/cash-health-card__amount">\$4,200<\/span><span class="cash-health-card__desc">lowest projected balance</.test(h), "healthy: amount + lowest projected balance");
 assert.ok(
   /cash-health-card__amount">\$750<\/span><span class="cash-health-card__desc cash-health-card__desc--state">below buffer<\/span><span class="cash-health-card__when">on Dec 19</.test(b),
   "below: amount, below buffer, date"
@@ -103,6 +104,17 @@ assert.ok(/var\(--sb-neg\)/.test(sharedRule(S + " .cash-health-card--negative .c
   assert.ok(/position:\s*absolute/.test(body) && /clip-path:\s*inset\(50%\)/.test(body), tone + " kicker visually hidden");
 });
 assert.ok(/margin-top:\s*0/.test(sharedRule(S + " .cash-health-card__figure").body), "same figure spacing for every state");
+
+// One horizon: the card no longer carries the calendar-month low (its calculation is kept, only the row is gone).
+["calendar", "transactions", "reports", "settings", "reimbursements"].forEach(function (page) {
+  var file = path.join(__dirname, page, "index.html");
+  if (!fs.existsSync(file)) return;
+  var html = fs.readFileSync(file, "utf8");
+  assert.ok(html.indexOf('id="sidebarCashHealthCard"') > 0 && html.indexOf('id="cashHealthHorizon"') > 0, page + ": Cash Health header kept");
+  assert.ok(html.indexOf("sidebarMonthLow") < 0 && html.indexOf("Lowest balance this month") < 0, page + ": no monthly-low row");
+});
+assert.ok(app.indexOf("function tmForecastLowInMonthYm(") >= 0, "monthly low calculation kept");
+assert.ok(/function paintSidebarMonthLow\(\) \{\n  const el = document\.getElementById\("sidebarMonthLow"\);\n  const valueEl = document\.getElementById\("sidebarMonthLowValue"\);\n  if \(!el \|\| !valueEl\) return;/.test(app), "painter is a no-op without the row");
 
 // Loading / unavailable paths untouched.
 assert.ok(app.indexOf('cash-health-card--pending" aria-busy="true"><span class="cash-health-card__body"><span class="cash-health-card__kicker">Checking cash health…</span>') >= 0, "loading card");
