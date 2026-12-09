@@ -20979,7 +20979,8 @@ function renderTotals(totals) {
   const income = totals?.income ?? 0;
   const expense = totals?.expense ?? 0;
   const net = totals?.net ?? 0;
-  const netTone = net >= 0 ? "ok" : "danger";
+  const netShown = Math.ceil(Number(net) || 0);
+  const netTone = netShown > 0 ? "ok" : netShown < 0 ? "danger" : "neutral";
 
   if (totalsEl.classList.contains("totals--compact")) {
     totalsEl.innerHTML = `
