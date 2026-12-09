@@ -1,5 +1,5 @@
 // Cash Health on the shared desktop sidebar: healthy, below-buffer and negative share one presentation
-// (amount + short descriptor/date). Status sentences stay for screen readers and the detail view.
+// (label above amount + date). Status sentences stay for screen readers and the detail view.
 var fs = require("fs");
 var path = require("path");
 var assert = require("assert");
@@ -53,12 +53,36 @@ assert.strictEqual(healthy.ariaLabel, "Looking good. Lowest projected balance $4
 assert.strictEqual(healthy.label, "Lowest projected balance");
 assert.strictEqual(healthy.descriptor, "");
 assert.strictEqual(healthy.whenLabel, "on Jan 2", "date of the 90-day lowest balance");
-assert.ok(below.label == null && negative.label == null, "warning states keep their own amount + date line");
+assert.strictEqual(below.label, "First below preferred buffer", "below: the first day under the buffer, not the lowest day");
+assert.strictEqual(negative.label, "First projected shortfall", "negative: the first day under $0");
+assert.strictEqual(below.amountText, "$750", "below shows the anchor (first day below), not the lower $700");
+// Descriptors match the calculation: lowest day when healthy, first crossing day otherwise.
+(function () {
+  function rowsFrom(balances) {
+    var rows = new Map();
+    var d = new Date(Date.UTC(2026, 11, 8));
+    for (var i = 0; i < 90; i++) {
+      rows.set(d.toISOString().slice(0, 10), { end: balances(i) });
+      d.setUTCDate(d.getUTCDate() + 1);
+    }
+    return rows;
+  }
+  function copyFor(balances) {
+    var s = summary.summarizeCashHealth(rowsFrom(balances), { todayIso: "2026-12-08", minimum: 1000 });
+    return summary.buildCashHealthCopy(s, null);
+  }
+  var ok = copyFor(function (i) { return i === 20 ? 1500 : 3000; });
+  assert.deepStrictEqual([ok.label, ok.amountText, ok.whenLabel], ["Lowest projected balance", "$1,500", "on Dec 28"]);
+  var low = copyFor(function (i) { return i === 5 ? 900 : i === 6 ? 400 : 3000; });
+  assert.deepStrictEqual([low.label, low.amountText, low.whenLabel], ["First below preferred buffer", "$900", "on Dec 13"]);
+  var neg = copyFor(function (i) { return i === 3 ? 500 : i === 9 ? -50 : i === 10 ? -300 : 3000; });
+  assert.deepStrictEqual([neg.label, neg.amountText, neg.whenLabel], ["First projected shortfall", "−$50", "on Dec 17"]);
+})();
 var healthyToday = summary.buildCashHealthCopy(Object.assign({ state: "healthy", lowest: { date: "2026-12-08", amount: 4200 } }, base), null);
 assert.strictEqual(healthyToday.whenLabel, "today");
 var healthyNone = summary.buildCashHealthCopy(Object.assign({ state: "healthy", lowest: null }, base), null);
 assert.deepStrictEqual([healthyNone.label, healthyNone.amountText, healthyNone.whenLabel], ["", "", ""], "no figure, no label");
-assert.strictEqual(below.descriptor, "below buffer");
+assert.strictEqual(below.descriptor, "");
 assert.strictEqual(below.whenLabel, "on Dec 19");
 assert.strictEqual(negative.descriptor, "");
 assert.strictEqual(negative.amountText, "−$152", "negative amount carries a minus sign");
@@ -84,24 +108,29 @@ assert.ok(
   /<span class="cash-health-card__figure"><span class="cash-health-card__label">Lowest projected balance<\/span><span class="cash-health-card__amount">\$4,200<\/span><span class="cash-health-card__when">on Jan 2<\/span><\/span>/.test(h),
   "healthy: label above, then amount + date"
 );
-assert.ok(h.indexOf("cash-health-card__desc") < 0, "healthy has no trailing descriptor");
-assert.ok(b.indexOf("cash-health-card__label") < 0 && n.indexOf("cash-health-card__label") < 0, "warnings unchanged");
+assert.ok(h.indexOf("cash-health-card__label--state") < 0, "healthy label shows everywhere it did before");
 assert.ok(cardHtml(healthyNone).indexOf("cash-health-card__label") < 0, "no orphan label without an amount");
 assert.ok(h.indexOf("this month") < 0, "no monthly-low figure");
 assert.ok(
-  /cash-health-card__amount">\$750<\/span><span class="cash-health-card__desc cash-health-card__desc--state">below buffer<\/span><span class="cash-health-card__when">on Dec 19</.test(b),
-  "below: amount, below buffer, date"
+  /<span class="cash-health-card__figure"><span class="cash-health-card__label cash-health-card__label--state">First below preferred buffer<\/span><span class="cash-health-card__amount">\$750<\/span><span class="cash-health-card__when">on Dec 19<\/span><\/span>/.test(b),
+  "below: label above, then amount + date"
 );
-assert.ok(/cash-health-card__amount">−\$152<\/span><span class="cash-health-card__when">on Jan 14</.test(n), "negative: amount + date");
-assert.ok(n.indexOf("cash-health-card__desc") < 0, "negative has no descriptor");
+assert.ok(
+  /<span class="cash-health-card__figure"><span class="cash-health-card__label cash-health-card__label--state">First projected shortfall<\/span><span class="cash-health-card__amount">−\$152<\/span><span class="cash-health-card__when">on Jan 14<\/span><\/span>/.test(n),
+  "negative: label above, then amount + date"
+);
+[h, b, n].forEach(function (html) {
+  assert.ok(html.indexOf("cash-health-card__desc") < 0, "no trailing descriptor in any state");
+});
 assert.ok(b.indexOf('aria-label="Projected below your buffer.') >= 0 && n.indexOf('aria-label="Negative balance projected.') >= 0, "detail buttons announce the status");
 assert.ok(b.indexOf("data-cash-health-open") >= 0 && n.indexOf("data-cash-health-open") >= 0 && h.indexOf("data-cash-health-open") < 0, "detail click unchanged");
 
-// Outside the desktop sidebar the visible kicker already says "below your buffer", so the extra descriptor stays off.
+// Outside the desktop sidebar the visible kicker already states the warning, so the warning labels stay off there.
 var desktopAt = css.lastIndexOf("@media (min-width: 1121px)");
 var before = css.slice(0, desktopAt);
-assert.ok(/body\[data-bw-view\] \.cash-health-card__desc--state\{\s*display:\s*none;?\s*\}/.test(before), "descriptor hidden by default");
-assert.ok(/display:\s*inline/.test(sharedRule("body[data-bw-view] .app-layout .sidebar .cash-health-card__desc--state").body), "shown on desktop");
+assert.ok(/body\[data-bw-view\] \.cash-health-card__label--state\{\s*display:\s*none;?\s*\}/.test(before), "warning label hidden by default");
+assert.ok(/display:\s*block/.test(sharedRule("body[data-bw-view] .app-layout .sidebar .cash-health-card__label--state").body), "shown on desktop");
+assert.ok(css.indexOf("desc--state") < 0, "old below-buffer descriptor rules removed");
 
 // Desktop sidebar: same amount typography for every state, tone only changes colour.
 var S = "body[data-bw-view] .app-layout .sidebar";

@@ -324,15 +324,18 @@ function buildCashHealthCopy(summary, expl) {
   const whenLabel = when === "today" ? "today" : `on ${when}`;
   const viewText = when === "today" ? "View today" : `View ${when}`;
   const kicker = summary.state === "negative" ? "Negative balance projected" : "Projected below your buffer";
+  // The anchor is the first day under $0 (negative) or under the buffer (below), not the lowest day.
+  const label = summary.state === "negative" ? "First projected shortfall" : "First below preferred buffer";
   const chipWhen = when === "today" ? "today" : when;
   const headline = when === "today" ? `${amountText} today` : `${amountText} on ${when}`;
   return {
     tone: summary.state,
     kicker,
     headline,
+    label,
     amountText,
     whenLabel,
-    descriptor: summary.state === "below" ? "below buffer" : "",
+    descriptor: "",
     ...emptyCard,
     horizon: windowText,
     viewAction: viewText,
