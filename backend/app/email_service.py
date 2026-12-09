@@ -46,7 +46,10 @@ from .email_templates import (
 
 logger = logging.getLogger(__name__)
 
-DEFAULT_FROM = "BalanceWhiz <notifications@updates.balancewhiz.com>"
+# Production sends from RESEND_FROM, falling back to DEFAULT_FROM. Staging's Resend key can only send
+# from updates.balancewhiz.com, so staging always uses STAGING_FROM whatever RESEND_FROM holds.
+DEFAULT_FROM = "BalanceWhiz <notifications@balancewhiz.com>"
+STAGING_FROM = "BalanceWhiz <notifications@updates.balancewhiz.com>"
 # Published support mailbox on the public site (contact / privacy / terms).
 DEFAULT_REPLY_TO = "support@balancewhiz.com"
 TEST_TO = "tracy@balancewhiz.com"
@@ -81,13 +84,22 @@ def transactional_email_allowed(*, env: str, is_staging_deployment: bool) -> boo
     return env_l in ("development", "dev", "staging", "local")
 
 
+def configured_from_address() -> str:
+    """Sender for every shared product email: STAGING_FROM on staging, else RESEND_FROM or DEFAULT_FROM."""
+    from .main import _is_staging_deployment, settings
+
+    if _is_staging_deployment():
+        return STAGING_FROM
+    return (settings.RESEND_FROM or "").strip() or DEFAULT_FROM
+
+
 def send_transactional_email(
     *,
     api_key: str,
     to_addr: str,
     subject: str,
     text_body: str,
-    from_addr: str = DEFAULT_FROM,
+    from_addr: Optional[str] = None,
     html_body: Optional[str] = None,
     reply_to: Optional[str] = DEFAULT_REPLY_TO,
 ) -> str:
@@ -98,7 +110,7 @@ def send_transactional_email(
         raise EmailNotConfigured("RESEND_API_KEY is not set")
 
     to_clean = (to_addr or "").strip()
-    from_clean = (from_addr or "").strip() or DEFAULT_FROM
+    from_clean = (from_addr or "").strip() or configured_from_address()
     if not to_clean:
         logger.error("Resend send skipped: recipient is empty")
         raise EmailSendError("Recipient is empty")
@@ -144,7 +156,7 @@ def send_templated_email(
     to_addr: str,
     content: TransactionalEmailContent,
     app_url: str,
-    from_addr: str = DEFAULT_FROM,
+    from_addr: Optional[str] = None,
     reply_to: Optional[str] = DEFAULT_REPLY_TO,
 ) -> str:
     """Render the shared transactional template and send HTML + plain text."""
@@ -166,7 +178,7 @@ def send_welcome_email(
     to_addr: str,
     app_url: str,
     first_name: str = "",
-    from_addr: str = DEFAULT_FROM,
+    from_addr: Optional[str] = None,
     reply_to: Optional[str] = DEFAULT_REPLY_TO,
     trial_days: Optional[int] = None,
     trial_ends_on: Optional[datetime] = None,
@@ -198,7 +210,7 @@ def send_email_verification_email(
     app_url: str,
     confirm_url: str,
     first_name: str = "",
-    from_addr: str = DEFAULT_FROM,
+    from_addr: Optional[str] = None,
     reply_to: Optional[str] = DEFAULT_REPLY_TO,
 ) -> str:
     """Send the signup confirmation link. The caller stores only a hash of the token."""
@@ -218,7 +230,7 @@ def send_existing_account_notice(
     api_key: str,
     to_addr: str,
     app_url: str,
-    from_addr: str = DEFAULT_FROM,
+    from_addr: Optional[str] = None,
     reply_to: Optional[str] = DEFAULT_REPLY_TO,
 ) -> str:
     """Tell the address to sign in. Does not include a verification or reset token."""
@@ -240,7 +252,7 @@ def send_trial_ending_email(
     app_url: str,
     first_name: str = "",
     trial_ends_on: Optional[datetime] = None,
-    from_addr: str = DEFAULT_FROM,
+    from_addr: Optional[str] = None,
     reply_to: Optional[str] = DEFAULT_REPLY_TO,
 ) -> str:
     """Send the 3-day trial reminder. Caller enforces eligibility and one-send-per-trial."""
@@ -266,7 +278,7 @@ def send_trial_ending_1d_email(
     app_url: str,
     first_name: str = "",
     trial_ends_on: Optional[datetime] = None,
-    from_addr: str = DEFAULT_FROM,
+    from_addr: Optional[str] = None,
     reply_to: Optional[str] = DEFAULT_REPLY_TO,
 ) -> str:
     """Send the 1-day trial reminder. Caller enforces eligibility and one-send-per-trial."""
@@ -290,7 +302,7 @@ def send_trial_expired_email(
     api_key: str,
     to_addr: str,
     app_url: str,
-    from_addr: str = DEFAULT_FROM,
+    from_addr: Optional[str] = None,
     reply_to: Optional[str] = DEFAULT_REPLY_TO,
 ) -> str:
     """Tell a view-only account the trial ended. Caller checks eligibility and idempotency."""
@@ -318,7 +330,7 @@ def send_plan_selection_email(
     price_display: str,
     trial_ends_on: Optional[datetime] = None,
     renews_each: str = "month",
-    from_addr: str = DEFAULT_FROM,
+    from_addr: Optional[str] = None,
     reply_to: Optional[str] = DEFAULT_REPLY_TO,
 ) -> str:
     """Confirm a plan chosen during the free trial. Caller checks eligibility and idempotency."""
@@ -347,7 +359,7 @@ def send_annual_renewal_email(
     app_url: str,
     renews_on: Optional[datetime] = None,
     renewal_amount: str,
-    from_addr: str = DEFAULT_FROM,
+    from_addr: Optional[str] = None,
     reply_to: Optional[str] = DEFAULT_REPLY_TO,
 ) -> str:
     """Remind an annual subscriber before renewal. Caller checks eligibility and idempotency."""
@@ -377,7 +389,7 @@ def send_payment_failed_email(
     plan_label: str,
     amount_display: str,
     payment_on: Optional[datetime] = None,
-    from_addr: str = DEFAULT_FROM,
+    from_addr: Optional[str] = None,
     reply_to: Optional[str] = DEFAULT_REPLY_TO,
 ) -> str:
     """Tell the subscriber a charge failed. Caller checks eligibility and idempotency."""
@@ -516,7 +528,7 @@ def send_subscription_canceled_email(
     app_url: str,
     plan_label: str,
     access_through: Optional[datetime] = None,
-    from_addr: str = DEFAULT_FROM,
+    from_addr: Optional[str] = None,
     reply_to: Optional[str] = DEFAULT_REPLY_TO,
 ) -> str:
     """Confirm a scheduled cancellation. Caller checks eligibility and idempotency."""
@@ -643,7 +655,7 @@ def send_subscription_ended_nonpayment_email(
     api_key: str,
     to_addr: str,
     app_url: str,
-    from_addr: str = DEFAULT_FROM,
+    from_addr: Optional[str] = None,
     reply_to: Optional[str] = DEFAULT_REPLY_TO,
 ) -> str:
     """Tell the subscriber unpaid retries ended the subscription. Caller checks eligibility."""
@@ -779,7 +791,7 @@ def send_subscription_reactivated_email(
     plan_label: str,
     amount_display: str,
     renews_on: Optional[datetime] = None,
-    from_addr: str = DEFAULT_FROM,
+    from_addr: Optional[str] = None,
     reply_to: Optional[str] = DEFAULT_REPLY_TO,
 ) -> str:
     """Confirm a resume or a paid restore. Caller checks eligibility and idempotency."""
@@ -998,7 +1010,7 @@ def send_payment_method_updated_email(
     app_url: str,
     card_label: str = "",
     support_email: str = "",
-    from_addr: str = DEFAULT_FROM,
+    from_addr: Optional[str] = None,
     reply_to: Optional[str] = DEFAULT_REPLY_TO,
 ) -> str:
     """Confirm a replaced saved payment method. Caller checks eligibility and idempotency."""
@@ -1266,7 +1278,7 @@ def send_staging_test_email(
     api_key: str,
     template: str = "welcome",
     to_addr: str = TEST_TO,
-    from_addr: str = DEFAULT_FROM,
+    from_addr: Optional[str] = None,
     reply_to: Optional[str] = DEFAULT_REPLY_TO,
 ) -> str:
     """Staging-only template preview. Recipient is fixed; no product triggers.
@@ -1286,7 +1298,7 @@ def send_staging_test_email(
             to_addr=to_addr or TEST_TO,
             app_url=preview_url,
             first_name="Tracy",
-            from_addr=from_addr or DEFAULT_FROM,
+            from_addr=from_addr,
             reply_to=reply_to,
             trial_ends_on=trial_ends_at(datetime.utcnow()),
         )
@@ -1298,7 +1310,7 @@ def send_staging_test_email(
             app_url=preview_url,
             first_name="Tracy",
             trial_ends_on=datetime.utcnow() + timedelta(days=3),
-            from_addr=from_addr or DEFAULT_FROM,
+            from_addr=from_addr,
             reply_to=reply_to,
         )
     if kind in ("trial-expired", "trial_expired"):
@@ -1306,7 +1318,7 @@ def send_staging_test_email(
             api_key=api_key,
             to_addr=to_addr or TEST_TO,
             app_url=preview_url,
-            from_addr=from_addr or DEFAULT_FROM,
+            from_addr=from_addr,
             reply_to=reply_to,
         )
     if kind in ("plan-monthly", "plan-annual"):
@@ -1327,7 +1339,7 @@ def send_staging_test_email(
             price_display=price_display,
             trial_ends_on=trial_ends_at(datetime.utcnow()),
             renews_each=interval,
-            from_addr=from_addr or DEFAULT_FROM,
+            from_addr=from_addr,
             reply_to=reply_to,
         )
     if kind in ("annual-renewal", "annual_renewal"):
@@ -1342,7 +1354,7 @@ def send_staging_test_email(
             app_url=preview_url,
             renews_on=datetime.utcnow() + timedelta(days=7),
             renewal_amount=f"${amount}" if amount else "",
-            from_addr=from_addr or DEFAULT_FROM,
+            from_addr=from_addr,
             reply_to=reply_to,
         )
     if kind in ("payment-failed-monthly", "payment-failed-annual"):
@@ -1359,7 +1371,7 @@ def send_staging_test_email(
             plan_label="Annual" if annual else "Monthly",
             amount_display=f"${amount}" if amount else "",
             payment_on=datetime.utcnow(),
-            from_addr=from_addr or DEFAULT_FROM,
+            from_addr=from_addr,
             reply_to=reply_to,
         )
     if kind in ("cancel-monthly", "cancel-annual"):
@@ -1374,7 +1386,7 @@ def send_staging_test_email(
             app_url=preview_url,
             plan_label="Annual" if annual else "Monthly",
             access_through=access_through,
-            from_addr=from_addr or DEFAULT_FROM,
+            from_addr=from_addr,
             reply_to=reply_to,
         )
     if kind in ("subscription-ended", "subscription_ended"):
@@ -1382,7 +1394,7 @@ def send_staging_test_email(
             api_key=api_key,
             to_addr=to_addr or TEST_TO,
             app_url=preview_url,
-            from_addr=from_addr or DEFAULT_FROM,
+            from_addr=from_addr,
             reply_to=reply_to,
         )
     if kind in ("payment-method-updated", "payment_method_updated"):
@@ -1394,7 +1406,7 @@ def send_staging_test_email(
             app_url=preview_url,
             card_label="Visa ending in 4242",
             support_email=support,
-            from_addr=from_addr or DEFAULT_FROM,
+            from_addr=from_addr,
             reply_to=reply_to,
         )
     if kind in ("reactivate-resumed", "reactivate-restored"):
@@ -1414,7 +1426,7 @@ def send_staging_test_email(
             plan_label="Monthly" if resumed else "Annual",
             amount_display=f"${amount}" if amount else "",
             renews_on=datetime.utcnow() + timedelta(days=30 if resumed else 365),
-            from_addr=from_addr or DEFAULT_FROM,
+            from_addr=from_addr,
             reply_to=reply_to,
         )
     content = TransactionalEmailContent(
@@ -1431,6 +1443,6 @@ def send_staging_test_email(
         to_addr=to_addr or TEST_TO,
         content=content,
         app_url=preview_url,
-        from_addr=from_addr or DEFAULT_FROM,
+        from_addr=from_addr,
         reply_to=reply_to,
     )
