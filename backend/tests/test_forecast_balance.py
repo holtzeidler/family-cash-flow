@@ -117,7 +117,7 @@ def test_cash_and_atm_follows_the_selected_transaction_type():
         cash = next(
             category
             for group in tree.json()["groups"]
-            if group["name"] == "Savings & Transfers"
+            if group["name"] == "Other"
             for category in group["categories"]
             if category["name"] == "Cash & ATM"
         )

@@ -124,7 +124,12 @@ const key = (level, group, name) => api.txnBreakdownColorKey(level, group, name)
     const a = html.indexOf('id="reportTxnBreakdown"');
     const seg = html.slice(a, html.indexOf('id="reportSafeTransfer"'));
     assert.ok(seg.includes('<h2 class="reports-card__title">Transaction Breakdown</h2>'), page);
-    assert.ok(seg.includes('<p class="reports-card__desc">Explore your transactions by group and category.</p>'), page);
+    assert.ok(
+      seg.includes(
+        '<p class="reports-card__desc">Explore your transactions by group and category. Transfers are shown separately from income and expenses in this report.</p>'
+      ),
+      page
+    );
     assert.ok(!seg.includes("txnBreakdownContentTitle"), page);
     assert.ok(seg.includes('id="txnBreakdownNav"'), page);
     // The date line lives in the toolbar like the Balance Trendline, so presets show dates once.
