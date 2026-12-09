@@ -1893,6 +1893,8 @@ const calViewDetailed = document.getElementById("calViewDetailed");
 
 const CAL_STARTING_POINT_FLAG_SVG =
   '<svg class="cal-starting-point-flag" viewBox="0 0 12 14" width="10" height="12" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true"><path d="M2 1.25v11.5" stroke="currentColor" stroke-width="1.35" stroke-linecap="round"/><path d="M2 2.75 9.5 6.25 2 9.75V2.75Z" fill="currentColor"/></svg>';
+const CAL_DAY_ADD_PLUS_SVG =
+  '<svg viewBox="0 0 12 12" width="12" height="12" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true"><path d="M6 1.75v8.5M1.75 6h8.5" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/></svg>';
 const CAL_RECONCILED_CHECK_SVG =
   '<svg class="cal-balance-reconciled-mark__icon" viewBox="0 0 16 16" width="12" height="12" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true"><path d="M3.2 8.35 6.55 11.5 12.8 4.6" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>';
 
@@ -7077,6 +7079,7 @@ function setTxEditDeleteScopeChoice(choice) {
 
 function syncBwTxEditVisualViewport() {
   const open =
+    txAddModal?.classList.contains("modal-overlay--open") ||
     txEditModal?.classList.contains("modal-overlay--open") ||
     document.getElementById("txEditApplyScopeModal")?.classList.contains("modal-overlay--open") ||
     document.getElementById("txEditDeleteScopeModal")?.classList.contains("modal-overlay--open") ||
@@ -8346,6 +8349,7 @@ async function openTxAddModalAsync(opts = {}) {
   resetTxAddModalPosition();
   modalEl.classList.add("modal-overlay--open");
   modalEl.setAttribute("aria-hidden", "false");
+  syncBwTxEditVisualViewport();
   applyMinDateToTxAddDateInput();
   dateEl.value = dateVal || toISODate(new Date());
   if (txAddAmount) txAddAmount.value = "";
@@ -8408,6 +8412,7 @@ function closeTxAddModal() {
   resetTxAddModalPosition();
   txAddModal.classList.remove("modal-overlay--open");
   txAddModal.setAttribute("aria-hidden", "true");
+  syncBwTxEditVisualViewport();
   mountTxAddFormInSidebar();
   if (txAddDate) txAddDate.removeAttribute("min");
   txAddSelectedBgColor = null;
@@ -10543,8 +10548,11 @@ function shouldOpenAddTxFromCalendarClick(target, cell) {
   if (!target || !cell) return false;
   if (cell.classList.contains("cal-cell--before-start")) return false;
   if (shouldOpenReconcileFromCalendarClick(target, cell)) return false;
-  if (target.closest(".cal-daynum")) return false;
-  if (target.closest(".cal-ledger-metrics")) return false;
+  // Phone day cards: the date header and a balance with no tap action of its own fill most
+  // of the card, so they add. Balances that open Reconcile or record details keep that action.
+  const phoneCard = !!cell.closest(".calendar--mobile");
+  if (!phoneCard && target.closest(".cal-daynum")) return false;
+  if (target.closest(phoneCard ? ".cal-ledger-metrics.cal-day-balance-hit" : ".cal-ledger-metrics")) return false;
   if (target.closest(".cal-day-tx-line--expected")) return false;
   if (target.closest(".cal-day-start-balance .cal-start-milestone")) return false;
   if (target.closest(".cal-day-start-balance .cal-day-tx-line--start-balance")) return false;
@@ -10738,6 +10746,11 @@ function handleCalendarPanelClick(e) {
   const iso = cell.dataset.iso;
   if (!iso) return;
 
+  if (e.target.closest(".cal-day-add")) {
+    openCalendarDayAddTransaction(iso, e);
+    return;
+  }
+
   if (activateCalendarBalanceHit(e.target, cell)) {
     e.preventDefault();
     e.stopPropagation();
@@ -10758,6 +10771,14 @@ function bindCalendarPanelClickRouting() {
     "pointerdown",
     (e) => {
       calendarPressedTxn = calendarTxnActionFromTarget(e.target);
+    },
+    true
+  );
+  // A touch that becomes a scroll sends pointercancel and no click.
+  panel.addEventListener(
+    "pointercancel",
+    () => {
+      calendarPressedTxn = null;
     },
     true
   );
@@ -24648,8 +24669,12 @@ function renderCalendar() {
     const isPast = iso < todayIso;
     const isReconciled = state.reconciledDates && state.reconciledDates.has(iso);
     const isVerifiedBalance = !!(state.verifiedBalances && state.verifiedBalances.has(iso));
+    const dayAddBtn =
+      isMobileCalendarLayout && !isOutOfMonth && !isBeforeStart && !state.viewOnly && state.activeFamilyAccessMode !== "view"
+        ? `<button type="button" class="cal-day-add" aria-label="Add transaction on ${fmtDateMDY(iso) || iso}"><span class="cal-day-add__icon" aria-hidden="true">${CAL_DAY_ADD_PLUS_SVG}</span></button>`
+        : "";
     cell.innerHTML = `
-      <div class="cal-daynum"><span class="cal-daynum-num${isToday ? " is-today" : ""}"${isToday ? ' aria-current="date"' : ""}>${dObj.getDate()}</span></div>
+      <div class="cal-daynum"><span class="cal-daynum-num${isToday ? " is-today" : ""}"${isToday ? ' aria-current="date"' : ""}>${dObj.getDate()}</span>${dayAddBtn}</div>
       <div class="cal-cell-fill"></div>
       <div class="cal-cell-stack">
         <div class="cal-forecast-note" hidden></div>

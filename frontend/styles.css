@@ -38653,6 +38653,76 @@ body[data-bw-view] #sidebarBodyMonth .total--net .v.danger{
 }
 
 /* ==========================================================================
+   Phone Forecast day cards: tap to add, and the add form fits the visible screen.
+   ========================================================================== */
+.cal-day-add{
+  display: none;
+}
+@media (max-width: 768px){
+  /* Quick taps on a day card stay taps instead of becoming double-tap zoom. */
+  .calendar--mobile .cal-cell{
+    touch-action: manipulation;
+    -webkit-tap-highlight-color: transparent;
+  }
+  .calendar--mobile .cal-daynum{
+    justify-content: flex-start;
+  }
+  .calendar--mobile .cal-day-add{
+    display: inline-flex;
+    flex: 0 0 auto;
+    align-items: center;
+    justify-content: center;
+    box-sizing: border-box;
+    width: 44px;
+    height: 44px;
+    margin: -12px -10px -12px -6px;
+    padding: 0;
+    border: 0;
+    border-radius: 999px;
+    background: transparent;
+    color: rgba(11, 61, 46, 0.92);
+    font: inherit;
+    cursor: pointer;
+    -webkit-tap-highlight-color: transparent;
+  }
+  .calendar--mobile .cal-day-add__icon{
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    box-sizing: border-box;
+    width: 22px;
+    height: 22px;
+    border-radius: 999px;
+    border: 1px solid color-mix(in srgb, var(--accent) 30%, transparent);
+    background: color-mix(in srgb, var(--accent) 9%, #fff);
+  }
+  .calendar--mobile .cal-day-add:active .cal-day-add__icon{
+    background: color-mix(in srgb, var(--accent) 20%, #fff);
+  }
+  .calendar--mobile .cal-day-add:focus-visible{
+    outline: none;
+  }
+  .calendar--mobile .cal-day-add:focus-visible .cal-day-add__icon{
+    outline: 2px solid color-mix(in srgb, var(--accent) 45%, transparent);
+    outline-offset: 2px;
+  }
+  /* The tour's "+ Add item" cue already marks this card. */
+  body[data-bw-view="calendar"] .calendar--mobile .cal-cell.bw-tour-target--calendar-add .cal-day-add{
+    display: none;
+  }
+
+  /* iOS Safari: 100vh includes the area under the toolbar, so size to the visible viewport. */
+  #txAddModal.modal-overlay--open{
+    padding: max(8px, env(safe-area-inset-top, 0px)) 8px max(8px, env(safe-area-inset-bottom, 0px));
+    overscroll-behavior: contain;
+  }
+  #txAddModal .modal.modal--tx-add{
+    max-height: calc(var(--bw-vv-height, 100dvh) - 20px);
+    margin: 0 auto;
+  }
+}
+
+/* ==========================================================================
    Plans and checkout header on phones (presentation only).
    ========================================================================== */
 .checkout-nav-cta__short{
