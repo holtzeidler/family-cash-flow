@@ -36591,6 +36591,16 @@ body[data-bw-view="calendar"] .cal-nav-leading .cal-fav-btn:hover{
   color: rgba(87, 83, 78, 0.72);
   white-space: normal;
 }
+/* Healthy: a small muted label on its own line above the amount and its date. */
+.cash-health-card__label{
+  flex: 0 0 100%;
+  min-width: 0;
+  font-size: 12px;
+  font-weight: 400;
+  line-height: 1.3;
+  letter-spacing: 0;
+  color: var(--sb-support-color, rgba(87, 83, 78, 0.72));
+}
 .cash-health-card__nav{
   display: flex;
   align-items: center;
@@ -38782,6 +38792,10 @@ body[data-bw-view="reports"] .sidebar .reports-left-nav__item.is-active{
   body[data-bw-view] .app-layout .sidebar .cash-health-card__when,
   body[data-bw-view] .app-layout .sidebar .cash-health-card__desc {
     font-size: 12.5px;
+    color: var(--sb-support-color);
+  }
+  body[data-bw-view] .app-layout .sidebar .cash-health-card__label {
+    font-size: 12px;
     color: var(--sb-support-color);
   }
   body[data-bw-view] .app-layout .sidebar #sidebarMonthLow {
