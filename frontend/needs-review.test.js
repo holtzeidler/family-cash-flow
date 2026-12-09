@@ -7,6 +7,7 @@ const {
   needsReviewMonthLabel,
   needsReviewYm,
   formatNeedsReviewDueLabel,
+  formatNeedsReviewModalDate,
   formatNeedsReviewMeta,
   parseNeedsReviewAmount,
   formatNeedsReviewAmountInput,
@@ -245,6 +246,42 @@ function exp(extra) {
     review.rows.map((row) => row.item.expected_transaction_id),
     [8, 9]
   );
+}
+
+// Amount-confirmation modal date: bills are due, income is expected.
+assert.strictEqual(formatNeedsReviewModalDate("2026-12-12", "expense"), "Due Dec 12");
+assert.strictEqual(formatNeedsReviewModalDate("2026-12-12", "transfer"), "Due Dec 12");
+assert.strictEqual(formatNeedsReviewModalDate("2026-12-12", undefined), "Due Dec 12");
+assert.strictEqual(formatNeedsReviewModalDate("2026-12-12", "Income"), "Expected Dec 12");
+assert.strictEqual(formatNeedsReviewModalDate("", "expense"), "");
+
+// Modal copy, identical wherever the modal is included.
+{
+  const fs = require("fs");
+  const path = require("path");
+  const app = fs.readFileSync(path.join(__dirname, "app.js"), "utf8");
+  assert.ok(/formatNeedsReviewModalDate\(iso, item\.kind \|\| series\?\.kind\)/.test(app), "modal date uses the occurrence kind");
+  const pages = ["calendar", "transactions", "reports", "settings", "reimbursements"]
+    .map((p) => path.join(__dirname, p, "index.html"))
+    .filter((f) => fs.existsSync(f));
+  assert.ok(pages.length >= 4);
+  for (const file of pages) {
+    const html = fs.readFileSync(file, "utf8");
+    const start = html.indexOf('<div id="reviewAmountModal"');
+    const modal = html.slice(start, html.indexOf('<div id="txAddModal"', start));
+    assert.ok(start > 0, `${file}: modal present`);
+    const order = [
+      'id="reviewAmountDate"',
+      '<p id="reviewAmountHelp" class="review-amount__help">Review the estimated amount and confirm the actual amount for this transaction.</p>',
+      '<span class="review-amount__label">Amount</span>',
+      'id="reviewAmountInput"',
+      '<p id="reviewAmountNote" class="review-amount__note">Confirming the amount updates your forecast and removes this transaction from Needs Review.</p>',
+      'id="reviewAmountConfirmBtn"',
+      'id="reviewAmountEditBtn"',
+    ].map((s) => modal.indexOf(s));
+    assert.ok(order.every((i, n) => i > 0 && (n === 0 || i > order[n - 1])), `${file}: help, label, field, note, buttons, edit link in order`);
+    assert.ok(modal.indexOf('class="sr-only">Amount') < 0, `${file}: Amount label is visible`);
+  }
 }
 
 console.log("needs-review.test.js: ok");
