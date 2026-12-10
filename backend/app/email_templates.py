@@ -2,7 +2,8 @@
 
 Individual emails supply content; this module owns the shell (header, card,
 typography, CTA, footer, preheader). Table-based markup for Outlook. No JS,
-no web fonts, no attached images.
+no web fonts, no tracking, no attached images. The only image is the header
+wordmark, hosted on the site; its alt text keeps the brand readable when blocked.
 """
 
 from __future__ import annotations
@@ -14,9 +15,8 @@ from datetime import datetime, timezone
 from typing import Optional
 
 SITE_NAME = "BalanceWhiz"
-TAGLINE = "See your cash flow before it happens."
-FOOTER_SUPPORT = "Questions? Reply to this email or contact support."
 SUPPORT_EMAIL = "support@balancewhiz.com"
+FOOTER_SUPPORT = f"Questions? Reply to this email or contact us at {SUPPORT_EMAIL}."
 SUPPORT_MAILTO = f"mailto:{SUPPORT_EMAIL}"
 _EMAIL_RE = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
 _CARD_LABEL_RE = re.compile(r"^([A-Za-z][A-Za-z ]{0,40}) ending in (\d{4})$")
@@ -24,17 +24,24 @@ _CARD_LABEL_RE = re.compile(r"^([A-Za-z][A-Za-z ]{0,40}) ending in (\d{4})$")
 STAGING_APP_URL = "https://staging.balancewhiz.com"
 PRODUCTION_APP_URL = "https://balancewhiz.com"
 
-# App tokens: --bg, --text, --muted / slate helpers, --accent (CTA), logo wordmark.
+# Site tokens: --bg (page), --text, --muted, --accent (header bar and buttons).
 PAGE_BG = "#E6E7EA"
 CARD_BG = "#FFFFFF"
+HEADER_BG = "#0B3D2E"
 TEXT = "#111827"
-TEXT_SECONDARY = "#5E6876"
-MUTED = "#64748B"
+BODY_TEXT = "#1F2937"
+MUTED = "#4B5563"
+SUBTLE = "#6B7280"
 CTA_BG = "#0B3D2E"
 CTA_FG = "#FFFFFF"
-BORDER = "#E2E5EA"
-WORDMARK_BALANCE = "#5E6876"
-WORDMARK_WHIZ = "#0F5B43"
+LINK = "#0F5B43"
+BORDER = "#E5E7EB"
+PANEL_BG = "#F6F7F8"
+
+# Site wordmark on the header green, served from the site (scripts/generate_email_logo.py).
+EMAIL_LOGO_PATH = "/assets/email-logo.png"
+EMAIL_LOGO_WIDTH = 146
+EMAIL_LOGO_HEIGHT = 30
 
 _FONT = "Arial, Helvetica, sans-serif"
 
@@ -54,6 +61,13 @@ class TransactionalEmailContent:
     support_link_url: str = ""
     additional_text: str = ""
     summary_rows: tuple[tuple[str, str], ...] = ()
+    # Show the button URL as a copyable link for clients that mangle buttons (token links).
+    show_link_fallback: bool = False
+    # Free-form text with its line breaks kept, e.g. a Contact Us message.
+    message_label: str = ""
+    message: str = ""
+    # Replaces the support footer line (internal mail, where "reply to support" makes no sense).
+    footer_line: str = ""
 
 
 def normalize_first_name(value: Optional[str]) -> str:
@@ -158,6 +172,7 @@ def build_email_verification_content(
         ),
         cta_label="Confirm my email",
         cta_url=_safe_http_url(confirm_url),
+        show_link_fallback=True,
         support_line="If you did not start creating a BalanceWhiz account, you can ignore this email.",
     )
 
@@ -449,12 +464,7 @@ def build_subscription_reactivated_email_content(
             support_link_label="Billing",
             support_link_url=billing_settings_url(app_url),
         )
-    body = (
-        "Your BalanceWhiz subscription is active again, and you can continue building and updating your forecast.\n\n"
-        f"Plan: {plan}\n\n"
-        f"Amount paid: {amount}\n\n"
-        f"Next billing date: {when}"
-    )
+    body = "Your BalanceWhiz subscription is active again, and you can continue building and updating your forecast."
     return TransactionalEmailContent(
         subject="Welcome back to BalanceWhiz",
         preheader="Your full access is restored.",
@@ -462,6 +472,11 @@ def build_subscription_reactivated_email_content(
         body=body,
         cta_label="Go to my forecast",
         cta_url=_safe_http_url(app_url),
+        summary_rows=(
+            ("Plan:", plan),
+            ("Amount paid:", amount),
+            ("Next billing date:", when),
+        ),
         support_line=(
             "Your existing forecast is right where you left it. "
             "You can manage your subscription or payment method anytime from Billing."
@@ -492,18 +507,65 @@ def build_payment_method_updated_email_content(
         "If you made this change, there's nothing else you need to do."
     )
     match = _CARD_LABEL_RE.match((card_label or "").strip())
+    rows: tuple[tuple[str, str], ...] = ()
     if match:
-        body += f"\n\nPayment method: {match.group(1)} ending in {match.group(2)}"
+        rows = (("Payment method:", f"{match.group(1)} ending in {match.group(2)}"),)
     return TransactionalEmailContent(
         subject="Your BalanceWhiz payment method was updated",
         preheader="The payment method for your BalanceWhiz subscription was updated.",
         heading="Your payment method has been updated.",
         body=body,
+        summary_rows=rows,
         cta_label="Go to Billing",
         cta_url=billing_settings_url(app_url),
         support_line=f"Didn't make this change? Contact us at {address}.",
         support_link_label=address,
         support_link_url=mailto,
+    )
+
+
+def build_password_reset_content(*, reset_url: str, minutes: int) -> TransactionalEmailContent:
+    """Password reset link. The caller owns the token, its expiry, and single use."""
+    body = (
+        "We received a request to reset the password for your BalanceWhiz account.\n\n"
+        f"This link expires in {minutes} minutes and can only be used once."
+    )
+    raw_link = (reset_url or "").strip()
+    if raw_link and not _safe_http_url(raw_link):
+        # No public base URL configured: the button cannot be drawn, so keep the link in the text.
+        body += f"\n\nReset link: {raw_link}"
+    return TransactionalEmailContent(
+        subject="Reset your BalanceWhiz password",
+        preheader=f"This link expires in {minutes} minutes.",
+        heading="Reset your password.",
+        body=body,
+        cta_label="Reset my password",
+        cta_url=_safe_http_url(reset_url),
+        show_link_fallback=True,
+        support_line=(
+            "If you did not request a reset, you can ignore this email. "
+            "Your password won’t change unless you choose a new one."
+        ),
+    )
+
+
+def build_contact_notification_content(*, name: str, email: str, subject: str, message: str) -> TransactionalEmailContent:
+    """Internal Contact Us notification to the support inbox. Reply-To is set by the caller."""
+    who = (name or "").strip() or "the sender"
+    addr = (email or "").strip()
+    return TransactionalEmailContent(
+        subject=f"BalanceWhiz: {subject}",
+        preheader=f"From {who} ({addr})" if addr else f"From {who}",
+        heading="New Contact Us message",
+        body="",
+        summary_rows=(
+            ("Name:", (name or "").strip()),
+            ("Email:", addr),
+            ("Subject:", (subject or "").strip()),
+        ),
+        message_label="Message",
+        message=message or "",
+        footer_line=f"Reply to this email to respond to {who} at {addr}." if addr else "Reply to this email to respond.",
     )
 
 
@@ -553,26 +615,56 @@ def _paragraphs(text: str) -> list[str]:
 
 
 def _summary_html(rows: tuple[tuple[str, str], ...]) -> str:
-    """One compact billing summary. Labels are bold; values stay regular weight."""
-    parts: list[str] = []
-    for label, value in rows:
-        lab = (label or "").strip()
+    """Key details (plan, amount, date) in a light panel: muted label left, value right."""
+    cells: list[str] = []
+    kept = [(label or "").strip().rstrip(":") for label, _ in rows]
+    for (label, value), lab in zip(rows, kept):
         if not lab:
             continue
-        parts.append(f'<strong style="font-weight:700;">{_esc(lab)}</strong> {_esc(value or "")}')
-    if not parts:
+        cells.append(
+            "<tr>"
+            f'<td valign="top" style="padding:5px 12px 5px 0;font-family:{_FONT};font-size:14px;'
+            f'line-height:1.4;color:{MUTED};">{_esc(lab)}</td>'
+            f'<td valign="top" align="right" style="padding:5px 0;font-family:{_FONT};font-size:15px;'
+            f'line-height:1.4;font-weight:700;color:{TEXT};">{_esc(value or "")}</td>'
+            "</tr>"
+        )
+    if not cells:
         return ""
-    inner = "<br>".join(parts)
     return (
-        f'<p style="margin:0 0 16px;font-family:{_FONT};font-size:16px;'
-        f'line-height:1.4;font-weight:400;color:{TEXT};">{inner}</p>'
+        '<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" '
+        f'style="margin:4px 0 20px;background-color:{PANEL_BG};border:1px solid {BORDER};border-radius:8px;">'
+        f'<tr><td style="padding:12px 18px;">'
+        '<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0">'
+        f'{"".join(cells)}</table></td></tr></table>'
+    )
+
+
+def _message_html(label: str, message: str) -> str:
+    """Escaped free text with its line breaks, in the same panel style as the details."""
+    raw = (message or "").replace("\r\n", "\n").strip()
+    if not raw:
+        return ""
+    lines = "<br>".join(html.escape(line, quote=True) for line in raw.split("\n"))
+    label_html = (
+        f'<p style="margin:0 0 8px;font-family:{_FONT};font-size:14px;line-height:1.4;'
+        f'font-weight:700;color:{TEXT};">{_esc(label)}</p>'
+        if (label or "").strip()
+        else ""
+    )
+    return (
+        f"{label_html}"
+        '<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" '
+        f'style="margin:0 0 20px;background-color:{PANEL_BG};border:1px solid {BORDER};border-radius:8px;">'
+        f'<tr><td style="padding:14px 18px;font-family:{_FONT};font-size:15px;line-height:1.6;'
+        f'color:{BODY_TEXT};word-break:break-word;">{lines}</td></tr></table>'
     )
 
 
 def _p_html(text: str, *, color: str, size: str = "16px", weight: str = "400", extra: str = "") -> str:
     return (
         f'<p style="margin:0 0 16px;font-family:{_FONT};font-size:{size};'
-        f'line-height:1.55;font-weight:{weight};color:{color};{extra}">{_esc(text)}</p>'
+        f'line-height:1.6;font-weight:{weight};color:{color};{extra}">{_esc(text)}</p>'
     )
 
 
@@ -593,21 +685,21 @@ def _p_html_with_link(
     before, after = (text or "").split(label, 1)
     inner = (
         f"{html.escape(before, quote=True)}"
-        f'<a href="{_esc(href)}" style="color:{color};text-decoration:underline;">{html.escape(label, quote=True)}</a>'
+        f'<a href="{_esc(href)}" style="color:{LINK};text-decoration:underline;">{html.escape(label, quote=True)}</a>'
         f"{html.escape(after, quote=True)}"
     )
     return (
         f'<p style="margin:0 0 16px;font-family:{_FONT};font-size:{size};'
-        f'line-height:1.55;font-weight:400;color:{color};{extra}">{inner}</p>'
+        f'line-height:1.6;font-weight:400;color:{color};{extra}">{inner}</p>'
     )
 
 
 def _cta_vml_width(label: str) -> int:
-    return min(360, max(180, 8 * len(label) + 56))
+    return min(360, max(200, 9 * len(label) + 64))
 
 
 def render_cta_html(*, label: str, url: str) -> str:
-    """Outlook-safe primary button (VML + padded table cell)."""
+    """Outlook-safe primary button (VML for Outlook desktop, padded link elsewhere)."""
     href = _safe_http_url(url)
     text = (label or "").strip()
     if not href or not text:
@@ -616,17 +708,17 @@ def render_cta_html(*, label: str, url: str) -> str:
     esc_href = _esc(href)
     width = _cta_vml_width(text)
     return f"""
-<table role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin:16px 0 28px;">
+<table role="presentation" cellpadding="0" cellspacing="0" border="0" class="email-btn" style="margin:8px 0 24px;">
   <tr>
-    <td align="left">
+    <td align="center" bgcolor="{CTA_BG}" style="border-radius:8px;background-color:{CTA_BG};">
       <!--[if mso]>
-      <v:roundrect xmlns:v="urn:schemas-microsoft-com:vml" xmlns:w="urn:schemas-microsoft-com:office:word" href="{esc_href}" style="height:44px;v-text-anchor:middle;width:{width}px;" arcsize="12%" stroke="f" fillcolor="{CTA_BG}">
+      <v:roundrect xmlns:v="urn:schemas-microsoft-com:vml" xmlns:w="urn:schemas-microsoft-com:office:word" href="{esc_href}" style="height:48px;v-text-anchor:middle;width:{width}px;" arcsize="17%" stroke="f" fillcolor="{CTA_BG}">
         <w:anchorlock/>
         <center style="color:{CTA_FG};font-family:Arial,Helvetica,sans-serif;font-size:16px;font-weight:bold;">{esc_label}</center>
       </v:roundrect>
       <![endif]-->
       <!--[if !mso]><!-->
-      <a href="{esc_href}" style="display:inline-block;background-color:{CTA_BG};color:{CTA_FG};font-family:{_FONT};font-size:16px;font-weight:700;line-height:1.25;text-decoration:none;padding:12px 22px;border-radius:8px;mso-hide:all;">{esc_label}</a>
+      <a href="{esc_href}" class="email-btn-link" style="display:inline-block;background-color:{CTA_BG};color:{CTA_FG};font-family:{_FONT};font-size:16px;font-weight:700;line-height:20px;text-decoration:none;padding:14px 28px;border-radius:8px;mso-hide:all;">{esc_label}</a>
       <!--<![endif]-->
     </td>
   </tr>
@@ -634,17 +726,37 @@ def render_cta_html(*, label: str, url: str) -> str:
 """.strip()
 
 
-def _wordmark_html(*, app_url: str) -> str:
-    inner = (
-        f'<span style="font-family:{_FONT};font-size:22px;line-height:1.2;font-weight:600;'
-        f'color:{WORDMARK_BALANCE};letter-spacing:-0.03em;">Balance</span>'
-        f'<span style="font-family:{_FONT};font-size:22px;line-height:1.2;font-weight:700;'
-        f'color:{WORDMARK_WHIZ};letter-spacing:-0.03em;">Whiz</span>'
-    )
-    href = _safe_http_url(app_url)
+def _link_fallback_html(url: str) -> str:
+    href = _safe_http_url(url)
     if not href:
-        return inner
-    return f'<a href="{_esc(href)}" style="text-decoration:none;">{inner}</a>'
+        return ""
+    return (
+        f'<p style="margin:0 0 6px;font-family:{_FONT};font-size:13px;line-height:1.5;color:{SUBTLE};">'
+        "If the button doesn’t work, copy and paste this link into your browser:</p>"
+        f'<p style="margin:0 0 24px;font-family:{_FONT};font-size:13px;line-height:1.5;word-break:break-all;">'
+        f'<a href="{_esc(href)}" style="color:{LINK};text-decoration:underline;">{_esc(href)}</a></p>'
+    )
+
+
+def email_logo_url(app_url: str) -> str:
+    site = _safe_http_url(app_url).rstrip("/")
+    return f"{site}{EMAIL_LOGO_PATH}" if site else ""
+
+
+def _wordmark_html(*, app_url: str) -> str:
+    """Site wordmark image. With images blocked, the alt text shows "BalanceWhiz" in white on the green bar."""
+    alt_style = (
+        f"font-family:{_FONT};font-size:18px;line-height:{EMAIL_LOGO_HEIGHT}px;font-weight:700;color:#FFFFFF;"
+    )
+    src = email_logo_url(app_url)
+    if not src:
+        return f'<span style="{alt_style}">{_esc(SITE_NAME)}</span>'
+    img = (
+        f'<img src="{_esc(src)}" width="{EMAIL_LOGO_WIDTH}" height="{EMAIL_LOGO_HEIGHT}" alt="{_esc(SITE_NAME)}" '
+        f'style="display:block;border:0;outline:none;text-decoration:none;width:{EMAIL_LOGO_WIDTH}px;'
+        f'height:{EMAIL_LOGO_HEIGHT}px;{alt_style}">'
+    )
+    return f'<a href="{_esc(_safe_http_url(app_url))}" style="text-decoration:none;color:#FFFFFF;">{img}</a>'
 
 
 def _preheader_html(preheader: str) -> str:
@@ -667,11 +779,13 @@ def render_transactional_html(content: TransactionalEmailContent, *, app_url: st
     site = _safe_http_url(app_url)
     cta = render_cta_html(label=content.cta_label, url=content.cta_url)
 
-    body_html = "".join(_p_html(part, color=TEXT) for part in body_parts)
+    body_html = "".join(_p_html(part, color=BODY_TEXT) for part in body_parts)
     summary_html = _summary_html(tuple(content.summary_rows or ()))
-    extra_html = "".join(_p_html(part, color=TEXT) for part in extra_parts)
+    message_html = _message_html(content.message_label, content.message)
+    extra_html = "".join(_p_html(part, color=BODY_TEXT) for part in extra_parts)
+    fallback_html = _link_fallback_html(content.cta_url) if (cta and content.show_link_fallback) else ""
     heading_html = (
-        f'<h1 style="margin:0 0 16px;font-family:{_FONT};font-size:24px;line-height:1.3;'
+        f'<h1 style="margin:0 0 16px;font-family:{_FONT};font-size:22px;line-height:1.3;'
         f'font-weight:700;color:{TEXT};">{_esc(heading)}</h1>'
         if heading
         else ""
@@ -691,15 +805,21 @@ def render_transactional_html(content: TransactionalEmailContent, *, app_url: st
             )
             for i, part in enumerate(support_parts)
         )
-    inner = f"{heading_html}{body_html}{summary_html}{extra_html}{cta}{support_html}"
+    inner = f"{heading_html}{body_html}{summary_html}{message_html}{extra_html}{cta}{fallback_html}{support_html}"
+    host = site.split("://", 1)[-1].rstrip("/") if site else ""
     footer_brand = (
-        f'<a href="{_esc(site)}" style="color:{TEXT};text-decoration:none;">{_esc(SITE_NAME)}</a>'
+        f'{_esc(SITE_NAME)} &middot; <a href="{_esc(site)}" style="color:{SUBTLE};text-decoration:underline;">{_esc(host)}</a>'
         if site
         else _esc(SITE_NAME)
     )
+    footer_line = (content.footer_line or "").strip()
     footer_support = (
-        f'Questions? Reply to this email or '
-        f'<a href="{_esc(SUPPORT_MAILTO)}" style="color:{MUTED};text-decoration:underline;">contact support</a>.'
+        _esc(footer_line)
+        if footer_line
+        else (
+            "Questions? Reply to this email or contact us at "
+            f'<a href="{_esc(SUPPORT_MAILTO)}" style="color:{LINK};text-decoration:underline;">{_esc(SUPPORT_EMAIL)}</a>.'
+        )
     )
 
     return f"""<!DOCTYPE html>
@@ -708,6 +828,8 @@ def render_transactional_html(content: TransactionalEmailContent, *, app_url: st
   <meta charset="utf-8"/>
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta http-equiv="X-UA-Compatible" content="IE=edge"/>
+  <meta name="color-scheme" content="light"/>
+  <meta name="supported-color-schemes" content="light"/>
   <title>{_esc(subject)}</title>
   <!--[if mso]>
   <noscript>
@@ -723,8 +845,11 @@ def render_transactional_html(content: TransactionalEmailContent, *, app_url: st
     table, td {{ mso-table-lspace: 0pt; mso-table-rspace: 0pt; }}
     img {{ -ms-interpolation-mode: bicubic; border: 0; }}
     @media only screen and (max-width: 620px) {{
+      .email-outer {{ padding: 16px 8px !important; }}
       .email-card {{ width: 100% !important; }}
-      .email-pad {{ padding-left: 20px !important; padding-right: 20px !important; }}
+      .email-pad {{ padding-left: 22px !important; padding-right: 22px !important; }}
+      .email-btn {{ width: 100% !important; }}
+      .email-btn-link {{ display: block !important; text-align: center !important; }}
     }}
   </style>
 </head>
@@ -732,26 +857,25 @@ def render_transactional_html(content: TransactionalEmailContent, *, app_url: st
   {_preheader_html(preheader)}
   <table role="presentation" cellpadding="0" cellspacing="0" border="0" width="100%" style="background-color:{PAGE_BG};">
     <tr>
-      <td align="center" style="padding:28px 16px;">
+      <td align="center" class="email-outer" style="padding:32px 16px;">
         <table role="presentation" cellpadding="0" cellspacing="0" border="0" width="600" class="email-card" style="width:600px;max-width:600px;background-color:{CARD_BG};border:1px solid {BORDER};border-radius:12px;">
           <tr>
-            <td class="email-pad" style="padding:28px 36px 12px;border-bottom:1px solid {BORDER};">
+            <td class="email-pad" bgcolor="{HEADER_BG}" style="padding:22px 36px;background-color:{HEADER_BG};border-radius:12px 12px 0 0;">
               {_wordmark_html(app_url=site)}
             </td>
           </tr>
           <tr>
-            <td class="email-pad" style="padding:28px 36px 8px;">
+            <td class="email-pad" style="padding:32px 36px 12px;">
               {inner}
             </td>
           </tr>
           <tr>
-            <td class="email-pad" style="padding:20px 36px 28px;border-top:1px solid {BORDER};">
-              <p style="margin:0 0 4px;font-family:{_FONT};font-size:14px;line-height:1.4;font-weight:700;color:{TEXT};">
-                {footer_brand}
-              </p>
-              <p style="margin:0 0 12px;font-family:{_FONT};font-size:13px;line-height:1.45;color:{TEXT_SECONDARY};">{_esc(TAGLINE)}</p>
-              <p style="margin:0;font-family:{_FONT};font-size:13px;line-height:1.45;color:{MUTED};">
+            <td class="email-pad" style="padding:20px 36px 24px;border-top:1px solid {BORDER};">
+              <p style="margin:0 0 6px;font-family:{_FONT};font-size:13px;line-height:1.5;color:{MUTED};">
                 {footer_support}
+              </p>
+              <p style="margin:0;font-family:{_FONT};font-size:12px;line-height:1.5;color:{SUBTLE};">
+                {footer_brand}
               </p>
             </td>
           </tr>
@@ -766,10 +890,6 @@ def render_transactional_html(content: TransactionalEmailContent, *, app_url: st
 
 def render_transactional_text(content: TransactionalEmailContent, *, app_url: str) -> str:
     lines: list[str] = []
-    preheader = (content.preheader or "").strip()
-    if preheader:
-        lines.append(preheader)
-        lines.append("")
     heading = (content.heading or "").strip()
     if heading:
         lines.append(heading)
@@ -783,6 +903,13 @@ def render_transactional_text(content: TransactionalEmailContent, *, app_url: st
             lab = (label or "").strip()
             if lab:
                 lines.append(f"{lab} {value or ''}".rstrip())
+        lines.append("")
+    message = (content.message or "").replace("\r\n", "\n").strip()
+    if message:
+        label = (content.message_label or "").strip()
+        if label:
+            lines.append(f"{label}:")
+        lines.append(message)
         lines.append("")
     for part in _paragraphs(content.additional_text):
         lines.append(part)
@@ -801,13 +928,9 @@ def render_transactional_text(content: TransactionalEmailContent, *, app_url: st
             lines.append(link)
         lines.append("")
     lines.append("—")
-    lines.append(SITE_NAME)
-    lines.append(TAGLINE)
+    lines.append((content.footer_line or "").strip() or FOOTER_SUPPORT)
     site = _safe_http_url(app_url)
-    if site:
-        lines.append(site)
-    lines.append("")
-    lines.append(FOOTER_SUPPORT)
+    lines.append(f"{SITE_NAME} · {site}" if site else SITE_NAME)
     return "\n".join(lines).strip() + "\n"
 
 

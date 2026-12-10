@@ -65,6 +65,12 @@ jobs:
       - name: Email verification
         run: python -m pytest backend/tests/test_email_verification.py -q
 
+      - name: Email template
+        run: python -m pytest backend/tests/test_email_template.py -q
+
+      - name: Email sender
+        run: python -m pytest backend/tests/test_email_sender.py -q
+
       - name: Session invalidation
         run: python -m pytest backend/tests/test_session_invalidation.py -q
 
