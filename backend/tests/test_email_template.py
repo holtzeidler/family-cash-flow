@@ -50,19 +50,19 @@ def _every_email() -> dict[str, T.TransactionalEmailContent]:
         "trial_1d": T.build_trial_ending_1d_email_content(app_url=APP, trial_ends_on=WHEN),
         "trial_expired": T.build_trial_expired_email_content(app_url=APP),
         "plan": T.build_plan_selection_email_content(
-            app_url=APP, plan_label="Monthly", price_display="$9.99/month", trial_ends_on=WHEN
+            app_url=APP, plan_label="Monthly", price_display="$5.99/month", trial_ends_on=WHEN
         ),
-        "renewal": T.build_annual_renewal_email_content(app_url=APP, renews_on=WHEN, renewal_amount="$99.00"),
+        "renewal": T.build_annual_renewal_email_content(app_url=APP, renews_on=WHEN, renewal_amount="$59.99"),
         "payment_failed": T.build_payment_failed_email_content(
-            app_url=APP, plan_label="Monthly", amount_display="$9.99", payment_on=WHEN
+            app_url=APP, plan_label="Monthly", amount_display="$5.99", payment_on=WHEN
         ),
         "canceled": T.build_subscription_canceled_email_content(app_url=APP, plan_label="Monthly", access_through=WHEN),
         "ended": T.build_subscription_ended_nonpayment_email_content(app_url=APP),
         "resumed": T.build_subscription_reactivated_email_content(
-            app_url=APP, resumed=True, plan_label="Monthly", amount_display="$9.99", renews_on=WHEN
+            app_url=APP, resumed=True, plan_label="Monthly", amount_display="$5.99", renews_on=WHEN
         ),
         "restored": T.build_subscription_reactivated_email_content(
-            app_url=APP, resumed=False, plan_label="Annual", amount_display="$99.00", renews_on=WHEN
+            app_url=APP, resumed=False, plan_label="Annual", amount_display="$59.99", renews_on=WHEN
         ),
         "card_updated": T.build_payment_method_updated_email_content(app_url=APP, card_label="Visa ending in 4242"),
         "contact": T.build_contact_notification_content(
@@ -93,6 +93,23 @@ def test_every_email_uses_the_branded_shell(kind):
         assert f'href="{content.cta_url}"' in html_body
         assert content.cta_url in text_body
         assert "v:roundrect" in html_body, "Outlook desktop button"
+
+
+@pytest.mark.parametrize("configured", ["https://balancewhiz.com", ""])
+def test_production_links_and_logo_use_balancewhiz_com(configured):
+    site = T.resolve_app_url(is_staging_deployment=False, app_public_base_url=configured)
+    assert site == "https://balancewhiz.com"
+    for kind, content in _every_email().items():
+        if kind in ("verification", "password_reset"):
+            continue
+        rebuilt = {
+            "welcome": T.build_welcome_email_content(app_url=site, trial_ends_on=WHEN),
+            "plan": T.build_plan_selection_email_content(app_url=site, plan_label="Monthly", price_display="$5.99/month"),
+            "card_updated": T.build_payment_method_updated_email_content(app_url=site),
+        }.get(kind, content)
+        html_body, text_body = T.render_transactional_email(rebuilt, app_url=site)
+        assert "staging" not in html_body and "staging" not in text_body, kind
+        assert 'src="https://balancewhiz.com/assets/email-logo.png"' in html_body
 
 
 def test_logo_follows_the_environment_and_has_a_text_fallback():
@@ -150,13 +167,36 @@ def test_verification_keeps_expiry_and_security_instructions():
 
 def test_details_render_as_a_label_value_table():
     html_body, text_body = T.render_transactional_email(_every_email()["payment_failed"], app_url=APP)
-    assert re.search(r">Amount</td>\s*<td[^>]*>\$9\.99</td>", html_body)
-    assert "Amount: $9.99" in text_body
+    assert re.search(r">Amount</td>\s*<td[^>]*>\$5\.99</td>", html_body)
+    assert "Amount: $5.99" in text_body
     restored_html, restored_text = T.render_transactional_email(_every_email()["restored"], app_url=APP)
-    assert re.search(r">Amount paid</td>\s*<td[^>]*>\$99\.00</td>", restored_html)
-    assert "Amount paid: $99.00" in restored_text
+    assert re.search(r">Amount paid</td>\s*<td[^>]*>\$59\.99</td>", restored_html)
+    assert "Amount paid: $59.99" in restored_text
     _, card_text = T.render_transactional_email(_every_email()["card_updated"], app_url=APP)
     assert "Payment method: Visa ending in 4242" in card_text
+
+
+@pytest.mark.parametrize(
+    "unit_amount, interval, shown",
+    [(599, "month", "$5.99/month"), (5999, "year", "$59.99/year")],
+)
+def test_plan_email_shows_the_subscription_price_from_stripe(unit_amount, interval, shown):
+    import stripe
+
+    from app.billing_entitlement import subscription_plan_display
+
+    sub = stripe.Subscription.construct_from(
+        {"items": {"data": [{"price": {"unit_amount": unit_amount, "recurring": {"interval": interval}}}]}},
+        "sk_test_placeholder",
+    )
+    plan = subscription_plan_display(sub)
+    assert plan is not None and plan["price_display"] == shown
+    content = T.build_plan_selection_email_content(
+        app_url=APP, plan_label=plan["plan_label"], price_display=plan["price_display"], renews_each=plan["renews_each"]
+    )
+    html_body, text_body = T.render_transactional_email(content, app_url=APP)
+    assert f"Price: {shown}" in text_body
+    assert f">{shown}</td>" in html_body
 
 
 def test_contact_notification_escapes_input_and_keeps_line_breaks():
