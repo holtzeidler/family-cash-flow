@@ -8294,6 +8294,26 @@ function ensureCalendarAddTransactionButton() {
 
 ensureCalendarAddTransactionButton();
 
+/** Phone Forecast: Add transaction in the fixed header, so it stays in reach while the month scrolls. */
+function ensureTopNavAddTransactionButton() {
+  const actions = document.querySelector(".top-nav__actions");
+  if (!actions || !document.getElementById("calendarPanel") || document.getElementById("topNavAddTx")) return;
+  const btn = document.createElement("button");
+  btn.type = "button";
+  btn.id = "topNavAddTx";
+  btn.className = "top-nav__add";
+  btn.setAttribute("aria-label", "Add transaction");
+  btn.innerHTML = `<span class="top-nav__add-icon" aria-hidden="true">${CAL_DAY_ADD_PLUS_SVG}</span><span class="top-nav__add-label" aria-hidden="true">Add</span>`;
+  btn.addEventListener("click", (e) => {
+    closeCalAddTxMenu();
+    closeFavoritesMenu();
+    openCalendarDayAddTransaction(calendarAddTransactionDate(), e);
+  });
+  actions.prepend(btn);
+}
+
+ensureTopNavAddTransactionButton();
+
 function openTxAddModal(opts = {}) {
   void openTxAddModalAsync(opts);
 }
