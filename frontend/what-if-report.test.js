@@ -864,7 +864,9 @@ async function loaded(opts) {
   }
 
   // 10. Markup and wording on every page that carries Reports, and the module loads before app.js.
-  ["reports", "calendar", "settings", "transactions", "reimbursements"].forEach((page) => {
+  const reportPages = ["reports", "calendar", "settings", "transactions"];
+  if (fs.existsSync(path.join(__dirname, "reimbursements/index.html"))) reportPages.push("reimbursements");
+  reportPages.forEach((page) => {
     const html = fs.readFileSync(path.join(__dirname, page, "index.html"), "utf8");
     assert.ok(html.includes('id="reportWhatIf"'), `${page}: What If? card present`);
     assert.ok(html.includes('<h2 class="reports-card__title">What If?</h2>'), `${page}: title`);

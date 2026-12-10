@@ -400,12 +400,30 @@ assert.strictEqual(W.baselineFromRows(flat("2026-03-01", 100, 30), "2026-03-01",
   assert.strictEqual(r.series.find((p) => p.date === "2027-01-05").scenario, 100000, "the verified balance is not lowered");
   assert.strictEqual(r.series[r.series.length - 1].scenario, 100000);
   assert.ok(/verified balance on Jan 5, 2027 resets the forecast/.test(r.result.takeaway.text), r.result.takeaway.text);
-  // A verified balance on the payment day itself is treated as taken before the payment.
+  // A verified balance on the payment day itself sets that day's end balance, so, as in the engine, a
+  // same-day expense is absorbed there and nothing changes on that day or later.
   const same = rows(TODAY, Array.from({ length: 90 }, () => 1000), [TODAY]);
   const s = run({ rows: same, amountRaw: "300", payIso: TODAY });
-  assert.strictEqual(s.result.cutoffDate, "");
-  assert.strictEqual(s.series[0].scenario, 70000);
-  assert.strictEqual(s.series[89].scenario, 70000);
+  assert.strictEqual(s.status, "ok");
+  assert.strictEqual(s.result.cutoffDate, TODAY);
+  assert.ok(s.series.every((p) => p.scenario === p.base), "a same-day expense lowers nothing");
+  assert.strictEqual(s.result.afterPayCents, 100000);
+  assert.strictEqual(s.result.scenarioLow.cents, s.result.baseLow.cents);
+  assert.strictEqual(
+    s.result.takeaway.text,
+    "Your verified balance on Dec 8 already sets that day\u2019s balance, so a $300.00 expense dated that day wouldn\u2019t change your forecast. Choose a later date to see its effect. Your lowest balance stays $1,000.00 on Dec 8."
+  );
+  assert.strictEqual(s.result.takeaway.tone, "good");
+  // The same checkpoint with a later payment: the expense applies from that day on.
+  const later = run({ rows: same, amountRaw: "300", payIso: "2026-12-09" });
+  assert.strictEqual(later.result.cutoffDate, "");
+  assert.strictEqual(later.series[0].scenario, 100000);
+  assert.strictEqual(later.series[1].scenario, 70000);
+  assert.strictEqual(later.series[89].scenario, 70000);
+  // A same-day checkpoint already below the buffer keeps that warning.
+  const lowSame = run({ rows: rows(TODAY, Array.from({ length: 90 }, () => 100), [TODAY]), amountRaw: "50", payIso: TODAY, bufferNumber: 500 });
+  assert.strictEqual(lowSame.result.takeaway.tone, "warn");
+  assert.ok(/already below your preferred buffer/.test(lowSame.result.takeaway.text), lowSame.result.takeaway.text);
   // Verified balances before the payment do not matter.
   const past = rows(TODAY, Array.from({ length: 90 }, () => 1000), ["2026-12-09"]);
   assert.strictEqual(run({ rows: past, amountRaw: "300", payIso: "2026-12-20" }).series[89].scenario, 70000);

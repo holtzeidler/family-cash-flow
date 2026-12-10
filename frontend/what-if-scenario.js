@@ -10,7 +10,8 @@
  * A real expense paid on day P therefore lowers every end balance from P up to, but not including, the
  * next verified day; the verified balance on that day absorbs it and the carry restarts from the verified
  * amount. The scenario follows exactly the same rule, so it matches what the engine itself would show.
- * A verified balance on the payment day itself is treated as taken before the payment.
+ * A verified balance on the payment day itself already sets that day's end balance, so an expense dated
+ * that day changes nothing, exactly as a real transaction entered on that day would.
  *
  * Money is compared in whole cents. Dates are calendar days (YYYY-MM-DD), never elapsed hours.
  */
@@ -248,7 +249,8 @@
 
   // ---- the scenario ------------------------------------------------------------------------------
   /**
-   * Lower the baseline by `amountCents` from the payment day until the next verified balance.
+   * Lower the baseline by `amountCents` from the payment day until the next verified balance. A verified
+   * balance on the payment day absorbs the expense there (cutoffDate === payIso) and nothing is lowered.
    * Returns new points; the baseline array and its rows are never modified.
    */
   function applyExpense(points, payIso, amountCents) {
@@ -256,7 +258,7 @@
     var out = [];
     for (var i = 0; i < points.length; i++) {
       var p = points[i];
-      if (!cutoff && p.date > payIso && p.verified) cutoff = p.date;
+      if (!cutoff && p.date >= payIso && p.verified) cutoff = p.date;
       var hit = !cutoff && p.date >= payIso;
       out.push({ date: p.date, base: p.cents, scenario: hit ? p.cents - amountCents : p.cents });
     }
@@ -301,6 +303,25 @@
     var s0 = bufferState(base.cents, B);
     var s1 = bufferState(scen.cents, B);
     var floor = hasBuffer ? "your preferred buffer" : "$0";
+    if (ctx.cutoffDate && ctx.cutoffDate === ctx.payIso) {
+      var already =
+        s0 === "negative"
+          ? { t: " Your current forecast already projects a negative balance.", tone: "bad" }
+          : s0 === "below"
+            ? { t: " That\u2019s already below your preferred buffer.", tone: "warn" }
+            : s0 === "at"
+              ? { t: " That\u2019s exactly your preferred buffer.", tone: "warn" }
+              : s0 === "zero"
+                ? { t: " That\u2019s exactly $0.", tone: "warn" }
+                : { t: "", tone: "good" };
+      return {
+        text:
+          "Your verified balance on " + fmtDate(ctx.payIso, ctx.refYear) + " already sets that day\u2019s balance, so a " +
+          fmtCents(ctx.amountCents) + " expense dated that day wouldn\u2019t change your forecast. Choose a later date to see its effect. Your lowest balance stays " +
+          fmtCents(base.cents) + " on " + fmtDate(base.date, ctx.refYear) + "." + already.t,
+        tone: already.tone,
+      };
+    }
     var lead =
       "A " + fmtCents(ctx.amountCents) + " expense on " + fmtDate(ctx.payIso, ctx.refYear) + " would leave " + fmtCents(ctx.afterPayCents) + " that day";
     var text;
