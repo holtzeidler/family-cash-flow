@@ -162,6 +162,7 @@ function setup(opts) {
     "refreshWhatIfReport",
     "destroyWhatIfChart",
     "whatIfKpi",
+    "whatIfTakeawayHtml",
     "whatIfResultCards",
     "renderWhatIfReport",
     "reportsPhoneChart",
@@ -279,7 +280,7 @@ function view(t) {
   const scen = ch && !ch.destroyed ? ch.config.data.datasets.find((d) => d.label === "With expense") : null;
   return {
     cards: t.els.whatIfStats.hidden ? [] : [...t.els.whatIfStats.innerHTML.matchAll(/reports-kpi__value">([^<]*)</g)].map((m) => m[1]),
-    takeaway: t.els.whatIfTakeaway.hidden ? "" : t.els.whatIfTakeaway.textContent,
+    takeaway: t.els.whatIfTakeaway.hidden ? "" : t.els.whatIfTakeaway.innerHTML.replace(/<\/?strong>/g, "").replace(/&#39;/g, "'").replace(/&amp;/g, "&"),
     line: scen ? scen.data[0] : null,
     marker: scen ? markerText(t) : "",
     aria: t.els.whatIfChartCanvas.attrs["aria-label"],
@@ -387,7 +388,25 @@ async function loaded(opts) {
     assert.strictEqual((statsHtml.match(/class="reports-kpi /g) || []).length, 3, "three compact cards");
     assert.ok(/\$300\.00/.test(statsHtml), statsHtml);
     assert.strictEqual(t.els.whatIfTakeaway.hidden, false);
-    assert.strictEqual(t.els.whatIfTakeaway.textContent, `A $200.00 expense on ${todayLabel} would leave $800.00 that day. Your balance would stay above your preferred buffer.`);
+    assert.strictEqual(view(t).takeaway, `A $200.00 expense on ${todayLabel} would leave $800.00 that day. Your balance would stay above your preferred buffer.`);
+    assert.strictEqual(t.els.whatIfTakeaway.innerHTML, `A <strong>$200.00</strong> expense on ${todayLabel} would leave <strong>$800.00</strong> that day. Your balance would stay above your preferred buffer.`, "only the amounts are emphasised");
+    assert.ok(/<span class="reports-whatif__label-full">Current lowest balance<\/span><span class="reports-whatif__label-short" aria-hidden="true">Current low<\/span>/.test(statsHtml), "phones get a short label; the full one stays for screen readers");
+    assert.ok(/aria-hidden="true">Low with expense</.test(statsHtml) && /aria-hidden="true">Above buffer</.test(statsHtml), statsHtml);
+    // Desktop keeps the padded axis; phones start at $0 when every balance is positive.
+    assert.strictEqual(c.config.options.scales.y.min, undefined, "desktop axis unchanged");
+    assert.ok(c.config.options.scales.y.suggestedMin < 0, "desktop axis keeps its padding below $0");
+    t.env.window.matchMedia = () => ({ matches: true });
+    typeInto(t.els.whatIfAmount, "201");
+    c = lastChart(t);
+    assert.strictEqual(c.config.options.scales.y.min, 0, "phone axis starts at $0 when nothing goes negative");
+    assert.strictEqual(c.config.options.scales.y.suggestedMin, undefined);
+    typeInto(t.els.whatIfAmount, "1500");
+    c = lastChart(t);
+    assert.strictEqual(c.config.options.scales.y.min, undefined, "a negative balance keeps the padded axis on phones");
+    assert.ok(c.config.options.scales.y.suggestedMin < Math.min(...c.config.data.datasets[1].data));
+    delete t.env.window.matchMedia;
+    typeInto(t.els.whatIfAmount, "200");
+    c = lastChart(t);
     assert.ok(t.els.whatIfTakeaway.className.includes("--good"));
     assert.strictEqual(t.els.whatIfHorizonNote.hidden, false);
     assert.ok(/^Based on your forecast through /.test(t.els.whatIfHorizonNote.textContent), "the evaluated horizon is stated");
@@ -396,15 +415,15 @@ async function loaded(opts) {
 
     typeInto(t.els.whatIfAmount, "900");
     assert.ok(t.els.whatIfTakeaway.className.includes("--warn"));
-    assert.strictEqual(t.els.whatIfTakeaway.textContent, `A $900.00 expense on ${todayLabel} would leave $100.00 that day. This would take your balance below your preferred buffer.`);
+    assert.strictEqual(view(t).takeaway, `A $900.00 expense on ${todayLabel} would leave $100.00 that day. This would take your balance below your preferred buffer.`);
     assert.ok(/>Shortfall vs\. preferred buffer</.test(t.els.whatIfStats.innerHTML) && />\$400\.00</.test(t.els.whatIfStats.innerHTML), "shortfall against the buffer");
     assert.ok(/reports-kpi--calm[\s\S]*Current lowest[\s\S]*reports-kpi--warn[\s\S]*Lowest balance with expense/.test(t.els.whatIfStats.innerHTML), "each lowest balance is coloured by its own status");
     typeInto(t.els.whatIfAmount, "500");
     assert.ok(/>Shortfall vs\. preferred buffer</.test(t.els.whatIfStats.innerHTML) && />\$0\.00</.test(t.els.whatIfStats.innerHTML) && /Exactly at your \$500\.00 buffer/.test(t.els.whatIfStats.innerHTML), "exactly at the buffer");
-    assert.strictEqual(t.els.whatIfTakeaway.textContent, `A $500.00 expense on ${todayLabel} would leave $500.00 that day. This would bring your balance down to exactly your preferred buffer.`);
+    assert.strictEqual(view(t).takeaway, `A $500.00 expense on ${todayLabel} would leave $500.00 that day. This would bring your balance down to exactly your preferred buffer.`);
     typeInto(t.els.whatIfAmount, "1500");
     assert.ok(t.els.whatIfTakeaway.className.includes("--bad"));
-    assert.strictEqual(t.els.whatIfTakeaway.textContent, `A $1,500.00 expense on ${todayLabel} would leave \u2212$500.00 that day. This would make your balance negative.`);
+    assert.strictEqual(view(t).takeaway, `A $1,500.00 expense on ${todayLabel} would leave \u2212$500.00 that day. This would make your balance negative.`);
     assert.ok(/reports-kpi--risk[\s\S]*Lowest balance with expense/.test(t.els.whatIfStats.innerHTML));
 
     // Commas appear while typing, decimals stay as typed, and the amount evaluated is unchanged.
@@ -891,7 +910,9 @@ async function loaded(opts) {
     assert.ok(html.indexOf('id="whatIfTakeaway"') < html.indexOf('id="whatIfChartWrap"'), `${page}: conclusion sits above the chart`);
     const ranges = [...html.matchAll(/data-whatif-range="([^"]+)"[^>]*>([^<]+)</g)].map((m) => [m[1], m[2]]);
     assert.deepStrictEqual(ranges, W.RANGES.map((r) => [r.id, r.label]), `${page}: the five ranges, in order`);
-    assert.ok(/is-active" data-whatif-range="90" aria-pressed="true">Next 90 days/.test(html), `${page}: Next 90 days is the default`);
+    assert.ok(/is-active" data-whatif-range="90" aria-pressed="true"[^>]*>Next 90 days/.test(html), `${page}: Next 90 days is the default`);
+    const shorts = [...html.matchAll(/data-whatif-range="[^"]+" aria-pressed="(?:true|false)" aria-label="([^"]+)" data-short="([^"]+)">([^<]+)</g)].map((m) => [m[1], m[2], m[3]]);
+    assert.deepStrictEqual(shorts, W.RANGES.map((r, i) => [r.label, ["30d", "60d", "90d", "6mo", "12mo"][i], r.label]), `${page}: short phone labels keep the full name as the accessible label`);
     assert.strictEqual((html.match(/reports-horizon__btn is-active" data-whatif-range/g) || []).length, 1, `${page}: one default`);
     assert.ok(!/data-whatif-range="custom"/.test(html), `${page}: no custom range`);
     assert.ok(html.indexOf("what-if-scenario.js") > 0 && html.indexOf("what-if-scenario.js") < html.indexOf("app.js?v="), `${page}: module loads before app.js`);

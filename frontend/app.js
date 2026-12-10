@@ -29406,12 +29406,20 @@ function destroyWhatIfChart() {
   }
 }
 
-function whatIfKpi(label, value, sub, extraClass) {
+function whatIfKpi(label, value, sub, extraClass, shortLabel) {
+  const labelHtml = shortLabel
+    ? `<span class="reports-whatif__label-full">${escapeHtml(label)}</span><span class="reports-whatif__label-short" aria-hidden="true">${escapeHtml(shortLabel)}</span>`
+    : escapeHtml(label);
   return `<div class="reports-kpi${extraClass || ""}">
-      <div class="reports-kpi__label">${escapeHtml(label)}</div>
+      <div class="reports-kpi__label">${labelHtml}</div>
       <div class="reports-kpi__value">${escapeHtml(value)}</div>
       <div class="reports-kpi__sub">${escapeHtml(sub)}</div>
     </div>`;
+}
+
+/** The takeaway sentence with its dollar amounts wrapped in <strong>; the text itself is unchanged. */
+function whatIfTakeawayHtml(text) {
+  return escapeHtml(text).replace(/−?\$[\d,]+\.\d{2}/g, (m) => `<strong>${m}</strong>`);
 }
 
 const WHAT_IF_UNAVAILABLE_HTML = `Your forecast could not be loaded. <button type="button" class="reports-whatif__link" data-whatif-retry>Try again</button>`;
@@ -29427,13 +29435,13 @@ function whatIfResultCards(r, fmtDay) {
   let gap = { label: "Preferred buffer", value: "Not set", sub: "Set one in Settings", tone: "neutral" };
   if (r.bufferCents != null) {
     const bufferSub = `Preferred buffer ${money(r.bufferCents)}`;
-    if (r.gapCents > 0) gap = { label: "Above preferred buffer", value: money(r.gapCents), sub: bufferSub, tone: "calm" };
-    else if (r.gapCents === 0) gap = { label: "Shortfall vs. preferred buffer", value: money(0), sub: `Exactly at your ${money(r.bufferCents)} buffer`, tone: "warn" };
-    else gap = { label: "Shortfall vs. preferred buffer", value: money(-r.gapCents), sub: bufferSub, tone: r.scenarioState === "negative" ? "risk" : "warn" };
+    if (r.gapCents > 0) gap = { label: "Above preferred buffer", short: "Above buffer", value: money(r.gapCents), sub: bufferSub, tone: "calm" };
+    else if (r.gapCents === 0) gap = { label: "Shortfall vs. preferred buffer", short: "Short of buffer", value: money(0), sub: `Exactly at your ${money(r.bufferCents)} buffer`, tone: "warn" };
+    else gap = { label: "Shortfall vs. preferred buffer", short: "Short of buffer", value: money(-r.gapCents), sub: bufferSub, tone: r.scenarioState === "negative" ? "risk" : "warn" };
   }
   return [
-    { label: "Current lowest balance", value: money(r.baseLow.cents), sub: fmtDay(r.baseLow.date), tone: toneFor(r.baseState) },
-    { label: "Lowest balance with expense", value: money(r.scenarioLow.cents), sub: fmtDay(r.scenarioLow.date), tone: toneFor(r.scenarioState) },
+    { label: "Current lowest balance", short: "Current low", value: money(r.baseLow.cents), sub: fmtDay(r.baseLow.date), tone: toneFor(r.baseState) },
+    { label: "Lowest balance with expense", short: "Low with expense", value: money(r.scenarioLow.cents), sub: fmtDay(r.scenarioLow.date), tone: toneFor(r.scenarioState) },
     gap,
   ];
 }
@@ -29557,12 +29565,12 @@ function renderWhatIfReport() {
   const cards = whatIfResultCards(r, (iso) => W.fmtDate(iso, startYear));
   if (e.stats) {
     e.stats.innerHTML = cards
-      .map((c) => whatIfKpi(c.label, c.value, c.sub, ` reports-kpi--${c.tone}`))
+      .map((c) => whatIfKpi(c.label, c.value, c.sub, ` reports-kpi--${c.tone}`, c.short))
       .join("");
     e.stats.hidden = false;
   }
   if (e.takeaway) {
-    e.takeaway.textContent = r.takeaway.text;
+    e.takeaway.innerHTML = whatIfTakeawayHtml(r.takeaway.text);
     e.takeaway.className = `reports-whatif__takeaway reports-whatif__takeaway--${r.takeaway.tone}`;
     e.takeaway.hidden = false;
   }
@@ -29646,6 +29654,8 @@ function drawWhatIfChart(ev) {
   const lo = Math.min(...domain);
   const hi = Math.max(...domain);
   const span = Math.max(800, hi - lo);
+  // On phones, a forecast that never dips below $0 starts the axis at $0 instead of padding into negatives.
+  const floorAtZero = lo >= 0 && reportsPhoneChart();
 
   const expenseIdx = hasScenario ? labels.indexOf(ev.result.payIso) : -1;
   const expenseDay = hasScenario ? W.fmtDate(ev.result.payIso, startYear) : "";
@@ -29730,7 +29740,8 @@ function drawWhatIfChart(ev) {
           },
         },
         y: {
-          suggestedMin: lo - span * 0.065,
+          min: floorAtZero ? 0 : undefined,
+          suggestedMin: floorAtZero ? undefined : lo - span * 0.065,
           suggestedMax: hi + span * 0.124,
           grid: { color: "rgba(71, 85, 105, 0.2)", drawBorder: false },
           ticks: {
