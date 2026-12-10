@@ -38510,6 +38510,13 @@ body[data-bw-view] #sidebarBodyMonth .total--net .v.danger{
   font-weight: 600;
   color: rgba(15, 23, 42, 0.94);
 }
+#reportWhatIf .reports-whatif__takeaway strong {
+  font-weight: inherit;
+}
+/* Phones swap in shorter card labels; the full label stays for screen readers. */
+#reportWhatIf .reports-whatif__label-short {
+  display: none;
+}
 #reportWhatIf .reports-whatif__horizon-note {
   margin: 6px 0 0;
   font-size: 0.78rem;
@@ -39328,30 +39335,146 @@ body[data-bw-view] #sidebarBodyMonth .total--net .v.danger{
     border: none;
   }
 
-  /* What If? keeps its own interactive design; only spacing and the five range presets adapt. */
+  /* What If? keeps its own interactive design; spacing tightens so the inputs and results sit closer. */
+  body[data-bw-view="reports"] .reports-hub:has(#reportWhatIf:not([hidden])) .reports-mobile-nav{
+    margin-bottom: 4px;
+  }
+  body[data-bw-view="reports"] #reportsViewPanel #reportWhatIf.reports-card{
+    padding-top: 8px;
+  }
+  /* The report picker already names What If?, and the panel needs no title of its own; both stay for screen readers. */
+  body[data-bw-view="reports"] #reportWhatIf .reports-card__title,
+  body[data-bw-view="reports"] #reportWhatIf .reports-whatif__panel-title{
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+  body[data-bw-view="reports"] #reportsViewPanel #reportWhatIf .reports-card__head{
+    margin: 0 0 8px;
+    padding-bottom: 0;
+    border-bottom: none;
+  }
   body[data-bw-view="reports"] #reportWhatIf .reports-whatif__panel{
-    padding: 12px 12px 10px;
+    position: relative;
+    margin-top: 0;
+    padding: 6px 10px 10px;
   }
   body[data-bw-view="reports"] #reportWhatIf .reports-whatif__panel-head{
-    margin-bottom: 10px;
+    align-items: center;
+    min-height: 40px;
+    margin-bottom: 4px;
+    padding-right: 72px;
+  }
+  body[data-bw-view="reports"] #reportWhatIf .reports-whatif__note{
+    font-size: 0.74rem;
+    font-weight: 450;
+  }
+  /* Reset sits in the panel's upper-right corner, level with the note, and keeps a 40px target. */
+  body[data-bw-view="reports"] #reportWhatIf .reports-whatif__reset{
+    position: absolute;
+    top: 6px;
+    right: 4px;
+    height: 40px;
+    padding: 0 10px;
+  }
+  body[data-bw-view="reports"] #reportWhatIf .reports-whatif__fields{
+    gap: 8px;
+  }
+  body[data-bw-view="reports"] #reportWhatIf .reports-whatif__field{
+    gap: 3px;
+  }
+  /* A calendar icon marks the date field; Chromium's own picker button is stretched invisibly across the field. */
+  body[data-bw-view="reports"] #reportWhatIf .reports-whatif__input--date{
+    position: relative;
+    padding-right: 40px;
+    background: #fff url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%230b3d2e' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='3' y='5' width='18' height='16' rx='2'/%3E%3Cpath d='M16 3v4M8 3v4M3 10h18'/%3E%3C/svg%3E") no-repeat right 12px center / 18px 18px;
+    cursor: pointer;
+  }
+  body[data-bw-view="reports"] #reportWhatIf .reports-whatif__input--date::-webkit-calendar-picker-indicator{
+    position: absolute;
+    inset: 0;
+    width: auto;
+    height: auto;
+    margin: 0;
+    padding: 0;
+    opacity: 0;
+    cursor: pointer;
+  }
+  /* iOS Safari pins an unstyled date value to the top of a 44px field; one 41px line box centres it. */
+  @supports (-webkit-touch-callout: none){
+    body[data-bw-view="reports"] #reportWhatIf .reports-whatif__input--date{
+      display: flex;
+      align-items: center;
+      line-height: 41px;
+    }
+    body[data-bw-view="reports"] #reportWhatIf .reports-whatif__input--date::-webkit-date-and-time-value{
+      min-height: 41px;
+      padding: 0;
+      line-height: 41px;
+    }
+  }
+  body[data-bw-view="reports"] #reportWhatIf .reports-whatif__hint{
+    margin-top: 8px;
   }
   body[data-bw-view="reports"] #reportWhatIf .reports-whatif__results{
-    margin-top: 14px;
-    padding-top: 12px;
+    margin-top: 10px;
+    padding-top: 10px;
+  }
+  body[data-bw-view="reports"] #reportWhatIf .reports-whatif__results-head{
+    gap: 6px 10px;
+    margin-bottom: 8px;
   }
   body[data-bw-view="reports"] #reportWhatIf .reports-whatif__range{
     width: 100%;
+    gap: 4px 10px;
   }
   body[data-bw-view="reports"] #reportWhatIf .reports-horizon{
     display: grid;
-    grid-template-columns: repeat(3, minmax(0, 1fr));
+    grid-template-columns: repeat(5, minmax(0, 1fr));
     gap: 4px;
   }
+  /* Presets read 30d … 12mo; each button's aria-label keeps the full "Next 30 days". */
   body[data-bw-view="reports"] #reportWhatIf .reports-horizon__btn{
     min-height: 40px;
-    padding: 6px 2px;
-    font-size: 12.5px;
-    white-space: normal;
+    padding: 6px 0;
+    font-size: 0;
+    white-space: nowrap;
+  }
+  body[data-bw-view="reports"] #reportWhatIf .reports-horizon__btn::after{
+    content: attr(data-short);
+    font-size: 13px;
+  }
+  body[data-bw-view="reports"] #reportWhatIf .reports-kpi-strip{
+    gap: 6px;
+  }
+  body[data-bw-view="reports"] #reportWhatIf .reports-kpi{
+    padding: 8px 10px;
+  }
+  body[data-bw-view="reports"] #reportWhatIf .reports-whatif__label-full{
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+  body[data-bw-view="reports"] #reportWhatIf .reports-whatif__label-short{
+    display: inline;
+  }
+  body[data-bw-view="reports"] #reportWhatIf .reports-whatif__takeaway{
+    margin-top: 8px;
+    padding: 9px 12px;
+    font-size: 0.9rem;
+    font-weight: 400;
+  }
+  body[data-bw-view="reports"] #reportWhatIf .reports-whatif__takeaway strong{
+    font-weight: 650;
+  }
+  body[data-bw-view="reports"] #reportWhatIf .reports-whatif__legend{
+    margin-top: 8px;
   }
   /* The full-width third card: its label on one line, then the amount and its context. */
   body[data-bw-view="reports"] #reportWhatIf .reports-kpi:last-child:nth-child(odd){

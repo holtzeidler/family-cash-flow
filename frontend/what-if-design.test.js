@@ -118,6 +118,13 @@ const fmtDay = (iso) => W.fmtDate(iso, 2026);
   assert.ok(/#reportWhatIf \.reports-whatif__takeaway \{[^}]*font-size: 0\.95rem/.test(flat), "conclusion is prominent");
   assert.ok(/@media \(max-width: 560px\) \{[^@]*#reportWhatIf \.reports-kpi-strip \{ grid-template-columns: repeat\(2, minmax\(0, 1fr\)\); \} #reportWhatIf \.reports-kpi:last-child:nth-child\(odd\) \{ grid-column: 1 \/ -1; \}/.test(flat), "cards wrap on mobile; the third spans the row");
   assert.ok(/body\[data-bw-view="reports"\] #reportWhatIf \.reports-horizon__btn\{ min-height: 40px;/.test(flat), "range buttons are comfortable touch targets");
+  // Phone polish: one row of short presets, Reset in the panel corner, no duplicate headings, lighter takeaway.
+  assert.ok(/body\[data-bw-view="reports"\] #reportWhatIf \.reports-horizon\{ display: grid; grid-template-columns: repeat\(5, minmax\(0, 1fr\)\);/.test(flat), "five presets in one row on phones");
+  assert.ok(/body\[data-bw-view="reports"\] #reportWhatIf \.reports-horizon__btn::after\{ content: attr\(data-short\);/.test(flat), "presets show their short labels");
+  assert.ok(/body\[data-bw-view="reports"\] #reportWhatIf \.reports-whatif__reset\{ position: absolute; top: 6px; right: 4px; height: 40px;/.test(flat), "Reset sits in the panel's upper-right with a 40px target");
+  assert.ok(/body\[data-bw-view="reports"\] #reportWhatIf \.reports-card__title, body\[data-bw-view="reports"\] #reportWhatIf \.reports-whatif__panel-title\{ position: absolute; width: 1px;/.test(flat), "duplicate headings are visually hidden on phones");
+  assert.ok(/body\[data-bw-view="reports"\] #reportWhatIf \.reports-whatif__takeaway\{[^}]*font-weight: 400;/.test(flat) && /#reportWhatIf \.reports-whatif__takeaway strong \{ font-weight: inherit; \}/.test(flat), "regular-weight takeaway on phones; desktop unchanged");
+  assert.ok(/#reportWhatIf \.reports-whatif__label-short \{ display: none; \}/.test(flat), "short card labels are phone-only");
   assert.ok(/body\[data-bw-view="reports"\] #reportWhatIf \.reports-kpi:last-child:nth-child\(odd\)\{ flex-wrap: wrap;/.test(flat), "the full-width card wraps instead of squeezing");
   const legend = sliceFn("drawWhatIfChart");
   assert.ok(legend.includes('"Current forecast"') && legend.includes('"With expense"') && legend.includes('"Preferred buffer"'));
