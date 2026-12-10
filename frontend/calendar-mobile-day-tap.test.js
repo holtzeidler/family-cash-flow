@@ -195,7 +195,25 @@ const block = css.slice(css.indexOf("Phone Forecast day cards: tap to add"), css
 assert.ok(block.length > 0, "phone day card block exists");
 assert.match(block, /^\.cal-day-add\{\s*display: none;/m, "no plus button outside phone cards");
 assert.match(block, /\.calendar--mobile \.cal-cell\{\s*touch-action: manipulation;/, "quick taps are not double-tap zoom");
-assert.match(block, /\.calendar--mobile \.cal-day-add\{[^}]*width: 44px;[^}]*height: 44px;/, "44px touch target");
+assert.match(
+  block,
+  /\.calendar--mobile \.cal-day-add\{[^}]*position: absolute;[^}]*width: 1px;[^}]*height: 1px;[^}]*clip-path: inset\(50%\);/,
+  "phone plus is not drawn but stays focusable"
+);
+assert.match(block, /\.calendar--mobile \.cal-cell:has\(\.cal-day-add:focus-visible\)\{\s*outline: 2px/, "keyboard focus rings the day card");
+assert.match(block, /\.calendar--mobile \.cal-cell\.cal-cell--no-tx \.cal-ledger-metrics\{\s*justify-content: center;/, "empty days centre date and balance");
+assert.match(block, /^\.top-nav__add\{\s*display: none;/m, "no header Add outside the phone Forecast");
+assert.match(
+  block,
+  /@media \(max-width: 768px\)\{\s*body\[data-bw-view="calendar"\] \.top-nav__actions \.top-nav__add\{[^}]*min-width: 44px;[^}]*min-height: 44px;/,
+  "phone header Add is a 44px target on Forecast only"
+);
+
+// The header Add reuses the toolbar's date choice and the existing add flow.
+const headerAdd = sliceFn("ensureTopNavAddTransactionButton");
+assert.match(headerAdd, /openCalendarDayAddTransaction\(calendarAddTransactionDate\(\), e\)/);
+assert.match(headerAdd, /btn\.type = "button"/);
+assert.match(headerAdd, /setAttribute\("aria-label", "Add transaction"\)/);
 assert.match(block, /#txAddModal \.modal\.modal--tx-add\{\s*max-height: calc\(var\(--bw-vv-height, 100dvh\) - 20px\);/);
 
 console.log("calendar-mobile-day-tap.test.js ok");
