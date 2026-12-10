@@ -754,6 +754,14 @@ function wirePasswordResetUi() {
   const fe = document.getElementById("pwForgotEmail");
   if (fe) fe.addEventListener("input", () => resetForgotMessaging());
   const sendBtn = document.getElementById("pwForgotSendBtn");
+  if (fe) {
+    fe.addEventListener("keydown", (e) => {
+      if (e.key !== "Enter" || e.isComposing) return;
+      e.preventDefault();
+      if (sendBtn?.disabled) return;
+      void sendPasswordResetRequest();
+    });
+  }
   if (sendBtn) sendBtn.addEventListener("click", () => void sendPasswordResetRequest());
   const saveBtn = document.getElementById("pwResetSaveBtn");
   if (saveBtn) saveBtn.addEventListener("click", () => void submitNewPassword());
