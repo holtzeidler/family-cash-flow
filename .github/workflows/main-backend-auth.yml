@@ -52,6 +52,12 @@ jobs:
       - name: Email verification
         run: python -m pytest backend/tests/test_email_verification.py -q
 
+      - name: Email template
+        run: python -m pytest backend/tests/test_email_template.py -q
+
+      - name: Email sender
+        run: python -m pytest backend/tests/test_email_sender.py -q
+
       - name: Transaction history
         run: python -m pytest backend/tests/test_transaction_history.py -q
 
