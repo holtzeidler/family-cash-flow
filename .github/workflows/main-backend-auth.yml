@@ -1,6 +1,8 @@
 name: Main — session and database checks
 
 on:
+  push:
+    branches: ["main"]
   pull_request:
     branches: ["main"]
 
@@ -9,7 +11,8 @@ permissions:
 
 concurrency:
   group: main-backend-auth-${{ github.ref }}
-  cancel-in-progress: true
+  # Every production push gets a full result; only superseded PR runs are cancelled.
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   auth:
