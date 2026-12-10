@@ -71,9 +71,10 @@ class FakeNode {
   }
 }
 
-function setup() {
+function setup(withWhatIf) {
   const reportIds = [
     "chartPanel",
+    "reportWhatIf",
     "reportCashTiming",
     "reportTxnBreakdown",
     "reportSafeTransfer",
@@ -107,6 +108,7 @@ function setup() {
     "reportsViewPanel",
     "requestAnimationFrame",
     "reflowReportChartFor",
+    "wireWhatIfReport",
     "revealReportsContentTop",
     `${consts[0]}
      ${sliceFn("reportsIsHiddenId")}
@@ -116,10 +118,11 @@ function setup() {
      return { initReportsLeftNav, reportsIsHiddenId, reportsResolveVisibleId };`
   )(
     doc,
-    { addEventListener() {} },
+    withWhatIf ? { addEventListener() {}, BwWhatIf: {} } : { addEventListener() {} },
     reportsViewPanel,
     (fn) => fn(),
     (id) => reflowed.push(id),
+    () => {},
     () => {}
   );
   return { init, cards, hub, sidebar, doc, lookups, reflowed };
@@ -193,6 +196,38 @@ function setup() {
     ["Balance Trendline", "Income & Expenses", "Transaction Breakdown", "Safe to Move", "Risk Calendar", "Recurring Expenses"]
   );
   assert.ok(!items.some((n) => n.attrs["data-target"] === "reportCashPressure"));
+}
+
+// 5b. What If? sits right after Balance Trendline in the menu and the mobile picker when its module is
+//     present, and is not offered at all (card hidden) when it is not.
+{
+  const env = setup(true);
+  const created = [];
+  const origCreate = env.doc.createElement;
+  env.doc.createElement = (tag) => {
+    const n = origCreate(tag);
+    created.push(n);
+    return n;
+  };
+  env.init.initReportsLeftNav();
+  const labels = created.filter((n) => n.tagName === "BUTTON" && n.attrs["data-target"]).map((n) => n.textContent);
+  assert.deepStrictEqual(labels.slice(0, 3), ["Balance Trendline", "What If?", "Income & Expenses"]);
+  assert.ok(!labels.includes("Pressure Points"));
+  const select = env.hub.all().find((n) => n.tagName === "SELECT");
+  const values = select.all().filter((n) => n.tagName === "OPTION").map((n) => n.value);
+  assert.deepStrictEqual(values.slice(0, 3), ["chartPanel", "reportWhatIf", "reportCashTiming"]);
+  assert.strictEqual(env.cards.reportWhatIf.hidden, true, "waits for selection like other reports");
+  select.value = "reportWhatIf";
+  select.fire("change");
+  assert.strictEqual(env.cards.reportWhatIf.hidden, false);
+  assert.strictEqual(env.cards.chartPanel.hidden, true);
+  assert.strictEqual(env.reflowed[env.reflowed.length - 1], "reportWhatIf");
+
+  const missing = setup(false);
+  missing.init.initReportsLeftNav();
+  assert.strictEqual(missing.cards.reportWhatIf.hidden, true, "no module, no What If? report");
+  const sel2 = missing.hub.all().find((n) => n.tagName === "SELECT");
+  assert.ok(!sel2.all().some((n) => n.value === "reportWhatIf"));
 }
 
 // 6. Helpers.
