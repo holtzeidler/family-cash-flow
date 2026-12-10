@@ -158,7 +158,9 @@ class ResendSendError(Exception):
         self.message = message
 
 
-def _send_contact_via_resend_sync(*, to_addr: str, subject: str, text_body: str, reply_to: str) -> None:
+def _send_contact_via_resend_sync(
+    *, to_addr: str, subject: str, text_body: str, reply_to: str, html_body: Optional[str] = None
+) -> None:
     api_key = (settings.RESEND_API_KEY or "").strip()
     from_line = (settings.RESEND_FROM or "").strip()
     payload = {
@@ -168,6 +170,8 @@ def _send_contact_via_resend_sync(*, to_addr: str, subject: str, text_body: str,
         "reply_to": reply_to,
         "text": text_body,
     }
+    if html_body:
+        payload["html"] = html_body
     data = json.dumps(payload).encode("utf-8")
     req = urllib.request.Request(
         "https://api.resend.com/emails",
@@ -204,7 +208,9 @@ def _send_contact_via_resend_sync(*, to_addr: str, subject: str, text_body: str,
         raise ResendSendError("Could not reach Resend (network).") from e
 
 
-def _send_invite_via_resend_sync(*, to_addr: str, subject: str, text_body: str, reply_to: Optional[str]) -> None:
+def _send_invite_via_resend_sync(
+    *, to_addr: str, subject: str, text_body: str, reply_to: Optional[str], html_body: Optional[str] = None
+) -> None:
     api_key = (settings.RESEND_API_KEY or "").strip()
     from_line = (settings.RESEND_FROM or "").strip()
     payload: dict = {
@@ -213,6 +219,8 @@ def _send_invite_via_resend_sync(*, to_addr: str, subject: str, text_body: str, 
         "subject": subject,
         "text": text_body,
     }
+    if html_body:
+        payload["html"] = html_body
     if reply_to and reply_to.strip():
         payload["reply_to"] = reply_to.strip()
     data = json.dumps(payload).encode("utf-8")
@@ -250,7 +258,9 @@ def _send_invite_via_resend_sync(*, to_addr: str, subject: str, text_body: str, 
         raise ResendSendError("Could not reach Resend (network).") from e
 
 
-def _send_invite_via_smtp_sync(*, to_addr: str, subject: str, text_body: str, reply_to: Optional[str]) -> None:
+def _send_invite_via_smtp_sync(
+    *, to_addr: str, subject: str, text_body: str, reply_to: Optional[str], html_body: Optional[str] = None
+) -> None:
     host = settings.CONTACT_SMTP_HOST.strip()
     port = int(settings.CONTACT_SMTP_PORT or 587)
     user = settings.CONTACT_SMTP_USER.strip()
@@ -266,6 +276,8 @@ def _send_invite_via_smtp_sync(*, to_addr: str, subject: str, text_body: str, re
         if reply_to and reply_to.strip():
             msg["Reply-To"] = reply_to.strip()
         msg.set_content(text_body)
+        if html_body:
+            msg.add_alternative(html_body, subtype="html")
         ctx = ssl.create_default_context()
         with smtplib.SMTP(host, port, timeout=sock_to) as smtp:
             smtp.ehlo()
@@ -1777,14 +1789,20 @@ def _send_signup_welcome_email(*, user: User, family: Family) -> None:
     )
 
 
-def _send_password_reset_email_sync(*, to_addr: str, subject: str, text_body: str) -> None:
+def _send_password_reset_email_sync(
+    *, to_addr: str, subject: str, text_body: str, html_body: Optional[str] = None
+) -> None:
     """Transactional email to the account owner (same delivery stack as invites)."""
     reply_to = (settings.TRANSACTIONAL_REPLY_TO or "").strip() or None
     if _contact_resend_configured():
-        _send_invite_via_resend_sync(to_addr=to_addr, subject=subject, text_body=text_body, reply_to=reply_to)
+        _send_invite_via_resend_sync(
+            to_addr=to_addr, subject=subject, text_body=text_body, reply_to=reply_to, html_body=html_body
+        )
         return
     if _contact_smtp_configured():
-        _send_invite_via_smtp_sync(to_addr=to_addr, subject=subject, text_body=text_body, reply_to=reply_to)
+        _send_invite_via_smtp_sync(
+            to_addr=to_addr, subject=subject, text_body=text_body, reply_to=reply_to, html_body=html_body
+        )
         return
     raise RuntimeError("Password reset email is not configured (need Resend or SMTP).")
 
@@ -2927,15 +2945,26 @@ async def public_contact(payload: ContactIn, request: Request):
             detail="Too many submissions; please try again later.",
         )
 
+    from .email_templates import build_contact_notification_content, render_transactional_email, resolve_app_url
+
     to_addr = settings.CONTACT_EMAIL_TO.strip()
-    subj = f"BalanceWhiz: {payload.subject}"
-    body = f"Name: {payload.name}\nEmail: {payload.email}\n\n{payload.message}\n"
     reply_to = str(payload.email)
+    content = build_contact_notification_content(
+        name=payload.name, email=reply_to, subject=payload.subject, message=payload.message
+    )
+    subj = content.subject
+    html_body, body = render_transactional_email(
+        content,
+        app_url=resolve_app_url(
+            is_staging_deployment=_is_staging_deployment(),
+            app_public_base_url=settings.APP_PUBLIC_BASE_URL,
+        ),
+    )
 
     if _contact_resend_configured():
         def _resend_job() -> None:
             _send_contact_via_resend_sync(
-                to_addr=to_addr, subject=subj, text_body=body, reply_to=reply_to
+                to_addr=to_addr, subject=subj, text_body=body, reply_to=reply_to, html_body=html_body
             )
 
         try:
@@ -2981,6 +3010,7 @@ async def public_contact(payload: ContactIn, request: Request):
         msg["To"] = to_addr
         msg["Reply-To"] = reply_to
         msg.set_content(body)
+        msg.add_alternative(html_body, subtype="html")
         ctx = ssl.create_default_context()
         with smtplib.SMTP(host, port, timeout=sock_to) as smtp:
             smtp.ehlo()
@@ -5284,14 +5314,20 @@ def password_reset_request(payload: PasswordResetRequestIn, request: Request, db
         logger.warning("Password reset requested for %s but email delivery is not configured", email_key)
         return {"ok": True}
     try:
+        from .email_templates import build_password_reset_content, render_transactional_email, resolve_app_url
+
         link = _login_password_reset_url(token=raw, request=request)
-        subj = "Reset your BalanceWhiz password"
-        body = (
-            "We received a request to reset the password for your BalanceWhiz account.\n\n"
-            f"Open this link within {mins} minutes. It can only be used once:\n{link}\n\n"
-            "If you did not request a reset, you can ignore this email."
+        content = build_password_reset_content(reset_url=link, minutes=mins)
+        html_body, text_body = render_transactional_email(
+            content,
+            app_url=resolve_app_url(
+                is_staging_deployment=_is_staging_deployment(),
+                app_public_base_url=settings.APP_PUBLIC_BASE_URL,
+            ),
         )
-        _send_password_reset_email_sync(to_addr=str(user.email), subject=subj, text_body=body)
+        _send_password_reset_email_sync(
+            to_addr=str(user.email), subject=content.subject, text_body=text_body, html_body=html_body
+        )
     except Exception:
         logger.exception("Password reset email failed for user id=%s", user.id)
     return {"ok": True}
