@@ -7422,7 +7422,7 @@ async function requestProfilePasswordChange() {
   try {
     await api("/api/public/password-reset/request", "POST", { email });
     if (msg) {
-      msg.textContent = `We sent a password reset link to ${email}.`;
+      msg.textContent = `We sent a password reset link to ${email}. If it hasn't arrived, check your spam or junk folder.`;
       msg.hidden = false;
     }
   } catch (e) {
